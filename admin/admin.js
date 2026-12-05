@@ -481,6 +481,7 @@
       h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
         h('button', { class: 'btn btn--accent', onclick: async () => { store.set(LS.token, tIn.value.trim()); try { await check(); toast('Lykillinn virkar.'); LIB = null; await reload(); } catch (e) { toast(e.message, true); } } }, 'Vista lykil'),
         token() ? h('button', { class: 'btn btn--danger', onclick: () => { store.del(LS.token); location.reload(); } }, 'Skrá út') : null)));
+    if (token()) out.push(passwordGroup());
     out.push(group('Drög', h('p', { class: 'hint', style: { margin: '0 0 12px' } }, 'Óbirtar breytingar geymast í þessum vafra þar til þú birtir þær.'),
       h('button', { class: 'btn btn--danger', disabled: !dirty() || null, onclick: async () => { if (!confirm('Henda öllum óbirtum breytingum?')) return; store.del(LS.draft); store.del(LS.base); PENDING.clear(); await idb.clear(); await reload(); toast('Drögum hent.'); } }, 'Henda óbirtum breytingum')));
     const o = h('input', { type: 'text', value: R.owner }), rp = h('input', { type: 'text', value: R.repo }), br = h('input', { type: 'text', value: R.branch });
@@ -537,6 +538,62 @@
     const r = await gh('');
     if (r.permissions && !r.permissions.push) throw new Error('Lykillinn getur lesið en ekki vistað (vantar Contents: Read and write).');
     return r;
+  }
+
+  /* ── password lock ──────────────────────────────────
+     The GitHub key, encrypted with her password (PBKDF2-SHA256 → AES-256-GCM), lives in
+     admin/lock.json. The file is public; without the password it is useless. Signing in
+     with the password decrypts the key in the browser — nothing is sent anywhere. */
+  let LOCK = null;
+  const ITER = 600000;
+  const u8b64 = u => { let s = ''; u.forEach(c => s += String.fromCharCode(c)); return btoa(s); };
+  const b64u8 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  async function pwKey(pw, salt, iter) {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  async function lockToken(pw, tok) {
+    const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await pwKey(pw, salt, ITER), new TextEncoder().encode(tok));
+    return { v: 1, kdf: 'PBKDF2-SHA256', iter: ITER, salt: u8b64(salt), iv: u8b64(iv), data: u8b64(new Uint8Array(ct)) };
+  }
+  async function unlockToken(pw, L) {
+    const key = await pwKey(pw, b64u8(L.salt), L.iter);
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64u8(L.iv) }, key, b64u8(L.data));
+    return new TextDecoder().decode(pt);
+  }
+  async function getLock() {
+    try { const r = await fetch('lock.json', { cache: 'no-store' }); if (!r.ok) return null; const j = await r.json(); return j && j.data ? j : null; } catch { return null; }
+  }
+  async function putFile(path, text, message) {
+    const R = repo(); let sha;
+    try { sha = (await gh(`/contents/${path}?ref=${R.branch}`)).sha; } catch { }
+    return gh(`/contents/${path}`, { method: 'PUT', body: JSON.stringify({ message, content: utf8b64(text), branch: R.branch, ...(sha ? { sha } : {}) }) });
+  }
+  function passwordGroup() {
+    const a = h('input', { type: 'password', autocomplete: 'new-password' }), b = h('input', { type: 'password', autocomplete: 'new-password' });
+    const btn = h('button', { class: 'btn btn--accent', onclick: async () => {
+      const pw = a.value;
+      if (pw.length < 10) return toast('Lykilorðið þarf að vera að minnsta kosti 10 stafir. Nokkur orð saman eru best.', true);
+      if (pw !== b.value) return toast('Lykilorðin eru ekki eins.', true);
+      btn.disabled = true; btn.textContent = 'Vista…';
+      try {
+        const L = await lockToken(pw, token());
+        if (await unlockToken(pw, L) !== token()) throw new Error('dulkóðunin stóðst ekki prófun');
+        await putFile('admin/lock.json', JSON.stringify(L, null, 2) + '\n', 'Stjórnborð: nýtt lykilorð');
+        LOCK = L; a.value = b.value = '';
+        toast('Lykilorðið er vistað. Það virkar á öllum tækjum eftir u.þ.b. mínútu.');
+        renderPanel();
+      } catch (e) { toast('Tókst ekki: ' + e.message, true); }
+      btn.disabled = false; btn.textContent = 'Vista lykilorð';
+    } }, 'Vista lykilorð');
+    return group('Lykilorð',
+      h('p', { class: 'hint', style: { margin: '0 0 12px' } }, LOCK
+        ? 'Stjórnborðið er læst með lykilorði: á hvaða tæki sem er opnar þú tinnatynes.com/admin og skráir þig inn með því. Hér getur þú skipt um lykilorð (það gamla hættir þá að virka).'
+        : 'Settu lykilorð, þá er hægt að skrá sig inn á hvaða tæki sem er með lykilorðinu einu, án GitHub-lykilsins. Veldu eitthvað langt sem þú manst, t.d. nokkur orð saman.'),
+      h('label', { class: 'f' }, h('span', {}, LOCK ? 'Nýtt lykilorð' : 'Lykilorð'), a),
+      h('label', { class: 'f' }, h('span', {}, 'Aftur, til öryggis'), b),
+      btn);
   }
 
   const clean = d => JSON.parse(JSON.stringify(d));
@@ -619,7 +676,16 @@
     $('#gate').hidden = true; $('#app').hidden = false;
     try { await reload(); } catch (e) { toast(e.message, true); if (token()) { store.del(LS.token); return showGate(e.message); } }
   }
-  function showGate(err) { $('#app').hidden = true; $('#gate').hidden = false; $('#gateErr').textContent = err || ''; }
+  function showGate(err) {
+    $('#app').hidden = true; $('#gate').hidden = false; $('#gateErr').textContent = err || '';
+    if (LOCK) { // a password is set: that is the way in; the raw GitHub key folds away
+      $('#gatePw').hidden = false;
+      $('#gateLede').textContent = 'Hér breytir þú öllum texta, myndum og útliti síðunnar. Skráðu þig inn með lykilorðinu þínu.';
+      $('#gateHelpSum').textContent = 'Nota GitHub-lykil í staðinn';
+      $('#gateHelpSum').after($('#gateTok'));
+      setTimeout(() => $('#pwIn').focus(), 50);
+    }
+  }
 
   // wire up
   $('#signIn').onclick = async () => {
@@ -628,7 +694,17 @@
     try { await check(); enter(); } catch (e) { store.del(LS.token); $('#gateErr').textContent = e.message; }
   };
   $('#tokenIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('#signIn').click(); });
-  $('#lookOnly').onclick = () => { store.set(LS.look, '1'); enter(); };
+  $('#gatePw').addEventListener('submit', async () => {
+    const pw = $('#pwIn').value; if (!pw) return ($('#gateErr').textContent = 'Sláðu inn lykilorðið.');
+    const b = $('#pwSignIn'); b.disabled = true; $('#gateErr').textContent = 'Athuga…';
+    let t;
+    try { t = await unlockToken(pw, LOCK); } catch { b.disabled = false; $('#pwIn').select(); return ($('#gateErr').textContent = 'Rangt lykilorð.'); }
+    store.set(LS.token, t);
+    try { await check(); $('#pwIn').value = ''; enter(); }
+    catch (e) { store.del(LS.token); $('#gateErr').textContent = e.message + ' Biddu Gunnar um nýjan lykil.'; }
+    b.disabled = false;
+  });
+  $$('.lookOnly').forEach(b => b.onclick = () => { store.set(LS.look, '1'); enter(); });
   $('#publish').onclick = publish;
   $('#undo').onclick = undo; $('#redo').onclick = redo;
   addEventListener('keydown', e => {
@@ -643,5 +719,5 @@
   const mq = matchMedia('(max-width: 1100px)'); const pvShow = () => { pv.style.display = mq.matches ? '' : 'none'; }; mq.addEventListener('change', pvShow); pvShow();
   addEventListener('beforeunload', e => { if (DRAFT && PENDING.size) { e.preventDefault(); e.returnValue = ''; } });
 
-  if (token() || store.get(LS.look)) enter(); else showGate();
+  getLock().then(L => { LOCK = L; if (token() || store.get(LS.look)) enter(); else showGate(); });
 })();

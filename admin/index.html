@@ -18,12 +18,19 @@
   <div class="gate__card">
     <div class="gate__mark">T<i>t</i></div>
     <h1>Stjórnborðið þitt</h1>
-    <p>Hér breytir þú öllum texta, myndum og útliti síðunnar. Til að vista breytingar þarf <b>lykil</b> frá GitHub (þar sem síðan býr). Þú gerir það bara einu sinni á hverju tæki.</p>
-    <label class="f"><span>Lykill (GitHub token)</span><input id="tokenIn" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
-    <div class="gate__row"><button class="btn btn--accent" id="signIn">Skrá inn</button><button class="btn" id="lookOnly">Bara skoða og prófa</button></div>
+    <p id="gateLede">Hér breytir þú öllum texta, myndum og útliti síðunnar. Til að vista breytingar þarf <b>lykil</b> frá GitHub (þar sem síðan býr). Þú gerir það bara einu sinni á hverju tæki.</p>
+    <form id="gatePw" hidden onsubmit="return false">
+      <input type="text" name="username" autocomplete="username" value="tinnatynes" hidden>
+      <label class="f"><span>Lykilorð</span><input id="pwIn" type="password" autocomplete="current-password" spellcheck="false"></label>
+      <div class="gate__row"><button class="btn btn--accent" id="pwSignIn" type="submit">Skrá inn</button><button class="btn lookOnly" type="button">Bara skoða og prófa</button></div>
+    </form>
+    <div id="gateTok">
+      <label class="f"><span>Lykill (GitHub token)</span><input id="tokenIn" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
+      <div class="gate__row"><button class="btn btn--accent" id="signIn">Skrá inn</button><button class="btn lookOnly">Bara skoða og prófa</button></div>
+    </div>
     <p class="err" id="gateErr"></p>
-    <details class="help">
-      <summary>Hvernig fæ ég lykil?</summary>
+    <details class="help" id="gateHelp">
+      <summary id="gateHelpSum">Hvernig fæ ég lykil?</summary>
       <ol>
         <li>Skráðu þig inn á <a href="https://github.com" target="_blank" rel="noopener">github.com</a> (Gunnar þarf fyrst að bjóða þér inn í verkefnið <code>tinna-tynes</code>).</li>
         <li>Opnaðu <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">þessa síðu</a> til að búa til nýjan lykil (Fine-grained token).</li>

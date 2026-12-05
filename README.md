@@ -9,7 +9,7 @@ Vefsíða Tinnu — jólagjöf 2026.
 
 Allt á síðunni — texti, myndir, litir, letur, röð kafla — er breytt í **stjórnborðinu**. Breytingarnar sjást strax í forskoðuninni hægra megin og fara í loftið þegar þú ýtir á **Birta** (síðan uppfærist eftir u.þ.b. mínútu). Allar fyrri útgáfur eru geymdar undir **Saga**, svo það er ekki hægt að skemma neitt.
 
-Til að birta þarf GitHub-lykil einu sinni á hverju tæki — leiðbeiningar eru á innskráningarsíðu stjórnborðsins.
+Innskráning er með lykilorði (tinnatynes.com/admin). Lykilorðið er sett undir Aðgangur, af einhverjum sem er skráður inn með GitHub-lykli.
 
 Smá galdrar:
 - `*stjörnur*` utan um orð í fyrirsögn skáletra það í áherslulitnum.
@@ -21,7 +21,7 @@ Smá galdrar:
 Static site on GitHub Pages, no build step.
 
 - `data/site.json` — all content. `index.html` + `js/site.js` render it (GSAP + ScrollTrigger + SplitText, Lenis smooth scroll); The hero is a scroll-driven journey (`js/journey.js`, WebGL via three.js 0.170 from jsdelivr; words are painted once into canvas textures, the camera glides toward the scroll position each frame, real fog): a corridor whose walls, floor and ceiling are lines of the marquee words; the name hangs at the entrance, each word of `hero.line` hangs along the path, and a doorway with the first section's heading waits at the end. The corridor slowly turns as you travel.
-- `admin/` — editor. Loads `site.json` through the GitHub API, previews in an iframe (`/?preview`, drafts by `postMessage`), resizes pictures in the browser (≤2400 px JPEG) and publishes everything as **one commit** via the git data API. The token is a fine-grained PAT (Contents: read & write on this repo only) kept in the browser's localStorage. Unpublished drafts survive reloads (localStorage + IndexedDB).
+- `admin/` — editor. Loads `site.json` through the GitHub API, previews in an iframe (`/?preview`, drafts by `postMessage`), resizes pictures in the browser (≤2400 px JPEG) and publishes everything as **one commit** via the git data API. The token is a fine-grained PAT (Contents: read & write on this repo only) kept in the browser's localStorage. Password sign-in: `admin/lock.json` holds that token encrypted with her password (PBKDF2-SHA256 600k → AES-256-GCM, all in the browser); set or change it under Aðgangur → Lykilorð. When the PAT expires, sign in with a new PAT and set the password again. Unpublished drafts survive reloads (localStorage + IndexedDB).
 - The only pictures are the ones uploaded to Myndir (gallery); the rest of the site is type. The gallery section hides itself while empty.
 - Search engines are kept out (`noindex`) until "Leyfa leitarvélum" is switched on in the admin.
 
