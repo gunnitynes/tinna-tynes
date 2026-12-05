@@ -13,7 +13,7 @@
   const hasGsap = !!window.gsap;
   if (hasGsap) gsap.registerPlugin(ScrollTrigger, SplitText);
 
-  let DATA = null, lenis = null, ctx = null, booted = false;
+  let DATA = null, lenis = null, ctx = null, booted = false, journey = null;
 
   const NAMES = { about: 'about', work: 'work', gallery: 'gallery', quote: null, contact: 'contact' };
   const ICONS = {
@@ -57,24 +57,17 @@
     const tags = (h.marquee && h.marquee.length ? h.marquee : [h.role, 'Skrif', 'Leikstjórn', 'Búningar', 'Sviðslistir']).filter(Boolean);
     const run = tags.map(t => `<span>${esc(t)}</span>`).join('');
 
-    // the opening is made of words: rows of her words hang like a curtain around her name
-    const rowText = k => { const t = tags.slice(k % tags.length).concat(tags.slice(0, k % tags.length)); return t.map(w => `<span>${esc(w)}</span>`).join(''); };
-    const dim = k => `<div class="hero__row is-dim"><div class="hero__drift${k % 2 ? ' is-rev' : ''}">${rowText(k).repeat(4)}</div></div>`;
-    $('#heroRows').innerHTML = [dim(0), dim(1), dim(2),
-      `<div class="hero__row is-name is-first"><span>${esc(h.first || '')}</span></div>`,
-      `<div class="hero__row is-name is-last"><span>${esc(h.last || '')}</span></div>`,
-      dim(3), dim(4), dim(5)].join('');
-    // her line, one word per line, every line the same width; *stars* mark the words she leans on
-    const words = String(h.line || '').trim().split(/\s+/).filter(Boolean);
+    // the opening journey is built from the same words
     let lean = false;
-    $('#heroSay').innerHTML = words.map(w => {
-      const open = w.startsWith('*'), close = w.endsWith('*') && w.length > 1;
-      if (open) lean = true;
-      const out = `<span class="say__w${lean ? ' is-lean' : ''}"><span>${esc(w.replace(/\*/g, ''))}</span></span>`;
-      if (close) lean = false;
-      return out;
-    }).join('');
-    $('#marquee').innerHTML = run.repeat(Math.max(4, Math.ceil(16 / tags.length)));
+    const words = String(h.line || '').trim().split(/\s+/).filter(Boolean).map(w => {
+      const o = w.startsWith('*'), c = w.endsWith('*') && w.length > 1;
+      if (o) lean = true; const x = { t: w.replace(/\*/g, ''), lean }; if (c) lean = false; return x;
+    });
+    $('#heroLine').textContent = String(h.line || '').replace(/\*/g, '');
+    const firstSec = (d.sections || []).find(s => s.show !== false && d[s.id] && NAMES[s.id]);
+    const gate = firstSec ? { cue: d[firstSec.id].cue || 'Q1', label: String(d[firstSec.id].heading || '').replace(/\*/g, '') } : { cue: '', label: '' };
+    if (journey) journey.destroy();
+    journey = window.Journey ? window.Journey.build($('#journey'), { first: h.first || '', last: h.last || '', meta: [h.role, h.place].filter(Boolean).join('  /  '), words, tags, gate }) : null;
 
     // sections in the chosen order
     const order = (d.sections || []).filter(s => s.show !== false && d[s.id]);
@@ -195,7 +188,7 @@
       // headings: letters rise out of a mask
       $$('[data-split]').forEach(el => {
         const s = new SplitText(el, { type: 'lines,words,chars', linesClass: 'line-mask' });
-        gsap.from(s.chars, { yPercent: 110, rotate: 6, duration: 1.1, ease: 'expo.out', stagger: .025, scrollTrigger: { trigger: el, start: 'top 88%' } });
+        gsap.from(s.chars, { yPercent: 110, rotateX: -95, z: -60, transformPerspective: 500, transformOrigin: '50% 100%', duration: 1.3, ease: 'expo.out', stagger: .025, scrollTrigger: { trigger: el, start: 'top 88%' } });
       });
       $$('[data-lines]').forEach(el => {
         const s = new SplitText(el, { type: 'lines', linesClass: 'line-mask' });
@@ -203,31 +196,26 @@
         gsap.from(inner, { yPercent: 105, duration: 1.2, ease: 'expo.out', stagger: .08, scrollTrigger: { trigger: el, start: 'top 85%' } });
       });
       $$('[data-fade]').forEach(el => gsap.from(el, { y: 30, opacity: 0, duration: 1.2, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 88%' } }));
-      $$('[data-stagger]').forEach(el => gsap.from(el.children, { y: 40, opacity: 0, duration: 1, ease: 'power3.out', stagger: .08, scrollTrigger: { trigger: el, start: 'top 85%' } }));
+      // lists fold down toward you, one line after another
+      $$('[data-stagger]').forEach(el => gsap.from(el.children, { rotateX: -80, y: 30, opacity: 0, transformPerspective: 900, transformOrigin: '50% 0%', duration: 1.2, ease: 'expo.out', stagger: .09, scrollTrigger: { trigger: el, start: 'top 85%' } }));
       $$('.cue').forEach(el => gsap.fromTo(el, { '--rule-x': 0 }, { '--rule-x': 1, duration: 1.6, ease: 'expo.inOut', scrollTrigger: { trigger: el, start: 'top 90%' } }));
 
       // read-along text: words light up as the reader reaches them
-      $$('[data-read]').forEach(el => gsap.to($$('.word', el), { opacity: 1, stagger: .1, ease: 'none', scrollTrigger: { trigger: el, start: 'top 82%', end: 'bottom 50%', scrub: true } }));
+      // words come forward out of the depth and light up as the reader reaches them
+      $$('[data-read]').forEach(el => gsap.fromTo($$('.word', el), { opacity: .12, z: -260, rotateX: 50, transformPerspective: 700 }, { opacity: 1, z: 0, rotateX: 0, stagger: .1, ease: 'none', scrollTrigger: { trigger: el, start: 'top 85%', end: 'bottom 50%', scrub: true } }));
 
       // reading progress, a hairline along the top
       gsap.fromTo('#progress', { scaleX: 0 }, { scaleX: 1, ease: 'none', scrollTrigger: { start: 0, end: 'max', scrub: true } });
 
-      // hero, the opening scene, pinned while it plays:
-      // 1 the word-curtain parts, row by row from the middle out
-      // 2 the name parts last
-      // 3 her line rises as a column of words, each lit as it passes the middle
-      const hero = $('.hero'), say = $('#heroSay');
-      fitSay();
-      if (!REDUCED) {
-        const dims = $$('.hero__row.is-dim'), mid = (dims.length - 1) / 2;
-        const sw = $$('.say__w', say);
-        const tl = gsap.timeline({ defaults: { ease: 'power2.inOut' }, scrollTrigger: { trigger: hero, start: 'top top', end: () => '+=' + Math.round(say.offsetHeight + innerHeight * 1.4), pin: true, scrub: 1, invalidateOnRefresh: true } });
-        tl.to('.hero__foot', { opacity: 0, y: 20, duration: .06, ease: 'power1.in' }, 0);
-        dims.forEach((r, k) => tl.to(r, { xPercent: k % 2 ? 105 : -105, duration: .28 }, .02 + Math.abs(k - mid) * .025));
-        tl.to('.hero__row.is-first', { xPercent: -110, duration: .26 }, .2)
-          .to('.hero__row.is-last', { xPercent: 110, duration: .26 }, .2)
-          .fromTo(say, { y: () => innerHeight * 1.02 }, { y: () => innerHeight * .3 - say.offsetHeight, ease: 'none', duration: .7 }, .22);
-        if (sw.length) tl.to(sw, { opacity: 1, ease: 'none', duration: .55 / sw.length, stagger: .55 / sw.length }, .3);
+      // hero: the journey. Pinned; scrolling flies the camera down the corridor and through the doorway.
+      const hero = $('.hero');
+      if (journey && !REDUCED) {
+        const steps = () => Math.max(4, journey.length / 1300);   // longer line, longer walk
+        const cam = { p: 0 };
+        gsap.timeline({ scrollTrigger: { trigger: hero, start: 'top top', end: () => '+=' + Math.round(innerHeight * steps()), pin: true, scrub: 1.2, invalidateOnRefresh: true } })
+          .to(cam, { p: 1, ease: 'none', duration: 1, onUpdate: () => journey.set(cam.p) }, 0)
+          .to('.hero__foot', { opacity: 0, y: 20, duration: .04, ease: 'power1.in' }, 0)
+          .fromTo('.journey__fade', { opacity: 0 }, { opacity: 1, duration: .06, ease: 'power1.in' }, .94);
       }
       // gallery: pinned horizontal run on desktop, native swipe on phones
       const track = $('#galTrack');
@@ -273,25 +261,6 @@
       const half = tr.scrollWidth / 2;
       if (half > 0) { if (x <= -half) x += half; if (x > 0) x -= half; }
       tr.style.transform = `translate3d(${x}px,0,0)`;
-    });
-  }
-
-  // every word of the line is sized to the same column width (capped, so short words don't explode)
-  function fitSay() {
-    const say = $('#heroSay'); if (!say) return;
-    // short words would grow enormous; past the cap they keep the width by spacing their letters out
-    const W = say.clientWidth, cap = Math.min(innerHeight * .22, W * .5);
-    $$('.say__w', say).forEach(w => {
-      const t = w.firstElementChild, n = [...t.textContent].length;
-      t.style.letterSpacing = ''; t.style.marginRight = '';
-      t.style.fontSize = '100px';
-      const nat = t.getBoundingClientRect().width || 1;
-      const size = Math.min(cap, 100 * W / nat);
-      t.style.fontSize = size + 'px';
-      if (size >= cap && n > 1) {
-        const ls = (W - t.getBoundingClientRect().width) / n;
-        t.style.letterSpacing = ls + 'px'; t.style.marginRight = -ls + 'px';
-      }
     });
   }
 
@@ -372,7 +341,7 @@
   // intro: the house goes dark, the count rises, the curtain parts and the name arrives
   function intro() {
     const body = document.body;
-    const heroChars = () => $$('.hero__row.is-name > span').flatMap(el => new SplitText(el, { type: 'chars', charsClass: 'char' }).chars);
+    const heroChars = () => $$('.j-name').flatMap(el => new SplitText(el, { type: 'chars', charsClass: 'char' }).chars);
     const reveal = (fast) => {
       const chars = hasGsap ? heroChars() : [];
       body.classList.remove('is-loading');
@@ -380,7 +349,7 @@
       if (!hasGsap) return;
       const tl = gsap.timeline();
       tl.from(chars, { yPercent: 120, opacity: 0, rotateX: -70, transformOrigin: '50% 100%', duration: fast ? .9 : 1.5, ease: 'expo.out', stagger: .045 }, fast ? 0 : .15)
-        .from('.hero__row.is-dim .hero__drift', { xPercent: (k) => (k % 2 ? 12 : -12), opacity: 0, duration: 1.8, ease: 'expo.out', stagger: .05 }, fast ? 0 : .1)
+        .from('.j-tube', { opacity: 0, scale: .6, duration: 2.2, ease: 'expo.out' }, fast ? 0 : .05)
         .from('.hero__foot > *, .bar', { y: 24, opacity: 0, duration: 1, ease: 'power3.out', stagger: .08 }, '-=1.4');
     };
     const show = (DATA.loader || {}).show !== false && !REDUCED && !PREVIEW && hasGsap && !sessionStorage.getItem('tt-seen');
@@ -419,8 +388,10 @@
     if (!booted) {
       booted = true;
       smooth(); magnets(); links(); lightbox(); marquee();
-      let rw = innerWidth; addEventListener('resize', () => { if (innerWidth !== rw) { rw = innerWidth; fitSay(); ScrollTrigger.refresh(); } });
-      (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => { fitSay(); ScrollTrigger.refresh(); });
+      // rebuild the corridor when the width changes (phones change height while scrolling; ignore that)
+      let rw = innerWidth; addEventListener('resize', () => { if (innerWidth !== rw && journey) { rw = innerWidth; journey.size(); ScrollTrigger.refresh(); } });
+      if (FINE) addEventListener('pointermove', e => { if (journey && scrollY < innerHeight * 8) journey.look(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); }, { passive: true });
+      (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => { if (journey) journey.size(); ScrollTrigger.refresh(); });
       animate(); intro();
     } else {
       animate();

@@ -219,13 +219,13 @@
   const SWATCH_ACCENT = ['#ff5a36', '#e8c547', '#7cc6fe', '#c792ea', '#5eead4', '#ff7eb6', '#f2efe8'];
   const PANELS = {
     hero: () => [
-      h('h2', {}, 'Forsíða'), h('p', { class: 'lede' }, 'Opnunin er bara letur: orðin úr borðanum hanga eins og tjald í kringum nafnið þitt. Þegar skrunað er dregst tjaldið frá og línan þín birtist orð fyrir orð.'),
+      h('h2', {}, 'Forsíða'), h('p', { class: 'lede' }, 'Opnunin er ferðalag: gangur úr orðum (veggir, gólf og loft) sem maður flýgur eftir með því að skruna. Nafnið þitt er við innganginn, orð línunnar þinnar hanga í loftinu á leiðinni og fyrsti kaflinn bíður í dyrunum við endann.'),
       group('Nafn', text('hero.first', 'Fyrri lína', { big: true }), text('hero.last', 'Seinni lína', { big: true, note: 'skáletrað' })),
       group('Undir nafninu',
         text('hero.role', 'Starfsheiti', { placeholder: 'Sviðshöfundur' }),
         text('hero.place', 'Staður', { placeholder: 'Reykjavík' }),
-        area('hero.line', 'Línan þín (birtist orð fyrir orð)', { rows: 3, hint: 'Hvert orð fær sína línu, öll jafnbreið. Settu *stjörnur* utan um orð til að lita þau. 8–16 orð er fallegast.' })),
-      group('Orðin í tjaldinu og borðanum', marqueeField()),
+        area('hero.line', 'Línan þín (birtist orð fyrir orð)', { rows: 3, hint: 'Hvert orð hangir eitt og sér á leiðinni, til skiptis vinstra og hægra megin. Settu *stjörnur* utan um orð til að lita það og stækka. 8–16 orð er fallegast; fleiri orð = lengra ferðalag.' })),
+      group('Orðin í veggjunum og borðanum', marqueeField()),
       group('Opnunin', toggle('loader.show', 'Sýna opnunaratriðið', { hint: 'Talning upp í 100 og tjaldið fer frá. Sést einu sinni í hverri heimsókn.' }), text('loader.line', 'Texti meðan talið er')),
     ],
     about: () => [

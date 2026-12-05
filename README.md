@@ -20,7 +20,7 @@ Smá galdrar:
 
 Static site on GitHub Pages, no build step.
 
-- `data/site.json` — all content. `index.html` + `js/site.js` render it (GSAP + ScrollTrigger + SplitText, Lenis smooth scroll); The hero is all type: rows of the marquee words part like a curtain around the name, then `hero.line` rises one word per line (each fitted to the same width) and lights up as it is read.
+- `data/site.json` — all content. `index.html` + `js/site.js` render it (GSAP + ScrollTrigger + SplitText, Lenis smooth scroll); The hero is a scroll-driven journey (`js/journey.js`, plain CSS 3D): a corridor whose walls, floor and ceiling are lines of the marquee words; the name hangs at the entrance, each word of `hero.line` hangs along the path, and a doorway with the first section's heading waits at the end. The corridor slowly turns as you travel.
 - `admin/` — editor. Loads `site.json` through the GitHub API, previews in an iframe (`/?preview`, drafts by `postMessage`), resizes pictures in the browser (≤2400 px JPEG) and publishes everything as **one commit** via the git data API. The token is a fine-grained PAT (Contents: read & write on this repo only) kept in the browser's localStorage. Unpublished drafts survive reloads (localStorage + IndexedDB).
 - The only pictures are the ones uploaded to Myndir (gallery); the rest of the site is type. The gallery section hides itself while empty.
 - Search engines are kept out (`noindex`) until "Leyfa leitarvélum" is switched on in the admin.
