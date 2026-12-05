@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="is">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tinna Tynes</title>
+<meta name="description" content="Tinna Tynes — sviðshöfundur.">
+<meta name="robots" content="noindex">
+<meta property="og:title" content="Tinna Tynes">
+<meta property="og:type" content="website">
+<meta property="og:image" content="img/svid-1.jpg">
+<meta name="theme-color" content="#0c0a09">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body class="is-loading">
+
+<!-- Loader: house lights down, curtain up -->
+<div id="loader" aria-hidden="true">
+  <div class="curtain curtain--l"></div>
+  <div class="curtain curtain--r"></div>
+  <div class="loader__inner">
+    <div class="loader__count"><span id="count">000</span><i>%</i></div>
+    <div class="loader__line" id="loaderLine"></div>
+    <div class="loader__cue mono">STANDBY <b>Q1</b></div>
+  </div>
+</div>
+
+<canvas id="stage" aria-hidden="true"></canvas>
+<div class="grain" aria-hidden="true"></div>
+<div id="cursor" aria-hidden="true"><div class="cursor__ring"><span class="cursor__label"></span></div><div class="cursor__dot"></div></div>
+<div id="float" aria-hidden="true"><div class="float__img"></div></div>
+
+<header class="bar">
+  <a class="bar__mark" href="#top" data-link aria-label="Efst á síðu"><span id="mark">TT</span></a>
+  <nav class="bar__nav" id="nav"></nav>
+  <div class="bar__clock mono"><span id="clockPlace">Reykjavík</span> <span id="clock">--:--</span></div>
+  <button class="bar__menu" id="menuBtn" aria-label="Valmynd" aria-expanded="false"><span></span><span></span></button>
+</header>
+<div class="sheet" id="sheet"><nav id="sheetNav"></nav></div>
+
+<main id="main">
+  <section class="hero" id="top">
+    <div class="hero__name" id="heroName" aria-label="">
+      <h1 class="hero__line hero__line--1" id="first"></h1>
+      <h1 class="hero__line hero__line--2" id="last"></h1>
+    </div>
+    <div class="hero__portrait" id="portrait"></div>
+    <div class="hero__foot">
+      <div class="hero__meta mono"><span id="role"></span><span class="sep">/</span><span id="place"></span></div>
+      <p class="hero__line-text" id="heroLine"></p>
+      <a class="hero__go mono" href="#about" data-link><span class="go-dot"></span> Q0 — GO</a>
+    </div>
+  </section>
+
+  <div class="marquee" aria-hidden="true"><div class="marquee__track" id="marquee"></div></div>
+
+  <div id="sections"></div>
+</main>
+
+<footer class="foot">
+  <div class="ghost" aria-hidden="true">
+    <svg viewBox="0 0 60 160" width="44"><g fill="none" stroke="currentColor" stroke-width="1.2"><path d="M30 46v96M14 156h32M22 156l8-14 8 14"/><path d="M22 30a8 8 0 0 1 16 0v10h-16z"/><path d="M20 30h20M20 36h20M20 42h20M25 22v-4M35 22v-4"/></g><circle class="ghost__bulb" cx="30" cy="32" r="7"/></svg>
+  </div>
+  <p class="foot__text" id="footText"></p>
+  <div class="foot__row mono"><span>© <span id="year"></span> <span id="footName"></span></span><a href="#top" data-link>Upp ↑</a></div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrollTrigger.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/SplitText.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.3.15/dist/lenis.min.js"></script>
+<script src="js/stage.js"></script>
+<script src="js/site.js"></script>
+</body>
+</html>

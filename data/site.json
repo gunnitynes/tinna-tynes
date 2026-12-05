@@ -1,0 +1,111 @@
+{
+  "meta": {
+    "title": "Tinna Tynes — sviðshöfundur",
+    "description": "Tinna Tynes er sviðshöfundur sem skrifar, leikstýrir og býr til sviðsverk.",
+    "shareImage": "img/svid-1.jpg",
+    "lang": "is",
+    "indexable": false
+  },
+  "theme": {
+    "accent": "#ff5a36",
+    "ink": "#0c0a09",
+    "paper": "#efe7dc",
+    "type": "serif",
+    "spotlight": true,
+    "grain": true,
+    "cursor": true
+  },
+  "loader": {
+    "show": true,
+    "line": "Ljósin slökkt. Tjaldið upp."
+  },
+  "hero": {
+    "first": "Tinna",
+    "last": "Tynes",
+    "role": "Sviðshöfundur",
+    "place": "Reykjavík",
+    "line": "Skrifar fyrir svið, leikstýrir og býr til heima sem áhorfendur ganga inn í.",
+    "marquee": ["Sviðshöfundur", "Skrif", "Leikstjórn", "Búningar", "Sviðslistir"],
+    "portrait": ""
+  },
+  "sections": [
+    { "id": "about", "show": true },
+    { "id": "work", "show": true },
+    { "id": "gallery", "show": true },
+    { "id": "quote", "show": true },
+    { "id": "contact", "show": true }
+  ],
+  "about": {
+    "cue": "Q1",
+    "heading": "Um mig",
+    "lead": "Ég bý til sviðsverk — stundum fyndin, stundum óþægileg, helst hvort tveggja í einu.",
+    "body": "Ég er upprennandi sviðshöfundur og nemi í sviðslistum. Ég skrifa, leikstýri og vinn bak við tjöldin, hvort sem það er að halda utan um æfingar sem aðstoðarleikstjóri eða sauma búninga kvöldið fyrir frumsýningu.\n\nMig langar að gera leikhús sem fólk talar um á leiðinni heim. Verk sem eru glögg, hnyttin og óhrædd við að fara með áhorfendur á staði sem þeir áttu ekki von á.",
+    "photo": "img/svid-1.jpg",
+    "facts": [
+      { "label": "Starf", "value": "Sviðshöfundur" },
+      { "label": "Nám", "value": "Sviðslistir" },
+      { "label": "Skrifar", "value": "Leikverk, sketsar & fan fiction" },
+      { "label": "Býr", "value": "Reykjavík" }
+    ]
+  },
+  "work": {
+    "cue": "Q2",
+    "heading": "Verk",
+    "intro": "Sýningar, hlutverk og annað sem ég hef komið nálægt.",
+    "items": [
+      {
+        "year": "2026",
+        "title": "Lof mér að tala",
+        "role": "Gestur — skrifaði fan fiction fyrir hlustendur",
+        "place": "Hlaðvarp, þáttur 38",
+        "link": "https://open.spotify.com/episode/3BHR7Qye6MVPzrmYTKxjvJ",
+        "image": "img/svid-4.jpg"
+      },
+      {
+        "year": "2026",
+        "title": "Hryllingsverk",
+        "role": "Aðstoðarleikstjóri",
+        "place": "Listaháskóli Íslands, Laugarnesi",
+        "link": "https://www.lhi.is/vidburdur/hryllingsverk/",
+        "image": "img/svid-5.jpg"
+      },
+      {
+        "year": "2026",
+        "title": "Hið Fullkomna Ísland",
+        "role": "Búningar",
+        "place": "Listaháskóli Íslands, Laugarnesi",
+        "link": "https://www.lhi.is/vidburdur/hid-fullkomna-island/",
+        "image": "img/svid-2.jpg"
+      }
+    ]
+  },
+  "gallery": {
+    "cue": "Q3",
+    "heading": "Myndir",
+    "items": [
+      { "src": "img/svid-1.jpg", "caption": "Bráðabirgðamynd — skiptu út í stjórnborðinu", "credit": "" },
+      { "src": "img/svid-2.jpg", "caption": "Bráðabirgðamynd", "credit": "" },
+      { "src": "img/svid-3.jpg", "caption": "Bráðabirgðamynd", "credit": "" },
+      { "src": "img/svid-4.jpg", "caption": "Bráðabirgðamynd", "credit": "" },
+      { "src": "img/svid-5.jpg", "caption": "Bráðabirgðamynd", "credit": "" },
+      { "src": "img/svid-6.jpg", "caption": "Bráðabirgðamynd", "credit": "" }
+    ]
+  },
+  "quote": {
+    "text": "Leikhús er staður þar sem allir í salnum ákveða að trúa sama hlutnum í klukkutíma.",
+    "by": "Tinna Tynes"
+  },
+  "contact": {
+    "cue": "Q4",
+    "heading": "Hafðu samband",
+    "text": "Verkefni, samstarf, spjall eða hugmynd sem þarf sviðshöfund? Sendu mér línu.",
+    "email": "",
+    "phone": "",
+    "links": [
+      { "label": "Instagram", "url": "https://www.instagram.com/" }
+    ]
+  },
+  "footer": {
+    "text": "Draugaljósið logar alltaf."
+  }
+}

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="is">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stjórnborð — Tinna Tynes</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+
+<!-- sign in -->
+<div class="gate" id="gate" hidden>
+  <div class="gate__card">
+    <div class="gate__mark">T<i>t</i></div>
+    <h1>Stjórnborðið þitt</h1>
+    <p>Hér breytir þú öllum texta, myndum og útliti síðunnar. Til að vista breytingar þarf <b>lykil</b> frá GitHub (þar sem síðan býr). Þú gerir það bara einu sinni á hverju tæki.</p>
+    <label class="f"><span>Lykill (GitHub token)</span><input id="tokenIn" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
+    <div class="gate__row"><button class="btn btn--accent" id="signIn">Skrá inn</button><button class="btn" id="lookOnly">Bara skoða og prófa</button></div>
+    <p class="err" id="gateErr"></p>
+    <details class="help">
+      <summary>Hvernig fæ ég lykil?</summary>
+      <ol>
+        <li>Skráðu þig inn á <a href="https://github.com" target="_blank" rel="noopener">github.com</a> (Gunnar þarf fyrst að bjóða þér inn í verkefnið <code>tinna-tynes</code>).</li>
+        <li>Opnaðu <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">þessa síðu</a> til að búa til nýjan lykil (Fine-grained token).</li>
+        <li>Nafn: t.d. <i>stjórnborð</i>. Gildistími: eins langur og hægt er.</li>
+        <li><b>Repository access</b> → <i>Only select repositories</i> → veldu <code>gunnitynes/tinna-tynes</code>.</li>
+        <li><b>Permissions</b> → <i>Contents</i> → <b>Read and write</b>.</li>
+        <li>Smelltu á <i>Generate token</i>, afritaðu lykilinn og límdu hann hér fyrir ofan.</li>
+      </ol>
+      <p>Lykillinn er bara geymdur í þessum vafra. Ekki senda hann neinum.</p>
+    </details>
+  </div>
+</div>
+
+<div class="app" id="app" hidden>
+  <header class="top">
+    <div class="top__mark">T<i>t</i></div>
+    <div class="top__title">Stjórnborð</div>
+    <div class="top__status mono" id="status">—</div>
+    <div class="top__tools">
+      <button class="icon" id="undo" title="Afturkalla (⌘Z)" aria-label="Afturkalla">↶</button>
+      <button class="icon" id="redo" title="Endurgera (⇧⌘Z)" aria-label="Endurgera">↷</button>
+      <div class="seg" id="device"><button data-d="desktop" class="on">Tölva</button><button data-d="phone">Sími</button></div>
+      <a class="btn" href="../" target="_blank" rel="noopener">Opna síðuna ↗</a>
+      <button class="btn btn--accent" id="publish">Birta</button>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs"></nav>
+  <section class="panel" id="panel"></section>
+  <div class="preview" id="previewWrap">
+    <div class="preview__frame" id="frameBox"><iframe id="frame" title="Forskoðun" src="../?preview"></iframe></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<input type="file" id="fileIn" accept="image/*" hidden multiple>
+
+<script src="admin.js"></script>
+</body>
+</html>
