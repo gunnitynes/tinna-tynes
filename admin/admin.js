@@ -219,43 +219,35 @@
   const SWATCH_ACCENT = ['#ff5a36', '#e8c547', '#7cc6fe', '#c792ea', '#5eead4', '#ff7eb6', '#f2efe8'];
   const PANELS = {
     hero: () => [
-      h('h2', {}, 'Forsíða'), h('p', { class: 'lede' }, 'Það fyrsta sem fólk sér: nafnið þitt og gluggi með myndum á milli. Þegar skrunað er opnast glugginn yfir allan skjáinn.'),
+      h('h2', {}, 'Forsíða'), h('p', { class: 'lede' }, 'Opnunin er bara letur: orðin úr borðanum hanga eins og tjald í kringum nafnið þitt. Þegar skrunað er dregst tjaldið frá og línan þín birtist orð fyrir orð.'),
       group('Nafn', text('hero.first', 'Fyrri lína', { big: true }), text('hero.last', 'Seinni lína', { big: true, note: 'skáletrað' })),
       group('Undir nafninu',
         text('hero.role', 'Starfsheiti', { placeholder: 'Sviðshöfundur' }),
         text('hero.place', 'Staður', { placeholder: 'Reykjavík' }),
-        area('hero.line', 'Ein lína um þig', { rows: 2 })),
-      group('Borði sem rennur', marqueeField()),
-      group('Myndir í glugganum',
-        h('p', { class: 'hint', style: { margin: '0 0 12px' } }, 'Skiptast á á nokkurra sekúndna fresti. Ef engar eru valdar eru fyrstu myndirnar úr Myndum notaðar. Breiðar myndir njóta sín best þegar glugginn opnast.'),
-        list('hero.images', {
-          title: (i, k) => 'Mynd ' + String(k + 1).padStart(2, '0'), sub: i => i.src || 'engin mynd valin', thumb: i => i.src,
-          blank: () => ({ src: '' }), addLabel: 'Bæta við mynd',
-          fields: p => [image(p + '.src', 'Mynd')],
-        })),
+        area('hero.line', 'Línan þín (birtist orð fyrir orð)', { rows: 3, hint: 'Hvert orð fær sína línu, öll jafnbreið. Settu *stjörnur* utan um orð til að lita þau. 8–16 orð er fallegast.' })),
+      group('Orðin í tjaldinu og borðanum', marqueeField()),
       group('Opnunin', toggle('loader.show', 'Sýna opnunaratriðið', { hint: 'Talning upp í 100 og tjaldið fer frá. Sést einu sinni í hverri heimsókn.' }), text('loader.line', 'Texti meðan talið er')),
     ],
     about: () => [
       h('h2', {}, 'Um mig'), h('p', { class: 'lede' }, 'Settu *stjörnur* utan um orð til að skáletra þau í lit.'),
       group('Fyrirsögn', text('about.cue', 'Merki', { note: 'eins og ljósa-„cue“: Q1' }), text('about.heading', 'Fyrirsögn')),
-      group('Texti', area('about.lead', 'Inngangur (stórt letur)', { rows: 3 }), area('about.body', 'Meginmál', { rows: 9, hint: 'Auð lína á milli = ný efnisgrein.' })),
-      group('Mynd', image('about.photo', 'Mynd við textann'), text('about.photoCaption', 'Myndatexti (valfrjálst)')),
+      group('Texti', area('about.lead', 'Inngangur (stórt letur, lýsist upp orð fyrir orð)', { rows: 3 }), area('about.body', 'Meginmál', { rows: 9, hint: 'Auð lína á milli = ný efnisgrein.' })),
       group('Staðreyndir', list('about.facts', {
         title: f => f.label, sub: f => f.value, blank: () => ({ label: '', value: '' }), addLabel: 'Bæta við línu',
         fields: p => [text(p + '.label', 'Heiti'), text(p + '.value', 'Gildi')],
       })),
     ],
     work: () => [
-      h('h2', {}, 'Verk'), h('p', { class: 'lede' }, 'Sýningar og verkefni, eins og leikskrá. Myndin hvers verks birtist í rammanum við hliðina þegar músin fer yfir línuna.'),
+      h('h2', {}, 'Verk'), h('p', { class: 'lede' }, 'Sýningar og verkefni, eins og leikskrá. Þegar músin fer yfir línu rennur heiti verksins yfir hana.'),
       group('Fyrirsögn', text('work.cue', 'Merki'), text('work.heading', 'Fyrirsögn'), area('work.intro', 'Stuttur inngangur', { rows: 2 })),
       group('Listinn', list('work.items', {
-        title: i => i.title, sub: i => [i.year, i.role].filter(Boolean).join(' · '), thumb: i => i.image,
-        blank: () => ({ year: String(new Date().getFullYear()), title: '', role: '', place: '', link: '', image: '' }), addLabel: 'Bæta við verki',
-        fields: p => [text(p + '.title', 'Heiti verks'), text(p + '.year', 'Ár'), text(p + '.role', 'Hlutverk þitt'), text(p + '.place', 'Staður / leikhús'), text(p + '.link', 'Hlekkur (valfrjálst)', { type: 'url', placeholder: 'https://' }), image(p + '.image', 'Mynd')],
+        title: i => i.title, sub: i => [i.year, i.role].filter(Boolean).join(' · '),
+        blank: () => ({ year: String(new Date().getFullYear()), title: '', role: '', place: '', link: '' }), addLabel: 'Bæta við verki',
+        fields: p => [text(p + '.title', 'Heiti verks'), text(p + '.year', 'Ár'), text(p + '.role', 'Hlutverk þitt'), text(p + '.place', 'Staður / leikhús'), text(p + '.link', 'Hlekkur (valfrjálst)', { type: 'url', placeholder: 'https://' })],
       })),
     ],
     gallery: () => [
-      h('h2', {}, 'Myndir'), h('p', { class: 'lede' }, 'Dragðu myndir hingað eða smelltu á +. Dragðu til að raða. Smelltu á mynd til að breyta texta.'),
+      h('h2', {}, 'Myndir'), h('p', { class: 'lede' }, 'Einu myndirnar á síðunni. Kaflinn birtist þegar fyrsta myndin er komin inn. Dragðu myndir hingað eða smelltu á +, dragðu til að raða, smelltu á mynd til að breyta texta.'),
       group('Fyrirsögn', text('gallery.cue', 'Merki'), text('gallery.heading', 'Fyrirsögn')),
       galleryGrid(),
     ],
@@ -265,7 +257,7 @@
     ],
     contact: () => [
       h('h2', {}, 'Samband'), h('p', { class: 'lede' }, 'Fyrirsögnin verður stór hlekkur: á netfangið, eða á fyrsta hlekkinn ef ekkert netfang er. Það sem er autt birtist ekki.'),
-      !get('contact.email') && !(get('contact.links') || []).some(l => /^https?:\/\/[^/]+\/[^/\s]+/.test(l.url || '')) ? h('p', { class: 'warn' }, 'Hvorki netfang né hlekkur er komið inn, svo enginn getur haft samband ennþá.') : null,
+      ...(!get('contact.email') && !(get('contact.links') || []).some(l => /^https?:\/\/[^/]+\/[^/\s]+/.test(l.url || '')) ? [h('p', { class: 'warn' }, 'Hvorki netfang né hlekkur er komið inn, svo enginn getur haft samband ennþá.')] : []),
       group('Fyrirsögn', text('contact.cue', 'Merki'), text('contact.heading', 'Fyrirsögn'), area('contact.text', 'Texti', { rows: 3 })),
       group('Leiðir', text('contact.email', 'Netfang', { type: 'email', placeholder: 'nafn@dæmi.is' }), text('contact.phone', 'Sími (valfrjálst)', { placeholder: '+354 …' })),
       group('Hlekkir', h('p', { class: 'hint', style: { margin: '0 0 12px' } }, 'Instagram, TikTok, hvað sem er. Settu alla slóðina, t.d. https://www.instagram.com/notandanafn'),
@@ -351,7 +343,6 @@
             h('button', { class: 'btn btn--small', onclick: () => { if (sel < items.length - 1) { const [x] = items.splice(sel, 1); items.splice(++sel, 0, x); changed({ instant: true }); draw(); } } }, 'Síðar →'),
             h('button', { class: 'btn btn--small btn--danger', style: { marginLeft: 'auto' }, onclick: () => { if (confirm('Taka þessa mynd út?')) { items.splice(sel, 1); sel = -1; changed({ instant: true }); draw(); } } }, 'Taka út')))));
       }
-      if (items.some(i => /svid-\d\.jpg$/.test(i.src))) wrap.append(h('p', { class: 'hint', style: { marginTop: '12px' } }, 'Ljósamyndirnar (svid-1 … svid-6) eru bráðabirgðamyndir. Skiptu þeim út fyrir þínar eigin.'));
     };
     async function addMany(files) {
       const items = get('gallery.items') || [];
@@ -511,8 +502,7 @@
   function normalize(d) {
     d.hero = d.hero || {}; d.about = d.about || {}; d.work = d.work || { items: [] }; d.gallery = d.gallery || { items: [] };
     d.quote = d.quote || {}; d.contact = d.contact || { links: [] }; d.theme = d.theme || {}; d.meta = d.meta || {}; d.loader = d.loader || {};
-    if (!Array.isArray(d.hero.images)) d.hero.images = d.hero.portrait ? [{ src: d.hero.portrait }] : [];
-    delete d.hero.portrait; delete d.footer; delete d.theme.spotlight; delete d.theme.cursor;
+    delete d.hero.images; delete d.hero.portrait; delete d.about.photo; delete d.about.photoCaption; (d.work.items || []).forEach(i => delete i.image); delete d.footer; delete d.theme.spotlight; delete d.theme.cursor;
     if (!Array.isArray(d.hero.marquee)) d.hero.marquee = [d.hero.role, 'Skrif', 'Leikstjórn', 'Búningar', 'Sviðslistir'].filter(Boolean);
     const ids = ['about', 'work', 'gallery', 'quote', 'contact'];
     d.sections = (d.sections || []).filter(s => ids.includes(s.id));

@@ -13,7 +13,7 @@
   const hasGsap = !!window.gsap;
   if (hasGsap) gsap.registerPlugin(ScrollTrigger, SplitText);
 
-  let DATA = null, lenis = null, ctx = null, booted = false, slideTimer = null;
+  let DATA = null, lenis = null, ctx = null, booted = false;
 
   const NAMES = { about: 'about', work: 'work', gallery: 'gallery', quote: null, contact: 'contact' };
   const ICONS = {
@@ -50,21 +50,30 @@
     const h = d.hero || {};
     const fullName = `${h.first || ''} ${h.last || ''}`.trim();
     $('#mark').textContent = fullName;
-    $('#first').textContent = h.first || '';
-    $('#last').textContent = h.last || '';
+    $('#heroName').textContent = fullName;
     $('#role').textContent = h.role || '';
     $('#place').textContent = h.place || '';
     $('.hero__meta .sep').style.display = h.role && h.place ? '' : 'none';
-    $('#heroLine').textContent = h.line || '';
-    // the pictures in the hero window: her own choice, else the first gallery pictures
-    const own = (h.images || []).map(i => i && i.src).filter(Boolean);
-    const pics = own.length ? own : ((d.gallery && d.gallery.items) || []).map(i => i.src).filter(Boolean).slice(0, 5);
-    $('#heroSlides').innerHTML = pics.map((src, k) => `<img class="hero__slide${k ? '' : ' is-on'}" src="${esc(src)}" alt="" ${k ? 'loading="lazy"' : ''}>`).join('');
-    $('#heroWin').classList.toggle('is-empty', !pics.length);
-    $('#heroCount').textContent = pics.length > 1 ? `01 / ${String(pics.length).padStart(2, '0')}` : '';
-
     const tags = (h.marquee && h.marquee.length ? h.marquee : [h.role, 'Skrif', 'Leikstjórn', 'Búningar', 'Sviðslistir']).filter(Boolean);
     const run = tags.map(t => `<span>${esc(t)}</span>`).join('');
+
+    // the opening is made of words: rows of her words hang like a curtain around her name
+    const rowText = k => { const t = tags.slice(k % tags.length).concat(tags.slice(0, k % tags.length)); return t.map(w => `<span>${esc(w)}</span>`).join(''); };
+    const dim = k => `<div class="hero__row is-dim"><div class="hero__drift${k % 2 ? ' is-rev' : ''}">${rowText(k).repeat(4)}</div></div>`;
+    $('#heroRows').innerHTML = [dim(0), dim(1), dim(2),
+      `<div class="hero__row is-name is-first"><span>${esc(h.first || '')}</span></div>`,
+      `<div class="hero__row is-name is-last"><span>${esc(h.last || '')}</span></div>`,
+      dim(3), dim(4), dim(5)].join('');
+    // her line, one word per line, every line the same width; *stars* mark the words she leans on
+    const words = String(h.line || '').trim().split(/\s+/).filter(Boolean);
+    let lean = false;
+    $('#heroSay').innerHTML = words.map(w => {
+      const open = w.startsWith('*'), close = w.endsWith('*') && w.length > 1;
+      if (open) lean = true;
+      const out = `<span class="say__w${lean ? ' is-lean' : ''}"><span>${esc(w.replace(/\*/g, ''))}</span></span>`;
+      if (close) lean = false;
+      return out;
+    }).join('');
     $('#marquee').innerHTML = run.repeat(Math.max(4, Math.ceil(16 / tags.length)));
 
     // sections in the chosen order
@@ -88,24 +97,10 @@
     $('#footLinks').innerHTML = footLinks.filter(Boolean).join('');
     $('#footName').textContent = fullName;
     $('#year').textContent = new Date().getFullYear();
-    slides();
   }
 
-  // hero pictures take turns: the next one wipes up over the last
-  function slides() {
-    clearInterval(slideTimer);
-    const imgs = $$('.hero__slide');
-    if (imgs.length < 2 || REDUCED || !hasGsap) return;
-    let k = 0, z = 1;
-    slideTimer = setInterval(() => {
-      if (document.hidden || scrollY > innerHeight * 1.6) return;
-      const next = imgs[(k + 1) % imgs.length];
-      k = (k + 1) % imgs.length;
-      next.style.zIndex = ++z; next.classList.add('is-on');
-      gsap.fromTo(next, { clipPath: 'inset(100% 0% 0% 0%)', scale: 1.12 }, { clipPath: 'inset(0% 0% 0% 0%)', scale: 1, duration: 1.5, ease: 'expo.inOut' });
-      const n = $('#heroCount'); if (n) n.textContent = `${String(k + 1).padStart(2, '0')} / ${String(imgs.length).padStart(2, '0')}`;
-    }, 3600);
-  }
+  // words that light up as you read; *stars* become italic accent
+  const readWords = t => { let on = false; return String(t).split(/\s+/).filter(Boolean).map(w => { const o = w.startsWith('*'), c = w.endsWith('*') && w.length > 1; if (o) on = true; const x = `<span class="word${on ? ' is-lean' : ''}">${esc(w.replace(/\*/g, ''))}</span>`; if (c) on = false; return x; }).join(' '); };
 
   const cueHtml = (o, fallback) => `<div class="cue mono"><b>${esc(o.cue || fallback)}</b><span>${esc(o.heading || '')}</span></div>`;
 
@@ -114,40 +109,31 @@
       const facts = (a.facts || []).filter(f => f.label || f.value).map(f => `<li><span class="k mono">${esc(f.label)}</span><span class="v">${esc(f.value)}</span></li>`).join('');
       return `<section class="sec" id="about" data-sec>
         ${cueHtml(a, 'Q1')}
+        <h2 class="h2" data-split>${rich(a.heading || '')}</h2>
+        ${a.lead ? `<p class="about__lead" data-read>${readWords(a.lead)}</p>` : ''}
         <div class="about">
-          ${a.photo ? `<figure class="about__photo" data-reveal-img style="margin:0"><img src="${esc(a.photo)}" alt="" loading="lazy" data-parallax><figcaption class="mono">${esc(a.photoCaption || '')}</figcaption></figure>` : '<div></div>'}
-          <div>
-            <h2 class="h2" data-split>${rich(a.heading || '')}</h2>
-            ${a.lead ? `<p class="about__lead" data-lines>${rich(a.lead)}</p>` : ''}
-            <div class="about__body" data-fade>${paras(a.body)}</div>
-            ${facts ? `<ul class="facts" data-stagger>${facts}</ul>` : ''}
-          </div>
+          <div class="about__body" data-fade>${paras(a.body)}</div>
+          ${facts ? `<ul class="facts" data-stagger>${facts}</ul>` : ''}
         </div>
       </section>`;
     },
     work(w) {
       const items = (w.items || []).filter(i => i.title);
       if (!items.length) return '';
-      const rows = items.map((i, k) => {
+      const rows = items.map(i => {
+        const plainT = esc(String(i.title).replace(/\*/g, ''));
+        const runOne = `<span>${plainT}</span><i>${esc(i.role || i.year || '')}</i>`;
         const inner = `<span class="work__year">${esc(i.year)}</span>
           <span class="work__title">${rich(i.title)}</span>
           <span class="work__meta"><span class="work__role">${esc(i.role)}</span><span class="work__place">${esc(i.place)}</span></span>
           <span class="work__arrow">${i.link ? '→' : ''}</span>
-          ${i.image ? `<span class="work__thumb" style="background-image:url('${esc(i.image)}')"></span>` : ''}`;
-        return `<li class="work__row" data-k="${k}">${i.link ? `<a href="${esc(i.link)}" target="_blank" rel="noopener">${inner}</a>` : `<div>${inner}</div>`}</li>`;
+          <span class="work__run" aria-hidden="true"><span class="work__runin">${runOne.repeat(6)}</span></span>`;
+        return `<li class="work__row">${i.link ? `<a href="${esc(i.link)}" target="_blank" rel="noopener">${inner}</a>` : `<div>${inner}</div>`}</li>`;
       }).join('');
-      const withImg = items.map((i, k) => ({ ...i, k })).filter(i => i.image);
-      const peek = withImg.length ? `<aside class="work__peek" aria-hidden="true">
-          <div class="work__frame">${withImg.map((i, n) => `<img src="${esc(i.image)}" alt="" data-k="${i.k}"${n ? ' loading="lazy"' : ' class="is-on"'}>`).join('')}</div>
-          <div class="work__cap mono"><span class="work__capt">${esc(withImg[0].title.replace(/\*/g, ''))}</span><span class="work__capy">${esc(withImg[0].year || '')}</span></div>
-        </aside>` : '';
       return `<section class="sec" id="work" data-sec>
         ${cueHtml(w, 'Q2')}
         <div class="work__head"><h2 class="h2" data-split>${rich(w.heading || '')}</h2>${w.intro ? `<p class="work__intro" data-fade>${esc(w.intro)}</p>` : ''}</div>
-        <div class="work__wrap${peek ? ' has-peek' : ''}">
-          <ul class="work__list" data-stagger>${rows}</ul>
-          ${peek}
-        </div>
+        <ul class="work__list" data-stagger>${rows}</ul>
       </section>`;
     },
     gallery(g) {
@@ -164,7 +150,7 @@
     quote(q) {
       if (!q.text) return '';
       return `<section class="sec quote" id="quote">
-        <blockquote class="quote__text" id="quoteText" style="margin:0 auto">${esc(q.text).split(/\s+/).map(w => `<span class="word">${w}</span>`).join(' ')}</blockquote>
+        <blockquote class="quote__text" data-read style="margin:0 auto">${readWords(q.text)}</blockquote>
         ${q.by ? `<div class="quote__by mono">— ${esc(q.by)}</div>` : ''}
       </section>`;
     },
@@ -220,34 +206,29 @@
       $$('[data-stagger]').forEach(el => gsap.from(el.children, { y: 40, opacity: 0, duration: 1, ease: 'power3.out', stagger: .08, scrollTrigger: { trigger: el, start: 'top 85%' } }));
       $$('.cue').forEach(el => gsap.fromTo(el, { '--rule-x': 0 }, { '--rule-x': 1, duration: 1.6, ease: 'expo.inOut', scrollTrigger: { trigger: el, start: 'top 90%' } }));
 
-      // photos: a curtain wipe, then parallax inside the frame
-      $$('[data-reveal-img]').forEach(el => gsap.fromTo(el, { clipPath: 'inset(100% 0 0 0)' }, { clipPath: 'inset(0% 0 0 0)', duration: 1.5, ease: 'expo.inOut', scrollTrigger: { trigger: el, start: 'top 80%' } }));
-      $$('[data-parallax]').forEach(img => gsap.fromTo(img, { yPercent: -8 }, { yPercent: 0, ease: 'none', scrollTrigger: { trigger: img.parentElement, start: 'top bottom', end: 'bottom top', scrub: true } }));
+      // read-along text: words light up as the reader reaches them
+      $$('[data-read]').forEach(el => gsap.to($$('.word', el), { opacity: 1, stagger: .1, ease: 'none', scrollTrigger: { trigger: el, start: 'top 82%', end: 'bottom 50%', scrub: true } }));
 
-      // quote: words light up as you read
-      const qt = $('#quoteText');
-      if (qt) gsap.to($$('.word', qt), { opacity: 1, stagger: .1, ease: 'none', scrollTrigger: { trigger: qt, start: 'top 80%', end: 'bottom 45%', scrub: true } });
+      // reading progress, a hairline along the top
+      gsap.fromTo('#progress', { scaleX: 0 }, { scaleX: 1, ease: 'none', scrollTrigger: { start: 0, end: 'max', scrub: true } });
 
-      // hero: the picture window is a hole into a full-screen picture. Scrolling pulls the
-      // name apart and opens the hole to the whole screen.
-      const hero = $('.hero'), win = $('#heroWin'), sl = $('#heroSlides');
-      const fit = () => { const r = $('.hero__hole').getBoundingClientRect(); return Math.max(r.height / hero.clientHeight, r.width / hero.clientWidth); };
-      if (!win.classList.contains('is-empty')) {
-        mm.add('(min-width: 861px) and (prefers-reduced-motion: no-preference)', () => {
-          const tl = gsap.timeline({ scrollTrigger: { trigger: hero, start: 'top top', end: '+=110%', pin: true, scrub: 1, invalidateOnRefresh: true } });
-          tl.fromTo(win, { '--open': 0 }, { '--open': 1, ease: 'power2.inOut' }, 0)
-            .fromTo(sl, { scale: fit }, { scale: 1, ease: 'power2.inOut' }, 0)
-            .to('.hero__line--1', { yPercent: -130, ease: 'power2.in' }, 0)
-            .to('.hero__line--2', { yPercent: 130, ease: 'power2.in' }, 0)
-            .to('.hero__foot, .hero__count', { opacity: 0, y: 24, ease: 'power1.in', duration: .4 }, 0);
-        });
-        mm.add('(max-width: 860px), (prefers-reduced-motion: reduce)', () => {
-          const set = () => gsap.set(sl, { scale: fit() });
-          set(); addEventListener('resize', set);
-          return () => removeEventListener('resize', set);
-        });
+      // hero, the opening scene, pinned while it plays:
+      // 1 the word-curtain parts, row by row from the middle out
+      // 2 the name parts last
+      // 3 her line rises as a column of words, each lit as it passes the middle
+      const hero = $('.hero'), say = $('#heroSay');
+      fitSay();
+      if (!REDUCED) {
+        const dims = $$('.hero__row.is-dim'), mid = (dims.length - 1) / 2;
+        const sw = $$('.say__w', say);
+        const tl = gsap.timeline({ defaults: { ease: 'power2.inOut' }, scrollTrigger: { trigger: hero, start: 'top top', end: () => '+=' + Math.round(say.offsetHeight + innerHeight * 1.4), pin: true, scrub: 1, invalidateOnRefresh: true } });
+        tl.to('.hero__foot', { opacity: 0, y: 20, duration: .06, ease: 'power1.in' }, 0);
+        dims.forEach((r, k) => tl.to(r, { xPercent: k % 2 ? 105 : -105, duration: .28 }, .02 + Math.abs(k - mid) * .025));
+        tl.to('.hero__row.is-first', { xPercent: -110, duration: .26 }, .2)
+          .to('.hero__row.is-last', { xPercent: 110, duration: .26 }, .2)
+          .fromTo(say, { y: () => innerHeight * 1.02 }, { y: () => innerHeight * .3 - say.offsetHeight, ease: 'none', duration: .7 }, .22);
+        if (sw.length) tl.to(sw, { opacity: 1, ease: 'none', duration: .55 / sw.length, stagger: .55 / sw.length }, .3);
       }
-
       // gallery: pinned horizontal run on desktop, native swipe on phones
       const track = $('#galTrack');
       if (track) {
@@ -295,20 +276,22 @@
     });
   }
 
-  // pointing at a programme line shows its picture in the frame beside the list
-  function workPeek() {
-    let z = 1, cur = null;
-    document.addEventListener('pointerover', e => {
-      const row = e.target.closest('.work__row'); if (!row) return;
-      const img = $(`.work__frame img[data-k="${row.dataset.k}"]`);
-      if (!img || img === cur || !hasGsap) return;
-      cur = img;
-      $$('.work__frame img').forEach(i => i.classList.toggle('is-on', i === img));
-      img.style.zIndex = ++z;
-      gsap.fromTo(img, { clipPath: 'inset(0% 0% 100% 0%)', scale: 1.15 }, { clipPath: 'inset(0% 0% 0% 0%)', scale: 1, duration: 1, ease: 'expo.out', overwrite: true });
-      const it = ((DATA.work || {}).items || []).filter(i => i.title)[+row.dataset.k] || {};
-      const t = $('.work__capt'), y = $('.work__capy');
-      if (t) t.textContent = String(it.title || '').replace(/\*/g, ''); if (y) y.textContent = it.year || '';
+  // every word of the line is sized to the same column width (capped, so short words don't explode)
+  function fitSay() {
+    const say = $('#heroSay'); if (!say) return;
+    // short words would grow enormous; past the cap they keep the width by spacing their letters out
+    const W = say.clientWidth, cap = Math.min(innerHeight * .22, W * .5);
+    $$('.say__w', say).forEach(w => {
+      const t = w.firstElementChild, n = [...t.textContent].length;
+      t.style.letterSpacing = ''; t.style.marginRight = '';
+      t.style.fontSize = '100px';
+      const nat = t.getBoundingClientRect().width || 1;
+      const size = Math.min(cap, 100 * W / nat);
+      t.style.fontSize = size + 'px';
+      if (size >= cap && n > 1) {
+        const ls = (W - t.getBoundingClientRect().width) / n;
+        t.style.letterSpacing = ls + 'px'; t.style.marginRight = -ls + 'px';
+      }
     });
   }
 
@@ -389,10 +372,7 @@
   // intro: the house goes dark, the count rises, the curtain parts and the name arrives
   function intro() {
     const body = document.body;
-    const heroChars = () => {
-      const s1 = new SplitText('#first', { type: 'chars', charsClass: 'char' }), s2 = new SplitText('#last', { type: 'chars', charsClass: 'char' });
-      return [...s1.chars, ...s2.chars];
-    };
+    const heroChars = () => $$('.hero__row.is-name > span').flatMap(el => new SplitText(el, { type: 'chars', charsClass: 'char' }).chars);
     const reveal = (fast) => {
       const chars = hasGsap ? heroChars() : [];
       body.classList.remove('is-loading');
@@ -400,8 +380,8 @@
       if (!hasGsap) return;
       const tl = gsap.timeline();
       tl.from(chars, { yPercent: 120, opacity: 0, rotateX: -70, transformOrigin: '50% 100%', duration: fast ? .9 : 1.5, ease: 'expo.out', stagger: .045 }, fast ? 0 : .15)
-        .from('#heroSlides', { clipPath: 'inset(50% 0% 50% 0%)', duration: 1.6, ease: 'expo.inOut' }, fast ? 0 : .1)
-        .from('.hero__foot > *, .hero__count, .bar', { y: 24, opacity: 0, duration: 1, ease: 'power3.out', stagger: .08 }, '-=1');
+        .from('.hero__row.is-dim .hero__drift', { xPercent: (k) => (k % 2 ? 12 : -12), opacity: 0, duration: 1.8, ease: 'expo.out', stagger: .05 }, fast ? 0 : .1)
+        .from('.hero__foot > *, .bar', { y: 24, opacity: 0, duration: 1, ease: 'power3.out', stagger: .08 }, '-=1.4');
     };
     const show = (DATA.loader || {}).show !== false && !REDUCED && !PREVIEW && hasGsap && !sessionStorage.getItem('tt-seen');
     if (!show) { $('#loader').style.display = 'none'; reveal(true); return; }
@@ -411,7 +391,7 @@
     // real progress: fonts + first pictures, never shorter than the count
     const within = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
     const preload = src => new Promise(r => { const i = new Image(); i.onload = i.onerror = r; i.src = src; });
-    const first = [$('.hero__slide') && $('.hero__slide').getAttribute('src'), DATA.about && DATA.about.photo, ...((DATA.gallery && DATA.gallery.items) || []).slice(0, 2).map(i => i.src)].filter(Boolean);
+    const first = [ ...((DATA.gallery && DATA.gallery.items) || []).slice(0, 2).map(i => i.src)].filter(Boolean);
     const waits = [document.fonts ? document.fonts.ready : Promise.resolve(), ...first.map(preload)].map(p => within(p, 4000));
     let done = 0; waits.forEach(p => p.then(() => done++));
     const c = { v: 0 }, out = $('#count');
@@ -438,7 +418,9 @@
     render(d);
     if (!booted) {
       booted = true;
-      smooth(); workPeek(); magnets(); links(); lightbox(); marquee();
+      smooth(); magnets(); links(); lightbox(); marquee();
+      let rw = innerWidth; addEventListener('resize', () => { if (innerWidth !== rw) { rw = innerWidth; fitSay(); ScrollTrigger.refresh(); } });
+      (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => { fitSay(); ScrollTrigger.refresh(); });
       animate(); intro();
     } else {
       animate();

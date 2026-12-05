@@ -8,7 +8,7 @@
 <meta name="robots" content="noindex">
 <meta property="og:title" content="Tinna Tynes">
 <meta property="og:type" content="website">
-<meta property="og:image" content="img/svid-1.jpg">
+<meta property="og:image" content="">
 <meta name="theme-color" content="#0c0a09">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -30,6 +30,7 @@
 </div>
 
 <div class="grain" aria-hidden="true"></div>
+<div class="progress" id="progress" aria-hidden="true"></div>
 
 <header class="bar">
   <a class="bar__mark" href="#top" data-link aria-label="Efst á síðu"><span id="mark">Tinna Tynes</span></a>
@@ -40,16 +41,13 @@
 
 <main id="main">
   <section class="hero" id="top">
-    <!-- a window of pictures between the two halves of the name; scrolling opens it to the full screen -->
-    <div class="hero__window" id="heroWin" aria-hidden="true"><div class="hero__slides" id="heroSlides"></div></div>
-    <div class="hero__hole" aria-hidden="true"><span class="hero__count mono" id="heroCount"></span></div>
-    <h1 class="hero__name" id="heroName">
-      <span class="hero__line hero__line--1" id="first"></span>
-      <span class="hero__line hero__line--2" id="last"></span>
-    </h1>
+    <h1 class="sr" id="heroName"></h1>
+    <!-- the opening is all type: a curtain of her words around her name, then her line as a column -->
+    <div class="hero__rows" id="heroRows" aria-hidden="true"></div>
+    <div class="hero__say" id="heroSay"></div>
     <div class="hero__foot">
       <div class="hero__meta mono"><span id="role"></span><span class="sep">/</span><span id="place"></span></div>
-      <p class="hero__line-text" id="heroLine"></p>
+      <span class="hero__hint mono" aria-hidden="true">Skrunaðu ↓</span>
       <a class="hero__go" href="#contact" data-link><span>Hafðu samband</span><i>→</i></a>
     </div>
   </section>
