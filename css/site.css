@@ -78,11 +78,11 @@ body.no-grain .grain { display: none; }
 }
 .bar__mark { font: 400 24px/1 var(--display); letter-spacing: -.01em; white-space: nowrap; }
 .bar__nav { display: flex; gap: 34px; margin-left: auto; }
-/* hover: the label rolls up and returns in italic display type; the section in view gets a dot */
+/* hover: the label rolls up and returns in the accent colour, same type; the section in view gets a dot */
 .bar__nav a { position: relative; display: block; padding: 8px 0; }
-.roll { position: relative; display: block; height: 20px; clip-path: inset(0 -60px); }
+.roll { position: relative; display: block; height: 20px; overflow: hidden; }
 .roll > span { display: block; height: 20px; font: 500 11px/20px var(--mono); letter-spacing: .16em; text-transform: uppercase; white-space: nowrap; transition: transform .65s var(--ease); }
-.roll > span + span { position: absolute; left: 50%; top: 0; transform: translate(-50%, 100%); font: italic 400 19px/20px var(--display); letter-spacing: 0; text-transform: none; }
+.roll > span + span { position: absolute; left: 50%; top: 0; transform: translate(-50%, 100%); color: var(--accent); }
 .bar__nav a:hover .roll > span:first-child { transform: translateY(-100%); }
 .bar__nav a:hover .roll > span + span { transform: translate(-50%, 0); }
 .bar__nav a::after { content: ""; position: absolute; left: 50%; bottom: -2px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: currentColor; transform: scale(0); transition: transform .5s var(--ease); }
@@ -354,7 +354,7 @@ main { position: relative; z-index: 2; }
 .bk__day::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .6s var(--ease); }
 .bk__day:hover { background: color-mix(in srgb, var(--paper) 4%, transparent); }
 .bk__day:hover b { transform: translateY(-4px); }
-.bk__day.is-on b { color: var(--accent); font-style: italic; }
+.bk__day.is-on b { color: var(--accent); }
 .bk__day.is-on::after { transform: scaleX(1); }
 /* the chosen day: its name large, its times as a grid, the form beside them */
 .bk__body { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(28px, 5vw, 90px); padding-top: clamp(30px, 4vw, 56px); }

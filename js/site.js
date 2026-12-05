@@ -151,7 +151,7 @@
     } else $('.hero').after($('.marquee'));
     heroHeight();
     const plain = s => esc(String(s).replace(/\*/g, ''));
-    // desktop: the label rolls up and comes back in italic display type
+    // desktop: the label rolls up and comes back in the accent colour
     $('#nav').innerHTML = navItems.map(it => `<a href="#${it.id}" data-link data-nav="${it.id}"><span class="roll"><span>${plain(it.label)}</span><span aria-hidden="true">${plain(it.label)}</span></span></a>`).join('');
     $('#sheetNav').innerHTML = navItems.map(it => `<a href="#${it.id}" data-link data-nav="${it.id}">${plain(it.label)}</a>`).join('');
 
