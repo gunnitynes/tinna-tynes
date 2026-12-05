@@ -205,7 +205,20 @@
     gallery(g) {
       const items = (g.items || []).filter(i => i.src);
       if (!items.length) return '';
-      const figs = items.map((i, k) => `<figure class="gal__item"><div class="gal__frame"><img src="${esc(i.src)}" alt="${esc(i.caption || '')}" loading="lazy" data-gal></div>
+      if (g.layout === 'free' && window.Collage) {
+        // her own arrangement: every picture where she put it, at the size she gave it
+        const P = Collage.place(items), H = Collage.height(P) + 4;
+        const order = items.map((_, k) => k).sort((a, b) => P[a].y - P[b].y || P[a].x - P[b].x);   // reading order, for phones
+        const figs = order.map(k => { const i = items[k], p = P[k];
+          return `<figure class="gal__item gal__item--free" data-k="${k}" style="--x:${p.x.toFixed(2)};--y:${p.y.toFixed(2)};--w:${p.w.toFixed(2)};--r:${p.r.toFixed(4)};z-index:${Math.round(p.z) || 1}"><div class="gal__frame"><img src="${esc(i.src)}" alt="${esc(i.caption || '')}" loading="lazy" data-gal></div>
+          ${i.caption || i.credit ? `<figcaption class="mono"><span>${esc(i.caption || '')}</span><span>${esc(i.credit ? '© ' + i.credit : '')}</span></figcaption>` : ''}</figure>`; }).join('');
+        return `<section class="sec gal gal--free" id="gallery" data-sec>
+        ${cueHtml(g, 'Q3')}
+        <div class="gal__head"><h2 class="h2" data-split>${rich(g.heading || '')}</h2></div>
+        <div class="gal__board"><div class="gal__stage" id="galStage" style="--h:${H.toFixed(2)}">${figs}</div></div>
+      </section>`;
+      }
+      const figs = items.map((i, k) => `<figure class="gal__item" data-k="${k}"><div class="gal__frame"><img src="${esc(i.src)}" alt="${esc(i.caption || '')}" loading="lazy" data-gal></div>
         <figcaption class="mono"><span><span class="n">${String(k + 1).padStart(2, '0')}</span> ${esc(i.caption || '')}</span><span>${esc(i.credit ? '© ' + i.credit : '')}</span></figcaption></figure>`).join('');
       return `<section class="sec gal" id="gallery" data-sec>
         ${cueHtml(g, 'Q3')}
@@ -486,6 +499,15 @@
         });
         imgs.forEach(img => img.complete || img.addEventListener('load', () => ScrollTrigger.refresh(), { once: true }));
       }
+      // free arrangement: each picture rises into place, and drifts a little with its depth
+      const stage = $('#galStage');
+      if (stage) mm.add('(min-width: 861px)', () => {
+        $$('.gal__item', stage).forEach(fig => {
+          gsap.from(fig, { y: 70, opacity: 0, duration: 1.3, ease: 'expo.out', scrollTrigger: { trigger: fig, start: 'top 92%' } });
+          const depth = ((parseInt(fig.style.zIndex) || 1) % 3) + 1;
+          gsap.fromTo($('.gal__frame', fig), { y: 24 * depth }, { y: -24 * depth, ease: 'none', scrollTrigger: { trigger: fig, start: 'top bottom', end: 'bottom top', scrub: true } });
+        });
+      });
 
       // nav: mark the section in view
       $$('[data-sec]').forEach(sec => ScrollTrigger.create({
@@ -571,7 +593,7 @@
     const close = () => { box.classList.remove('on'); lenis && lenis.start(); };
     document.addEventListener('click', e => {
       const fig = e.target.closest('.gal__item');
-      if (fig) { open($$('.gal__item').indexOf(fig)); return; }
+      if (fig) { open(fig.dataset.k != null ? +fig.dataset.k : $$('.gal__item').indexOf(fig)); return; }
       if (!box.classList.contains('on')) return;
       if (e.target.closest('.lb__p')) show(k - 1); else if (e.target.closest('.lb__n')) show(k + 1); else if (box.contains(e.target)) close();
     });
@@ -595,7 +617,7 @@
       tl.from('#journey', { opacity: 0, scale: 1.25, duration: 2.4, ease: 'expo.out' }, fast ? 0 : .05)
         .from('.hero__foot > *, .bar', { y: 24, opacity: 0, duration: 1, ease: 'power3.out', stagger: .08 }, '-=1.4');
     };
-    const show = (DATA.loader || {}).show !== false && !REDUCED && !PREVIEW && hasGsap && !sessionStorage.getItem('tt-seen');
+    const show = (DATA.loader || {}).show === true && !REDUCED && !PREVIEW && hasGsap && !sessionStorage.getItem('tt-seen');
     if (!show) { $('#loader').style.display = 'none'; reveal(true); return; }
     try { sessionStorage.setItem('tt-seen', '1'); } catch { }
     if (lenis) lenis.stop();

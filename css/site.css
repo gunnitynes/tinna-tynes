@@ -208,6 +208,13 @@ main { position: relative; z-index: 2; }
 }
 .gal__item figcaption { display: flex; justify-content: space-between; gap: 16px; padding-top: 12px; color: var(--dim); max-width: 100%; }
 .gal__item figcaption .n { color: var(--accent); }
+/* gallery — her own arrangement: x, y, w in percent of the board's width */
+.gal__board { padding: 0 var(--gut); }
+.gal__stage { position: relative; container-type: inline-size; }
+.gal__stage::before { content: ""; display: block; height: calc(var(--h) * 1cqw); }
+.gal__item--free { position: absolute; left: calc(var(--x) * 1cqw); top: calc(var(--y) * 1cqw); width: calc(var(--w) * 1cqw); height: auto; cursor: zoom-in; }
+.gal__item--free .gal__frame { height: auto; aspect-ratio: 1 / var(--r); }
+.gal__item--free .gal__frame img { width: 100%; height: 100%; object-fit: cover; transform: none; }
 
 /* quote */
 .quote { min-height: 90vh; display: grid; align-content: center; text-align: center; }
@@ -261,6 +268,11 @@ main { position: relative; z-index: 2; }
   .gal__track::-webkit-scrollbar { display: none; }
   .gal__item { height: 58vh; scroll-snap-align: center; }
   .gal__frame img { transform: none; }
+  .gal--free .gal__board { padding: 0; }
+  .gal__stage { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 0 var(--gut); }
+  .gal__stage::-webkit-scrollbar, .gal__stage::before { display: none; }
+  .gal__item--free { position: relative; left: auto; top: auto; width: auto; height: auto; flex: none; scroll-snap-align: center; }
+  .gal__item--free .gal__frame { height: 58vh; }
   .foot__row { flex-direction: column; gap: 14px; align-items: center; text-align: center; }
   .contact__arrow { font-size: 40px; }
 }

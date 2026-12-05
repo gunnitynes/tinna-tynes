@@ -126,6 +126,16 @@ textarea { resize: vertical; min-height: 90px; line-height: 1.5; }
 .gal__add { aspect-ratio: 1; border-radius: 10px; border: 1px dashed var(--rule); background: none; color: var(--dim); display: grid; place-items: center; text-align: center; font-size: 12px; padding: 8px; }
 .gal__add:hover, .gal.drag .gal__add { border-color: var(--accent); color: var(--paper); }
 
+/* gallery board: her own arrangement (x, y, w in percent of the board's width) */
+.board { margin-bottom: 16px; container-type: inline-size; }
+.board__stage { position: relative; background: var(--s2); border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; min-height: 120px;
+  background-image: linear-gradient(var(--rule) 1px, transparent 1px), linear-gradient(90deg, var(--rule) 1px, transparent 1px); background-size: 10cqw 10cqw; }
+.board__pic { position: absolute; background: var(--s3) center/cover; border-radius: 4px; cursor: grab; touch-action: none; user-select: none; box-shadow: 0 6px 18px rgba(0,0,0,.45); outline: 1px solid rgba(255,255,255,.12); }
+.board__pic:active { cursor: grabbing; }
+.board__pic.sel { outline: 2px solid var(--accent); }
+.board__pic .no { position: absolute; left: 4px; top: 4px; font: 500 9px/1 var(--mono); background: rgba(0,0,0,.6); padding: 3px 5px; border-radius: 5px; pointer-events: none; }
+.board__size { position: absolute; right: -1px; bottom: -1px; width: 16px; height: 16px; cursor: nwse-resize; background: var(--accent); clip-path: polygon(100% 0, 100% 100%, 0 100%); border-bottom-right-radius: 4px; }
+
 /* sections order */
 .order .item__head { cursor: grab; }
 

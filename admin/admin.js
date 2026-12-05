@@ -226,7 +226,7 @@
         text('hero.place', 'Staður', { placeholder: 'Reykjavík' }),
         area('hero.line', 'Línan þín (birtist orð fyrir orð)', { rows: 3, hint: 'Hvert orð hangir eitt og sér á leiðinni, til skiptis vinstra og hægra megin. Settu *stjörnur* utan um orð til að lita það og stækka. 8–16 orð er fallegast; fleiri orð = lengra ferðalag.' })),
       group('Orðin í veggjunum og borðanum', marqueeField()),
-      group('Opnunin', toggle('loader.show', 'Sýna opnunaratriðið', { hint: 'Talning upp í 100 og tjaldið fer frá. Sést einu sinni í hverri heimsókn.' }), text('loader.line', 'Texti meðan talið er')),
+      group('Opnunin', toggle('loader.show', 'Sýna talninguna áður en síðan opnast', { hint: 'Slökkt núna: síðan opnast beint. Kveiktu ef þú vilt talningu upp í 100 og tjald sem fer frá (einu sinni í hverri heimsókn), t.d. ef margar stórar myndir eru á síðunni.' }), text('loader.line', 'Texti meðan talið er')),
     ],
     about: () => [
       h('h2', {}, 'Um mig'), h('p', { class: 'lede' }, 'Settu *stjörnur* utan um orð til að skáletra þau í lit.'),
@@ -412,6 +412,13 @@
       const items = get('gallery.items') || [];
       wrap.innerHTML = '';
       wrap.append(h('div', { class: 'gh' }, `${items.length} myndir`));
+      // how the pictures sit on the page: a sideways run, or wherever she puts them
+      const free = get('gallery.layout') === 'free';
+      const seg = h('div', { class: 'seg', style: { marginBottom: '12px' } },
+        h('button', { class: free ? '' : 'on', onclick: () => { set('gallery.layout', 'run', { instant: true }); draw(); } }, 'Röð til hliðar'),
+        h('button', { class: free ? 'on' : '', onclick: () => { set('gallery.layout', 'free', { instant: true }); draw(); } }, 'Frjálst — raðaðu sjálf'));
+      wrap.append(seg);
+      if (free && items.length) wrap.append(board(items));
       const grid = h('div', { class: 'gal' });
       items.forEach((it, i) => {
         const t = h('div', { class: 'gal__tile' + (i === sel ? ' sel' : ''), draggable: 'true', style: { backgroundImage: `url("${srcUrl(it.src)}")` }, title: it.caption || '' },
@@ -439,6 +446,53 @@
             h('button', { class: 'btn btn--small btn--danger', style: { marginLeft: 'auto' }, onclick: () => { if (confirm('Taka þessa mynd út?')) { items.splice(sel, 1); sel = -1; changed({ instant: true }); draw(); } } }, 'Taka út')))));
       }
     };
+    // the board: drag a picture anywhere, pull its corner to resize; it lands on the site the same way
+    function board(items) {
+      const box = h('div', { class: 'board' });
+      // first learn every picture's real shape, so the first arrangement doesn't overlap
+      const need = items.filter(it => !(it.pos && it.pos.r));
+      if (need.length) {
+        box.append(h('p', { class: 'hint' }, 'Sæki myndirnar…'));
+        Promise.all(need.map(it => new Promise(res => { const im = new Image(); im.onload = () => { if (im.naturalWidth) it.pos = { ...(it.pos || {}), r: +(im.naturalHeight / im.naturalWidth).toFixed(4) }; res(); }; im.onerror = res; im.src = srcUrl(it.src); })))
+          .then(() => { need.forEach(it => { if (!(it.pos && it.pos.r)) it.pos = { ...(it.pos || {}), r: .75 }; }); changed({ instant: true }); draw(); });
+        return box;
+      }
+      const stage = h('div', { class: 'board__stage' });
+      box.append(h('p', { class: 'hint', style: { margin: '0 0 10px' } }, 'Dragðu myndirnar þangað sem þú vilt hafa þær og togaðu í hornið til að stækka eða minnka. Myndin sem þú snertir síðast fer efst. Í síma raðast þær í röð frá vinstri efst og niður.'), stage,
+        h('div', { style: { display: 'flex', gap: '8px', marginTop: '10px' } },
+          h('button', { class: 'btn btn--small', onclick: () => { if (confirm('Raða öllum myndunum upp á nýtt?')) { items.forEach(it => { if (it.pos) it.pos = { r: it.pos.r }; }); changed({ instant: true }); draw(); } } }, 'Raða upp á nýtt')));
+      const P = Collage.place(items);
+      const tiles = [];
+      const fit = () => { stage.style.height = `calc(${(Collage.height(P) + 12).toFixed(2)} * 1cqw)`; };
+      const put = (t, p) => { t.style.left = p.x + 'cqw'; t.style.top = p.y + 'cqw'; t.style.width = p.w + 'cqw'; t.style.height = (p.w * p.r) + 'cqw'; t.style.zIndex = Math.round(p.z) || 1; };
+      const commit = () => { items.forEach((it, i) => { it.pos = { x: +P[i].x.toFixed(2), y: +P[i].y.toFixed(2), w: +P[i].w.toFixed(2), r: +P[i].r.toFixed(4), z: P[i].z }; }); changed({ instant: true }); };
+      items.forEach((it, i) => {
+        const t = h('div', { class: 'board__pic' + (i === sel ? ' sel' : ''), style: { backgroundImage: `url("${srcUrl(it.src)}")` } }, h('span', { class: 'no' }, String(i + 1).padStart(2, '0')), h('i', { class: 'board__size', title: 'Stærð' }));
+        put(t, P[i]); tiles.push(t); stage.append(t);
+        t.addEventListener('pointerdown', e => {
+          e.preventDefault(); t.setPointerCapture(e.pointerId);
+          const resize = e.target.classList.contains('board__size');
+          const bw = stage.clientWidth / 100, sx = e.clientX, sy = e.clientY, p0 = { ...P[i] };
+          P[i].z = Math.max(...P.map(p => p.z || 1)) + 1; put(t, P[i]);
+          let moved = false;
+          const move = ev => {
+            const dx = (ev.clientX - sx) / bw, dy = (ev.clientY - sy) / bw;
+            if (Math.abs(dx) + Math.abs(dy) > .4) moved = true;
+            if (resize) P[i].w = Math.min(100 - p0.x, Math.max(8, p0.w + dx));
+            else { P[i].x = Math.min(100 - p0.w, Math.max(0, p0.x + dx)); P[i].y = Math.max(0, p0.y + dy); }
+            put(t, P[i]); fit();
+          };
+          const up = () => {
+            t.removeEventListener('pointermove', move); t.removeEventListener('pointerup', up); t.removeEventListener('pointercancel', up);
+            commit();
+            if (!moved && !resize) { sel = sel === i ? -1 : i; draw(); }
+          };
+          t.addEventListener('pointermove', move); t.addEventListener('pointerup', up); t.addEventListener('pointercancel', up);
+        });
+      });
+      fit();
+      return box;
+    }
     async function addMany(files) {
       const items = get('gallery.items') || [];
       let n = 0;
@@ -654,7 +708,7 @@
   /* ── load ──────────────────────────────────────────── */
   function normalize(d) {
     d.hero = d.hero || {}; d.about = d.about || {}; d.work = d.work || { items: [] }; d.gallery = d.gallery || { items: [] };
-    d.quote = d.quote || {}; d.contact = d.contact || { links: [] }; d.theme = d.theme || {}; d.meta = d.meta || {}; d.loader = d.loader || {};
+    d.quote = d.quote || {}; d.contact = d.contact || { links: [] }; d.theme = d.theme || {}; d.meta = d.meta || {}; d.loader = d.loader || {}; if (d.loader.show !== true) d.loader.show = false;
     delete d.hero.images; delete d.hero.portrait; delete d.about.photo; delete d.about.photoCaption; (d.work.items || []).forEach(i => delete i.image); delete d.footer; delete d.theme.spotlight; delete d.theme.cursor;
     if (!Array.isArray(d.hero.marquee)) d.hero.marquee = [d.hero.role, 'Skrif', 'Leikstjórn', 'Búningar', 'Sviðslistir'].filter(Boolean);
     d.google = d.google || { script: '' };

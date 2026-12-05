@@ -247,7 +247,7 @@ function build(root, o) {
     const gd = gateD + z;                           // how far the page is
     const seen = clamp((2000 - gd) / 900);          // it grows out of the dark at the end of the corridor
     for (const it of items) {
-      if (it.light) { it.m.position.set(0, 0, Math.max(z - 2700, -gateD - 900)); it.m.material.opacity = still; continue; }
+      if (it.light) { it.m.position.set(0, 0, Math.max(z - 2700, -gateD - 900)); it.m.material.opacity = still * clamp((-z - 180) / 440); it.m.visible = it.m.material.opacity > .002; continue; }   // the light only comes up once her name has passed
       if (it.gate || it.frame) { const o = it.gate ? seen : seen * still; it.m.material.opacity = o; it.m.visible = o > .002; continue; }
       const dist = it.d + z;                        // how far ahead of the camera
       // fade out just before it reaches us, so nothing ever slices through the lens
