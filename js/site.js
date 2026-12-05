@@ -135,13 +135,14 @@
     // the journey lands on the first section: it sits right under the hero, waiting
     LANDING = !!(journey && !REDUCED && hasGsap);
     document.body.classList.toggle('has-landing', LANDING);
-    // scenes: who gets which stage. The first section stays dark (the journey lands on it)
-    const SCENE = { events: 'light', booking: 'spot', quote: 'accent', gallery: 'dark', work: 'dark', contact: 'dark', about: 'dark' };
+    // a band of words before every section after the first: its own name, over and over
     $$('#sections > .sec').forEach((sec, n) => {
-      if (n === 0) return;
-      sec.classList.add('scene--' + (SCENE[sec.id] || 'dark'));
-      const cue = $('.cue b', sec);
-      if (cue && !$('.sec__ghost', sec)) { const g = document.createElement('span'); g.className = 'sec__ghost'; g.setAttribute('aria-hidden', 'true'); g.textContent = cue.textContent; sec.prepend(g); }
+      if (n === 0 || (n === 1 && LANDING) || sec.classList.contains('quote') || sec.previousElementSibling?.classList.contains('band')) return;   // after the landing the marquee is the band
+      const name = (($('.h2', sec) || {}).textContent || '').trim();
+      if (!name) return;
+      const b = document.createElement('div'); b.className = 'band'; b.setAttribute('aria-hidden', 'true');
+      b.innerHTML = `<div class="band__row">${`<span>${esc(name)}</span>`.repeat(9)}</div>`;
+      sec.before(b);
     });
     const land = $('#sections > .sec');
     if (LANDING && land) {
@@ -459,7 +460,9 @@
       // headings: letters rise out of a mask
       $$('[data-split]').forEach(el => {
         const s = new SplitText(el, { type: 'lines,words,chars', linesClass: 'line-mask' });
+        el._chars = s.chars;
         if (el.closest('.sec--landing')) return;   // the journey lands on it: it is already there
+        if (el.closest('#sections > .sec:last-child')) return;   // its letters are gathered by the scroll instead
         gsap.from(s.chars, { yPercent: 110, rotateX: -95, z: -60, transformPerspective: 500, transformOrigin: '50% 100%', duration: 1.3, ease: 'expo.out', stagger: .025, scrollTrigger: { trigger: el, start: 'top 88%' } });
       });
       $$('[data-lines]').forEach(el => {
@@ -472,11 +475,26 @@
       $$('[data-stagger]').forEach(el => gsap.from(el.children, { rotateX: -80, y: 30, opacity: 0, transformPerspective: 900, transformOrigin: '50% 0%', duration: 1.2, ease: 'expo.out', stagger: .09, scrollTrigger: { trigger: el, start: 'top 85%' } }));
       $$('.cue').filter(el => !el.closest('.sec--landing')).forEach(el => gsap.fromTo(el, { '--rule-x': 0 }, { '--rule-x': 1, duration: 1.6, ease: 'expo.inOut', scrollTrigger: { trigger: el, start: 'top 90%' } }));
 
-      // between sections: a rule drawn edge to edge from a star in the middle, as the section arrives
-      $$('#sections > .sec').filter(s => !s.classList.contains('sec--landing')).forEach(sec => {
-        sec.classList.add('sec--div');
-        gsap.fromTo(sec, { '--div-x': 0, '--div-o': 0 }, { '--div-x': 1, '--div-o': 1, ease: 'none', scrollTrigger: { trigger: sec, start: 'top 98%', end: 'top 55%', scrub: true } });
+      // between sections: each band slides one way or the other as it crosses the screen
+      $$('.band').forEach((b, n) => {
+        const row = $('.band__row', b), dir = n % 2 ? 1 : -1;
+        gsap.fromTo(row, { xPercent: dir < 0 ? 0 : -30 }, { xPercent: dir < 0 ? -30 : 0, ease: 'none', scrollTrigger: { trigger: b, start: 'top bottom', end: 'bottom top', scrub: true } });
       });
+
+      // Verk: each title's letters wait below a mask and come up one after another as the row reaches you;
+      // scrolling back sends them down again
+      $$('.work__title').forEach(t => {
+        const s = new SplitText(t, { type: 'words,chars', wordsClass: 'wmask' });
+        gsap.fromTo(s.chars, { yPercent: 105, rotate: 8 }, { yPercent: 0, rotate: 0, ease: 'power2.out', stagger: .03, scrollTrigger: { trigger: t, start: 'top 96%', end: 'top 62%', scrub: .5 } });
+      });
+
+      // the last heading is pulled together out of scattered letters as you arrive at it
+      const last = $$('#sections > .sec').pop(), lastH = last && !last.classList.contains('sec--landing') && $('.h2', last);
+      if (lastH) {
+        const chars = lastH._chars || [];
+        gsap.fromTo(chars, { x: () => gsap.utils.random(-160, 160), y: () => gsap.utils.random(-120, 120), rotate: () => gsap.utils.random(-50, 50), opacity: 0 },
+          { x: 0, y: 0, rotate: 0, opacity: 1, ease: 'power3.out', stagger: { each: .02, from: 'random' }, scrollTrigger: { trigger: lastH, start: 'top 98%', end: 'top 45%', scrub: .6 } });
+      }
 
       // headings slide in from the side they lean to, and settle as they reach the middle of the screen
       $$('#sections .h2').filter(el => !el.closest('.sec--landing')).forEach((el, n) => {
@@ -488,14 +506,6 @@
         const s = new SplitText(el, { type: 'words' });
         gsap.fromTo(s.words, { opacity: .18 }, { opacity: 1, ease: 'none', stagger: .05, scrollTrigger: { trigger: el, start: 'top 82%', end: 'bottom 55%', scrub: true } });
       });
-
-      // scenes: each section is its own stage. Lit ones rise into view like a panel opening up;
-      // every section carries its cue number, huge and hollow, drifting slower than the page behind it
-      $$('#sections > .sec.scene--light, #sections > .sec.scene--accent').forEach(sec => {
-        gsap.fromTo(sec, { clipPath: 'inset(0% 5% 0% 5% round 36px)' }, { clipPath: 'inset(0% 0% 0% 0% round 0px)', ease: 'none', scrollTrigger: { trigger: sec, start: 'top 100%', end: 'top 25%', scrub: true } });
-      });
-      $$('.sec__ghost').forEach(g => gsap.fromTo(g, { yPercent: 30 }, { yPercent: -30, ease: 'none', scrollTrigger: { trigger: g.parentElement, start: 'top bottom', end: 'bottom top', scrub: true } }));
-      $$('.scene--spot').forEach(sec => gsap.fromTo(sec, { '--spot-y': '-10%', '--spot-x': '80%' }, { '--spot-y': '70%', '--spot-x': '25%', ease: 'none', scrollTrigger: { trigger: sec, start: 'top bottom', end: 'bottom top', scrub: true } }));
 
       // read-along text: words light up as the reader reaches them
       // words come forward out of the depth and light up as the reader reaches them
@@ -510,7 +520,7 @@
         const steps = () => Math.max(4, journey.length / 1150);    // longer line, longer walk
         const cam = { p: 0 };
         // scrub: true: the journey does its own gliding every frame, so no second layer of lag here
-        gsap.timeline({ scrollTrigger: { trigger: hero, start: 'top top', end: () => '+=' + Math.round(innerHeight * steps()), pin: true, scrub: true, invalidateOnRefresh: true,
+        gsap.timeline({ scrollTrigger: { trigger: hero, start: 'top top', end: () => '+=' + Math.round(innerHeight * steps()), pin: true, scrub: true, invalidateOnRefresh: true, refreshPriority: 2,
           onLeave: () => journey.finish() } })   // a fast scroll past the end must not leave the camera behind
           .to(cam, { p: 1, ease: 'none', duration: 1, onUpdate: () => journey.set(cam.p) }, 0)
           .to('.hero__foot', { opacity: 0, y: 20, duration: .04, ease: 'power1.in' }, 0);
@@ -521,7 +531,7 @@
       if (lead) {
         const words = $$('.word', lead), core = $('.land-core');
         gsap.set(words, { opacity: 0 });
-        const tl = gsap.timeline({ scrollTrigger: { trigger: '.land-head', start: 'top top', end: '+=' + Math.round(innerHeight * .9), pin: true, scrub: .6, invalidateOnRefresh: true, refreshPriority: -1 } });   // measured after the opening's pin
+        const tl = gsap.timeline({ scrollTrigger: { trigger: '.land-head', start: 'top top', end: '+=' + Math.round(innerHeight * .9), pin: true, scrub: .6, invalidateOnRefresh: true, refreshPriority: 1 } });   // measured right after the opening's pin, before everything below
         tl.to(core, { y: () => -lead.offsetHeight * .55, ease: 'power1.inOut', duration: 1 }, 0)
           .fromTo(words, { opacity: 0, z: -340, yPercent: 60, rotateX: -55, filter: 'blur(10px)', transformPerspective: 700 },
             { opacity: 1, z: 0, yPercent: 0, rotateX: 0, filter: 'blur(0px)', ease: 'power2.out', duration: .32, stagger: { each: .7 / Math.max(1, words.length) } }, .04)
@@ -567,6 +577,7 @@
         onToggle: s => $$(`[data-nav="${sec.id}"]`).forEach(a => a.classList.toggle('is-active', s.isActive)),
       }));
     });
+    ScrollTrigger.sort();   // pins first, so every trigger below them is measured with their length in place
     ScrollTrigger.refresh();
   }
 

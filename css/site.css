@@ -347,37 +347,17 @@ main { position: relative; z-index: 2; }
   .cform { grid-template-columns: 1fr; }
 }
 
-/* ── scenes: each section its own stage ── */
-:root { --c-ink: var(--ink); --c-paper: var(--paper); --c-accent: var(--accent); }
-#sections > .sec { background: var(--ink); color: var(--paper); overflow: clip; }
-.scene--light, .scene--accent {
-  --dim: color-mix(in srgb, var(--paper) 58%, transparent);
-  --faint: color-mix(in srgb, var(--paper) 12%, transparent);
-  --rule: color-mix(in srgb, var(--paper) 22%, transparent);
-  --ink-2: color-mix(in srgb, var(--paper) 7%, var(--ink));
-}
-/* house lights up: cream stage, dark type */
-.scene--light { --ink: var(--c-paper); --paper: var(--c-ink); }
-/* the orange cloth: a section painted in her colour */
-.scene--accent { --ink: var(--c-accent); --paper: var(--c-ink); --accent: var(--c-paper); }
-/* a spotlight drifting across a dark stage */
-.scene--spot::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0;
-  background: radial-gradient(60vmax 45vmax at var(--spot-x, 70%) var(--spot-y, 20%), color-mix(in srgb, var(--c-accent) 16%, transparent), transparent 70%); }
-.scene--spot > * { position: relative; z-index: 1; }
-/* the cue number, huge and hollow, behind everything */
-.sec__ghost { position: absolute; right: -2vw; top: 4%; z-index: 0; pointer-events: none; font: 400 clamp(180px, 34vw, 560px)/.8 var(--display); letter-spacing: -.05em;
-  color: transparent; -webkit-text-stroke: 1px color-mix(in srgb, var(--paper) 13%, transparent); white-space: nowrap; user-select: none; }
-.scene--light .sec__ghost, .scene--accent .sec__ghost { -webkit-text-stroke-color: color-mix(in srgb, var(--paper) 16%, transparent); }
-#sections > .sec > :not(.sec__ghost) { position: relative; z-index: 1; }
-.scene--light .sec--div::before, .scene--accent.sec--div::before, .scene--light.sec--div::before { display: none; }
-.scene--light.sec--div::after, .scene--accent.sec--div::after { display: none; }
-
-/* ── between sections: a rule across the whole page with a star at its middle ── */
-.sec--div { border-top: 0; }
-.sec--div::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--paper) 55%, transparent) 14%, color-mix(in srgb, var(--paper) 55%, transparent) 86%, transparent); transform: scaleX(var(--div-x, 1)); }
-.sec--div::after { content: "✦"; position: absolute; left: 50%; top: 0; translate: -50% -50%; padding: 0 22px; background: var(--ink); color: var(--accent); font-size: 20px; line-height: 1; text-shadow: 0 0 18px color-mix(in srgb, var(--accent) 70%, transparent); opacity: var(--div-o, 1); rotate: calc((1 - var(--div-x, 1)) * -180deg); }
-.gal.sec--div::before, .gal.sec--div::after { z-index: 3; }
-.sec--div .cue::after { display: none; }   /* one line per border, not two */
+/* ── between sections: a band of the next section's name, hollow, pulled sideways by the scroll ── */
+.band { position: relative; z-index: 2; overflow: hidden; padding: clamp(18px, 2.4vw, 34px) 0; background: var(--ink); pointer-events: none; user-select: none; }
+.band__row { display: flex; width: max-content; white-space: nowrap; will-change: transform; }
+.band__row span { font: 400 clamp(64px, 11vw, 190px)/.9 var(--display); letter-spacing: var(--display-track); padding: 0 .22em; color: transparent;
+  -webkit-text-stroke: 1px color-mix(in srgb, var(--paper) 30%, transparent); display: inline-flex; align-items: center; gap: .44em; }
+.band__row span:nth-child(3n+2) { color: var(--accent); -webkit-text-stroke: 0; font-style: italic; }
+.band__row span::after { content: "✦"; font-size: .16em; color: var(--accent); -webkit-text-stroke: 0; font-style: normal; }
+.band + .sec { padding-top: clamp(28px, 3vw, 48px); }
+/* titles in Verk: letters held in a mask, let out by the scroll */
+.work__title .char { display: inline-block; }
+.work__title .wmask { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: .08em; margin-bottom: -.08em; }
 
 /* ── landing: the journey hands over to the first section ── */
 .has-landing .hero { z-index: 3; }
