@@ -20,7 +20,7 @@ Smá galdrar:
 
 Static site on GitHub Pages, no build step.
 
-- `data/site.json` — all content. `index.html` + `js/site.js` render it (GSAP + ScrollTrigger + SplitText, Lenis smooth scroll); `js/stage.js` is the WebGL follow-spot on the hero.
+- `data/site.json` — all content. `index.html` + `js/site.js` render it (GSAP + ScrollTrigger + SplitText, Lenis smooth scroll); The hero is a picture window between the two halves of the name; scrolling (desktop) pins the hero and opens the window to full screen. Hero pictures come from `hero.images`, else the first gallery pictures.
 - `admin/` — editor. Loads `site.json` through the GitHub API, previews in an iframe (`/?preview`, drafts by `postMessage`), resizes pictures in the browser (≤2400 px JPEG) and publishes everything as **one commit** via the git data API. The token is a fine-grained PAT (Contents: read & write on this repo only) kept in the browser's localStorage. Unpublished drafts survive reloads (localStorage + IndexedDB).
 - `img/svid-*.jpg` are generated placeholder stage-light pictures (`tools/placeholders.py`).
 - Search engines are kept out (`noindex`) until "Leyfa leitarvélum" is switched on in the admin.

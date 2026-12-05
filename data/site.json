@@ -11,9 +11,7 @@
     "ink": "#0c0a09",
     "paper": "#efe7dc",
     "type": "serif",
-    "spotlight": true,
-    "grain": true,
-    "cursor": true
+    "grain": true
   },
   "loader": {
     "show": true,
@@ -25,15 +23,36 @@
     "role": "Sviðshöfundur",
     "place": "Reykjavík",
     "line": "Skrifar fyrir svið, leikstýrir og býr til heima sem áhorfendur ganga inn í.",
-    "marquee": ["Sviðshöfundur", "Skrif", "Leikstjórn", "Búningar", "Sviðslistir"],
-    "portrait": ""
+    "marquee": [
+      "Sviðshöfundur",
+      "Skrif",
+      "Leikstjórn",
+      "Búningar",
+      "Sviðslistir"
+    ],
+    "images": []
   },
   "sections": [
-    { "id": "about", "show": true },
-    { "id": "work", "show": true },
-    { "id": "gallery", "show": true },
-    { "id": "quote", "show": true },
-    { "id": "contact", "show": true }
+    {
+      "id": "about",
+      "show": true
+    },
+    {
+      "id": "work",
+      "show": true
+    },
+    {
+      "id": "gallery",
+      "show": true
+    },
+    {
+      "id": "quote",
+      "show": true
+    },
+    {
+      "id": "contact",
+      "show": true
+    }
   ],
   "about": {
     "cue": "Q1",
@@ -42,10 +61,22 @@
     "body": "Ég er upprennandi sviðshöfundur og nemi í sviðslistum. Ég skrifa, leikstýri og vinn bak við tjöldin, hvort sem það er að halda utan um æfingar sem aðstoðarleikstjóri eða sauma búninga kvöldið fyrir frumsýningu.\n\nMig langar að gera leikhús sem fólk talar um á leiðinni heim. Verk sem eru glögg, hnyttin og óhrædd við að fara með áhorfendur á staði sem þeir áttu ekki von á.",
     "photo": "img/svid-1.jpg",
     "facts": [
-      { "label": "Starf", "value": "Sviðshöfundur" },
-      { "label": "Nám", "value": "Sviðslistir" },
-      { "label": "Skrifar", "value": "Leikverk, sketsar & fan fiction" },
-      { "label": "Býr", "value": "Reykjavík" }
+      {
+        "label": "Starf",
+        "value": "Sviðshöfundur"
+      },
+      {
+        "label": "Nám",
+        "value": "Sviðslistir"
+      },
+      {
+        "label": "Skrifar",
+        "value": "Leikverk, sketsar & fan fiction"
+      },
+      {
+        "label": "Býr",
+        "value": "Reykjavík"
+      }
     ]
   },
   "work": {
@@ -83,12 +114,36 @@
     "cue": "Q3",
     "heading": "Myndir",
     "items": [
-      { "src": "img/svid-1.jpg", "caption": "Bráðabirgðamynd — skiptu út í stjórnborðinu", "credit": "" },
-      { "src": "img/svid-2.jpg", "caption": "Bráðabirgðamynd", "credit": "" },
-      { "src": "img/svid-3.jpg", "caption": "Bráðabirgðamynd", "credit": "" },
-      { "src": "img/svid-4.jpg", "caption": "Bráðabirgðamynd", "credit": "" },
-      { "src": "img/svid-5.jpg", "caption": "Bráðabirgðamynd", "credit": "" },
-      { "src": "img/svid-6.jpg", "caption": "Bráðabirgðamynd", "credit": "" }
+      {
+        "src": "img/svid-1.jpg",
+        "caption": "Bráðabirgðamynd — skiptu út í stjórnborðinu",
+        "credit": ""
+      },
+      {
+        "src": "img/svid-2.jpg",
+        "caption": "Bráðabirgðamynd",
+        "credit": ""
+      },
+      {
+        "src": "img/svid-3.jpg",
+        "caption": "Bráðabirgðamynd",
+        "credit": ""
+      },
+      {
+        "src": "img/svid-4.jpg",
+        "caption": "Bráðabirgðamynd",
+        "credit": ""
+      },
+      {
+        "src": "img/svid-5.jpg",
+        "caption": "Bráðabirgðamynd",
+        "credit": ""
+      },
+      {
+        "src": "img/svid-6.jpg",
+        "caption": "Bráðabirgðamynd",
+        "credit": ""
+      }
     ]
   },
   "quote": {
@@ -102,10 +157,10 @@
     "email": "",
     "phone": "",
     "links": [
-      { "label": "Instagram", "url": "https://www.instagram.com/" }
+      {
+        "label": "Instagram",
+        "url": "https://www.instagram.com/"
+      }
     ]
-  },
-  "footer": {
-    "text": "Draugaljósið logar alltaf."
   }
 }

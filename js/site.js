@@ -13,7 +13,7 @@
   const hasGsap = !!window.gsap;
   if (hasGsap) gsap.registerPlugin(ScrollTrigger, SplitText);
 
-  let DATA = null, lenis = null, stage = null, ctx = null, booted = false;
+  let DATA = null, lenis = null, ctx = null, booted = false, slideTimer = null;
 
   const NAMES = { about: 'about', work: 'work', gallery: 'gallery', quote: null, contact: 'contact' };
   const ICONS = {
@@ -37,8 +37,6 @@
     document.body.classList.remove('type-serif', 'type-grotesk', 'type-mono');
     document.body.classList.add('type-' + (th.type || 'serif'));
     document.body.classList.toggle('no-grain', th.grain === false);
-    document.body.classList.toggle('no-spot', th.spotlight === false);
-    document.body.classList.toggle('has-cursor', th.cursor !== false && FINE && !REDUCED);
     $('meta[name=theme-color]').content = th.ink || '#0c0a09';
 
     const m = d.meta || {};
@@ -50,18 +48,20 @@
     document.documentElement.lang = m.lang || 'is';
 
     const h = d.hero || {};
-    $('#mark').textContent = ((h.first || ' ')[0] + (h.last || ' ')[0]).trim();
+    const fullName = `${h.first || ''} ${h.last || ''}`.trim();
+    $('#mark').textContent = fullName;
     $('#first').textContent = h.first || '';
     $('#last').textContent = h.last || '';
-    $('#heroName').setAttribute('aria-label', `${h.first || ''} ${h.last || ''}`);
     $('#role').textContent = h.role || '';
     $('#place').textContent = h.place || '';
-    $('#clockPlace').textContent = h.place || '';
     $('.hero__meta .sep').style.display = h.role && h.place ? '' : 'none';
     $('#heroLine').textContent = h.line || '';
-    const pt = $('#portrait');
-    pt.style.backgroundImage = h.portrait ? `url("${h.portrait}")` : '';
-    pt.classList.toggle('has-img', !!h.portrait);
+    // the pictures in the hero window: her own choice, else the first gallery pictures
+    const own = (h.images || []).map(i => i && i.src).filter(Boolean);
+    const pics = own.length ? own : ((d.gallery && d.gallery.items) || []).map(i => i.src).filter(Boolean).slice(0, 5);
+    $('#heroSlides').innerHTML = pics.map((src, k) => `<img class="hero__slide${k ? '' : ' is-on'}" src="${esc(src)}" alt="" ${k ? 'loading="lazy"' : ''}>`).join('');
+    $('#heroWin').classList.toggle('is-empty', !pics.length);
+    $('#heroCount').textContent = pics.length > 1 ? `01 / ${String(pics.length).padStart(2, '0')}` : '';
 
     const tags = (h.marquee && h.marquee.length ? h.marquee : [h.role, 'Skrif', 'Leikstjórn', 'Búningar', 'Sviðslistir']).filter(Boolean);
     const run = tags.map(t => `<span>${esc(t)}</span>`).join('');
@@ -70,23 +70,41 @@
     // sections in the chosen order
     const order = (d.sections || []).filter(s => s.show !== false && d[s.id]);
     const out = [];
-    let n = 0;
     const navItems = [];
     for (const s of order) {
       const html = SECTION[s.id] && SECTION[s.id](d[s.id], d);
       if (!html) continue;
       out.push(html);
-      if (NAMES[s.id]) navItems.push({ id: s.id, label: d[s.id].heading || s.id, n: ++n });
+      if (NAMES[s.id]) navItems.push({ id: s.id, label: d[s.id].heading || s.id });
     }
     $('#sections').innerHTML = out.join('');
-    const nav = navItems.map(it => `<a href="#${it.id}" data-link data-nav="${it.id}"><span class="n">0${it.n}</span>${esc(it.label)}</a>`).join('');
-    $('#nav').innerHTML = nav; $('#sheetNav').innerHTML = nav;
+    const plain = s => esc(String(s).replace(/\*/g, ''));
+    // desktop: the label rolls up and comes back in italic display type
+    $('#nav').innerHTML = navItems.map(it => `<a href="#${it.id}" data-link data-nav="${it.id}"><span class="roll"><span>${plain(it.label)}</span><span aria-hidden="true">${plain(it.label)}</span></span></a>`).join('');
+    $('#sheetNav').innerHTML = navItems.map(it => `<a href="#${it.id}" data-link data-nav="${it.id}">${plain(it.label)}</a>`).join('');
 
-    $('#footText').textContent = (d.footer && d.footer.text) || '';
-    $('#footName').textContent = `${h.first || ''} ${h.last || ''}`;
+    const c = d.contact || {};
+    const footLinks = [c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : '', ...(c.links || []).filter(l => l.label && usableUrl(l.url)).map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`)];
+    $('#footLinks').innerHTML = footLinks.filter(Boolean).join('');
+    $('#footName').textContent = fullName;
     $('#year').textContent = new Date().getFullYear();
+    slides();
+  }
 
-    if (stage) { stage.accent(th.accent); stage.on(th.spotlight !== false); }
+  // hero pictures take turns: the next one wipes up over the last
+  function slides() {
+    clearInterval(slideTimer);
+    const imgs = $$('.hero__slide');
+    if (imgs.length < 2 || REDUCED || !hasGsap) return;
+    let k = 0, z = 1;
+    slideTimer = setInterval(() => {
+      if (document.hidden || scrollY > innerHeight * 1.6) return;
+      const next = imgs[(k + 1) % imgs.length];
+      k = (k + 1) % imgs.length;
+      next.style.zIndex = ++z; next.classList.add('is-on');
+      gsap.fromTo(next, { clipPath: 'inset(100% 0% 0% 0%)', scale: 1.12 }, { clipPath: 'inset(0% 0% 0% 0%)', scale: 1, duration: 1.5, ease: 'expo.inOut' });
+      const n = $('#heroCount'); if (n) n.textContent = `${String(k + 1).padStart(2, '0')} / ${String(imgs.length).padStart(2, '0')}`;
+    }, 3600);
   }
 
   const cueHtml = (o, fallback) => `<div class="cue mono"><b>${esc(o.cue || fallback)}</b><span>${esc(o.heading || '')}</span></div>`;
@@ -110,18 +128,26 @@
     work(w) {
       const items = (w.items || []).filter(i => i.title);
       if (!items.length) return '';
-      const rows = items.map(i => {
+      const rows = items.map((i, k) => {
         const inner = `<span class="work__year">${esc(i.year)}</span>
           <span class="work__title">${rich(i.title)}</span>
           <span class="work__meta"><span class="work__role">${esc(i.role)}</span><span class="work__place">${esc(i.place)}</span></span>
           <span class="work__arrow">${i.link ? '→' : ''}</span>
           ${i.image ? `<span class="work__thumb" style="background-image:url('${esc(i.image)}')"></span>` : ''}`;
-        return `<li class="work__row" data-img="${esc(i.image || '')}">${i.link ? `<a href="${esc(i.link)}" target="_blank" rel="noopener" data-cursor="Opna">${inner}</a>` : `<div>${inner}</div>`}</li>`;
+        return `<li class="work__row" data-k="${k}">${i.link ? `<a href="${esc(i.link)}" target="_blank" rel="noopener">${inner}</a>` : `<div>${inner}</div>`}</li>`;
       }).join('');
+      const withImg = items.map((i, k) => ({ ...i, k })).filter(i => i.image);
+      const peek = withImg.length ? `<aside class="work__peek" aria-hidden="true">
+          <div class="work__frame">${withImg.map((i, n) => `<img src="${esc(i.image)}" alt="" data-k="${i.k}"${n ? ' loading="lazy"' : ' class="is-on"'}>`).join('')}</div>
+          <div class="work__cap mono"><span class="work__capt">${esc(withImg[0].title.replace(/\*/g, ''))}</span><span class="work__capy">${esc(withImg[0].year || '')}</span></div>
+        </aside>` : '';
       return `<section class="sec" id="work" data-sec>
         ${cueHtml(w, 'Q2')}
         <div class="work__head"><h2 class="h2" data-split>${rich(w.heading || '')}</h2>${w.intro ? `<p class="work__intro" data-fade>${esc(w.intro)}</p>` : ''}</div>
-        <ul class="work__list" data-stagger>${rows}</ul>
+        <div class="work__wrap${peek ? ' has-peek' : ''}">
+          <ul class="work__list" data-stagger>${rows}</ul>
+          ${peek}
+        </div>
       </section>`;
     },
     gallery(g) {
@@ -132,7 +158,7 @@
       return `<section class="sec gal" id="gallery" data-sec>
         ${cueHtml(g, 'Q3')}
         <div class="gal__head"><h2 class="h2" data-split>${rich(g.heading || '')}</h2><div class="gal__count"><b id="galN">01</b> / ${String(items.length).padStart(2, '0')}</div></div>
-        <div class="gal__track" id="galTrack" data-cursor="Stækka">${figs}</div>
+        <div class="gal__track" id="galTrack">${figs}</div>
       </section>`;
     },
     quote(q) {
@@ -149,14 +175,17 @@
         c.phone ? `<a class="pill" href="tel:${esc(c.phone.replace(/\s/g, ''))}" data-magnet>${ICONS.phone} ${esc(c.phone)}</a>` : '',
         ...links.map(l => `<a class="pill" href="${esc(l.url)}" target="_blank" rel="noopener" data-magnet>${iconFor(l.label, l.url)} ${esc(l.label)}</a>`),
       ].join('');
-      const big = c.email
-        ? `<a class="contact__big" href="mailto:${esc(c.email)}" data-cursor="Skrifa">${esc(c.email)}</a>`
-        : links[0] ? `<a class="contact__big" href="${esc(links[0].url)}" target="_blank" rel="noopener" data-cursor="Opna">${esc(links[0].label)}</a>` : '';
-      return `<section class="sec" id="contact" data-sec>
+      // the heading is the link: write to her, or else open her first profile
+      const go = c.email ? { href: `mailto:${c.email}`, show: c.email, ext: false }
+        : links[0] ? { href: links[0].url, show: links[0].url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''), ext: true } : null;
+      const head = `<h2 class="h2" data-split>${rich(c.heading || '')}</h2>`;
+      return `<section class="sec contact" id="contact" data-sec>
         ${cueHtml(c, 'Q4')}
-        <h2 class="h2" data-split style="margin-bottom:28px">${rich(c.heading || '')}</h2>
         ${c.text ? `<p class="contact__text" data-fade>${esc(c.text)}</p>` : ''}
-        ${big}
+        ${go ? `<a class="contact__link" href="${esc(go.href)}"${go.ext ? ' target="_blank" rel="noopener"' : ''}>
+            ${head}<span class="contact__arrow" aria-hidden="true">→</span>
+            <span class="contact__addr mono">${esc(go.show)}</span>
+          </a>` : head}
         ${pills ? `<div class="contact__row">${pills}</div>` : ''}
       </section>`;
     },
@@ -199,10 +228,25 @@
       const qt = $('#quoteText');
       if (qt) gsap.to($$('.word', qt), { opacity: 1, stagger: .1, ease: 'none', scrollTrigger: { trigger: qt, start: 'top 80%', end: 'bottom 45%', scrub: true } });
 
-      // hero leaves: name drifts apart, stage dims
-      gsap.to('.hero__line--1', { xPercent: -12, ease: 'none', scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true } });
-      gsap.to('.hero__line--2', { xPercent: 10, ease: 'none', scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true } });
-      ScrollTrigger.create({ trigger: '.hero', start: 'top top', end: 'bottom top', onUpdate: s => stage && stage.intensity(1 - s.progress * .9), onLeave: () => stage && stage.visible(false), onEnterBack: () => stage && stage.visible(true) });
+      // hero: the picture window is a hole into a full-screen picture. Scrolling pulls the
+      // name apart and opens the hole to the whole screen.
+      const hero = $('.hero'), win = $('#heroWin'), sl = $('#heroSlides');
+      const fit = () => { const r = $('.hero__hole').getBoundingClientRect(); return Math.max(r.height / hero.clientHeight, r.width / hero.clientWidth); };
+      if (!win.classList.contains('is-empty')) {
+        mm.add('(min-width: 861px) and (prefers-reduced-motion: no-preference)', () => {
+          const tl = gsap.timeline({ scrollTrigger: { trigger: hero, start: 'top top', end: '+=110%', pin: true, scrub: 1, invalidateOnRefresh: true } });
+          tl.fromTo(win, { '--open': 0 }, { '--open': 1, ease: 'power2.inOut' }, 0)
+            .fromTo(sl, { scale: fit }, { scale: 1, ease: 'power2.inOut' }, 0)
+            .to('.hero__line--1', { yPercent: -130, ease: 'power2.in' }, 0)
+            .to('.hero__line--2', { yPercent: 130, ease: 'power2.in' }, 0)
+            .to('.hero__foot, .hero__count', { opacity: 0, y: 24, ease: 'power1.in', duration: .4 }, 0);
+        });
+        mm.add('(max-width: 860px), (prefers-reduced-motion: reduce)', () => {
+          const set = () => gsap.set(sl, { scale: fit() });
+          set(); addEventListener('resize', set);
+          return () => removeEventListener('resize', set);
+        });
+      }
 
       // gallery: pinned horizontal run on desktop, native swipe on phones
       const track = $('#galTrack');
@@ -251,48 +295,20 @@
     });
   }
 
-  // the hero name is lit wherever the spot lands
-  function spotlight() {
-    const cv = $('#stage');
-    stage = window.Stage && !REDUCED ? window.Stage.start(cv) : null;
-    if (!stage) { cv.style.display = 'none'; return; }
-    stage.accent((DATA.theme || {}).accent);
-    stage.on((DATA.theme || {}).spotlight !== false);
-    const name = $('#heroName');
-    stage.follow((x, y) => {
-      const r = name.getBoundingClientRect();
-      name.style.setProperty('--lx', (x * innerWidth - r.left) + 'px');
-      name.style.setProperty('--ly', (y * innerHeight - r.top) + 'px');
-    });
-    addEventListener('pointermove', e => { if (scrollY < innerHeight) stage.aim(e.clientX / innerWidth, e.clientY / innerHeight); }, { passive: true });
-  }
-
-  function cursor() {
-    if (!FINE || REDUCED || !hasGsap) return;
-    const c = $('#cursor'), label = $('.cursor__label', c);
-    const xTo = gsap.quickTo(c, 'x', { duration: .45, ease: 'power3' }), yTo = gsap.quickTo(c, 'y', { duration: .45, ease: 'power3' });
-    const dot = $('.cursor__dot', c);
-    addEventListener('pointermove', e => { xTo(e.clientX); yTo(e.clientY); gsap.set(dot, { x: 0, y: 0 }); }, { passive: true });
+  // pointing at a programme line shows its picture in the frame beside the list
+  function workPeek() {
+    let z = 1, cur = null;
     document.addEventListener('pointerover', e => {
-      const t = e.target.closest('[data-cursor]');
-      const l = e.target.closest('a,button');
-      c.classList.toggle('is-big', !!t);
-      c.classList.toggle('is-link', !t && !!l);
-      label.textContent = t ? t.dataset.cursor : '';
-    });
-  }
-
-  function floatImage() {
-    if (!FINE || !hasGsap) return;
-    const f = $('#float'), im = $('.float__img', f);
-    const xTo = gsap.quickTo(f, 'x', { duration: .7, ease: 'power3' }), yTo = gsap.quickTo(f, 'y', { duration: .7, ease: 'power3' });
-    const rTo = gsap.quickTo(f, 'rotation', { duration: .8, ease: 'power3' });
-    let lx = 0;
-    addEventListener('pointermove', e => { xTo(e.clientX); yTo(e.clientY); rTo(gsap.utils.clamp(-12, 12, (e.clientX - lx) * .6)); lx = e.clientX; }, { passive: true });
-    document.addEventListener('pointerover', e => {
-      const row = e.target.closest('.work__row');
-      if (row && row.dataset.img) { im.style.backgroundImage = `url("${row.dataset.img}")`; f.classList.add('is-on'); }
-      else f.classList.remove('is-on');
+      const row = e.target.closest('.work__row'); if (!row) return;
+      const img = $(`.work__frame img[data-k="${row.dataset.k}"]`);
+      if (!img || img === cur || !hasGsap) return;
+      cur = img;
+      $$('.work__frame img').forEach(i => i.classList.toggle('is-on', i === img));
+      img.style.zIndex = ++z;
+      gsap.fromTo(img, { clipPath: 'inset(0% 0% 100% 0%)', scale: 1.15 }, { clipPath: 'inset(0% 0% 0% 0%)', scale: 1, duration: 1, ease: 'expo.out', overwrite: true });
+      const it = ((DATA.work || {}).items || []).filter(i => i.title)[+row.dataset.k] || {};
+      const t = $('.work__capt'), y = $('.work__capy');
+      if (t) t.textContent = String(it.title || '').replace(/\*/g, ''); if (y) y.textContent = it.year || '';
     });
   }
 
@@ -322,8 +338,18 @@
       const el = id === '#top' ? 0 : $(id);
       if (el === null) return;
       e.preventDefault();
+      const wasOpen = document.body.classList.contains('menu-open');
       document.body.classList.remove('menu-open'); $('#menuBtn').setAttribute('aria-expanded', 'false');
-      if (lenis) lenis.scrollTo(el, { duration: 1.6, offset: 0 }); else (el === 0 ? scrollTo({ top: 0, behavior: 'smooth' }) : el.scrollIntoView({ behavior: 'smooth' }));
+      // pictures loading on the way can push the target down, so aim again when we arrive
+      const where = () => { if (!el) return 0; const box = el.parentElement.classList.contains('pin-spacer') ? el.parentElement : el; return Math.min(box.getBoundingClientRect().top + scrollY, document.documentElement.scrollHeight - innerHeight); };
+      let tries = 0;
+      const go = dur => {
+        if (!lenis) { scrollTo({ top: where(), behavior: 'smooth' }); return; }
+        lenis.resize();
+        lenis.scrollTo(where(), { duration: dur, force: true, onComplete: () => { if (Math.abs(where() - scrollY) > 4 && tries++ < 4) go(.7); } });
+      };
+      if (lenis && wasOpen) lenis.start();
+      go(1.6);
     });
     $('#menuBtn').addEventListener('click', () => {
       const open = document.body.classList.toggle('menu-open');
@@ -360,13 +386,6 @@
     box.addEventListener('touchend', e => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 50) show(k + (dx < 0 ? 1 : -1)); sx = null; });
   }
 
-  function clock() {
-    const el = $('#clock');
-    const f = new Intl.DateTimeFormat('is-IS', { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23', timeZone: 'Atlantic/Reykjavik' });
-    const tick = () => { el.textContent = f.format(new Date()); };
-    tick(); setInterval(tick, 1000);
-  }
-
   // intro: the house goes dark, the count rises, the curtain parts and the name arrives
   function intro() {
     const body = document.body;
@@ -381,9 +400,8 @@
       if (!hasGsap) return;
       const tl = gsap.timeline();
       tl.from(chars, { yPercent: 120, opacity: 0, rotateX: -70, transformOrigin: '50% 100%', duration: fast ? .9 : 1.5, ease: 'expo.out', stagger: .045 }, fast ? 0 : .15)
-        .from('.hero__foot > *, .bar', { y: 24, opacity: 0, duration: 1, ease: 'power3.out', stagger: .08 }, '-=1')
-        .from('.hero__portrait.has-img', { clipPath: 'inset(100% 0 0 0)', duration: 1.4, ease: 'expo.inOut' }, '-=1.2');
-      if (stage) { stage.intensity(0); gsap.delayedCall(fast ? 0 : .2, () => stage.intensity(1)); }
+        .from('#heroSlides', { clipPath: 'inset(50% 0% 50% 0%)', duration: 1.6, ease: 'expo.inOut' }, fast ? 0 : .1)
+        .from('.hero__foot > *, .hero__count, .bar', { y: 24, opacity: 0, duration: 1, ease: 'power3.out', stagger: .08 }, '-=1');
     };
     const show = (DATA.loader || {}).show !== false && !REDUCED && !PREVIEW && hasGsap && !sessionStorage.getItem('tt-seen');
     if (!show) { $('#loader').style.display = 'none'; reveal(true); return; }
@@ -393,7 +411,7 @@
     // real progress: fonts + first pictures, never shorter than the count
     const within = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
     const preload = src => new Promise(r => { const i = new Image(); i.onload = i.onerror = r; i.src = src; });
-    const first = [DATA.hero && DATA.hero.portrait, DATA.about && DATA.about.photo, ...((DATA.gallery && DATA.gallery.items) || []).slice(0, 2).map(i => i.src)].filter(Boolean);
+    const first = [$('.hero__slide') && $('.hero__slide').getAttribute('src'), DATA.about && DATA.about.photo, ...((DATA.gallery && DATA.gallery.items) || []).slice(0, 2).map(i => i.src)].filter(Boolean);
     const waits = [document.fonts ? document.fonts.ready : Promise.resolve(), ...first.map(preload)].map(p => within(p, 4000));
     let done = 0; waits.forEach(p => p.then(() => done++));
     const c = { v: 0 }, out = $('#count');
@@ -420,7 +438,7 @@
     render(d);
     if (!booted) {
       booted = true;
-      smooth(); spotlight(); cursor(); floatImage(); magnets(); links(); lightbox(); clock(); marquee();
+      smooth(); workPeek(); magnets(); links(); lightbox(); marquee();
       animate(); intro();
     } else {
       animate();

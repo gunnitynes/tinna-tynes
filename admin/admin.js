@@ -219,14 +219,20 @@
   const SWATCH_ACCENT = ['#ff5a36', '#e8c547', '#7cc6fe', '#c792ea', '#5eead4', '#ff7eb6', '#f2efe8'];
   const PANELS = {
     hero: () => [
-      h('h2', {}, 'Forsíða'), h('p', { class: 'lede' }, 'Það fyrsta sem fólk sér: nafnið þitt í ljóskastaranum.'),
+      h('h2', {}, 'Forsíða'), h('p', { class: 'lede' }, 'Það fyrsta sem fólk sér: nafnið þitt og gluggi með myndum á milli. Þegar skrunað er opnast glugginn yfir allan skjáinn.'),
       group('Nafn', text('hero.first', 'Fyrri lína', { big: true }), text('hero.last', 'Seinni lína', { big: true, note: 'skáletrað' })),
       group('Undir nafninu',
         text('hero.role', 'Starfsheiti', { placeholder: 'Sviðshöfundur' }),
-        text('hero.place', 'Staður', { placeholder: 'Reykjavík', hint: 'Klukkan efst á síðunni sýnir tímann á Íslandi.' }),
+        text('hero.place', 'Staður', { placeholder: 'Reykjavík' }),
         area('hero.line', 'Ein lína um þig', { rows: 2 })),
       group('Borði sem rennur', marqueeField()),
-      group('Mynd (valfrjálst)', image('hero.portrait', 'Lítil mynd hjá nafninu', { empty: 'Engin — bara letur og ljós (fallegt líka)' })),
+      group('Myndir í glugganum',
+        h('p', { class: 'hint', style: { margin: '0 0 12px' } }, 'Skiptast á á nokkurra sekúndna fresti. Ef engar eru valdar eru fyrstu myndirnar úr Myndum notaðar. Breiðar myndir njóta sín best þegar glugginn opnast.'),
+        list('hero.images', {
+          title: (i, k) => 'Mynd ' + String(k + 1).padStart(2, '0'), sub: i => i.src || 'engin mynd valin', thumb: i => i.src,
+          blank: () => ({ src: '' }), addLabel: 'Bæta við mynd',
+          fields: p => [image(p + '.src', 'Mynd')],
+        })),
       group('Opnunin', toggle('loader.show', 'Sýna opnunaratriðið', { hint: 'Talning upp í 100 og tjaldið fer frá. Sést einu sinni í hverri heimsókn.' }), text('loader.line', 'Texti meðan talið er')),
     ],
     about: () => [
@@ -240,7 +246,7 @@
       })),
     ],
     work: () => [
-      h('h2', {}, 'Verk'), h('p', { class: 'lede' }, 'Sýningar og verkefni, eins og leikskrá. Myndin birtist þegar músin fer yfir línuna.'),
+      h('h2', {}, 'Verk'), h('p', { class: 'lede' }, 'Sýningar og verkefni, eins og leikskrá. Myndin hvers verks birtist í rammanum við hliðina þegar músin fer yfir línuna.'),
       group('Fyrirsögn', text('work.cue', 'Merki'), text('work.heading', 'Fyrirsögn'), area('work.intro', 'Stuttur inngangur', { rows: 2 })),
       group('Listinn', list('work.items', {
         title: i => i.title, sub: i => [i.year, i.role].filter(Boolean).join(' · '), thumb: i => i.image,
@@ -258,7 +264,8 @@
       group('Setningin', area('quote.text', 'Texti', { rows: 4 }), text('quote.by', 'Eftir')),
     ],
     contact: () => [
-      h('h2', {}, 'Samband'), h('p', { class: 'lede' }, 'Netfangið verður risastórt. Það sem er autt birtist ekki.'),
+      h('h2', {}, 'Samband'), h('p', { class: 'lede' }, 'Fyrirsögnin verður stór hlekkur: á netfangið, eða á fyrsta hlekkinn ef ekkert netfang er. Það sem er autt birtist ekki.'),
+      !get('contact.email') && !(get('contact.links') || []).some(l => /^https?:\/\/[^/]+\/[^/\s]+/.test(l.url || '')) ? h('p', { class: 'warn' }, 'Hvorki netfang né hlekkur er komið inn, svo enginn getur haft samband ennþá.') : null,
       group('Fyrirsögn', text('contact.cue', 'Merki'), text('contact.heading', 'Fyrirsögn'), area('contact.text', 'Texti', { rows: 3 })),
       group('Leiðir', text('contact.email', 'Netfang', { type: 'email', placeholder: 'nafn@dæmi.is' }), text('contact.phone', 'Sími (valfrjálst)', { placeholder: '+354 …' })),
       group('Hlekkir', h('p', { class: 'hint', style: { margin: '0 0 12px' } }, 'Instagram, TikTok, hvað sem er. Settu alla slóðina, t.d. https://www.instagram.com/notandanafn'),
@@ -266,17 +273,16 @@
           title: l => l.label, sub: l => (l.url || '').replace(/^https?:\/\/(www\.)?/, ''), blank: () => ({ label: '', url: 'https://' }), addLabel: 'Bæta við hlekk',
           fields: p => [text(p + '.label', 'Heiti', { placeholder: 'Instagram' }), text(p + '.url', 'Slóð', { type: 'url' }), ...(/instagram\.com\/?$/.test(get(p + '.url') || '') ? [h('p', { class: 'warn' }, 'Vantar notandanafnið aftan við slóðina — annars er hlekkurinn falinn.')] : [])],
         })),
-      group('Neðst á síðunni', text('footer.text', 'Lína í fæti')),
     ],
     order: () => [
       h('h2', {}, 'Röð kafla'), h('p', { class: 'lede' }, 'Dragðu kaflana í þá röð sem þú vilt. Slökktu á kafla til að fela hann.'),
       orderList(),
     ],
     look: () => [
-      h('h2', {}, 'Útlit'), h('p', { class: 'lede' }, 'Litir, letur og ljós.'),
+      h('h2', {}, 'Útlit'), h('p', { class: 'lede' }, 'Litir og letur.'),
       group('Letur', typeChoices()),
       group('Litir', color('theme.accent', 'Áherslulitur', SWATCH_ACCENT), color('theme.ink', 'Bakgrunnur', ['#0c0a09', '#0a0d14', '#140a0c', '#0b120e', '#17130f']), color('theme.paper', 'Letur', ['#efe7dc', '#ffffff', '#f4efe6', '#e6e1ff'])),
-      group('Hreyfing', toggle('theme.spotlight', 'Ljóskastari á forsíðu'), toggle('theme.grain', 'Filmukorn yfir öllu'), toggle('theme.cursor', 'Sérhönnuð mús')),
+      group('Áferð', toggle('theme.grain', 'Filmukorn yfir öllu')),
     ],
     meta: () => [
       h('h2', {}, 'Leit & deiling'), h('p', { class: 'lede' }, 'Hvernig síðan birtist í Google og þegar henni er deilt.'),
@@ -504,7 +510,9 @@
   /* ── load ──────────────────────────────────────────── */
   function normalize(d) {
     d.hero = d.hero || {}; d.about = d.about || {}; d.work = d.work || { items: [] }; d.gallery = d.gallery || { items: [] };
-    d.quote = d.quote || {}; d.contact = d.contact || { links: [] }; d.theme = d.theme || {}; d.meta = d.meta || {}; d.loader = d.loader || {}; d.footer = d.footer || {};
+    d.quote = d.quote || {}; d.contact = d.contact || { links: [] }; d.theme = d.theme || {}; d.meta = d.meta || {}; d.loader = d.loader || {};
+    if (!Array.isArray(d.hero.images)) d.hero.images = d.hero.portrait ? [{ src: d.hero.portrait }] : [];
+    delete d.hero.portrait; delete d.footer; delete d.theme.spotlight; delete d.theme.cursor;
     if (!Array.isArray(d.hero.marquee)) d.hero.marquee = [d.hero.role, 'Skrif', 'Leikstjórn', 'Búningar', 'Sviðslistir'].filter(Boolean);
     const ids = ['about', 'work', 'gallery', 'quote', 'contact'];
     d.sections = (d.sections || []).filter(s => ids.includes(s.id));
