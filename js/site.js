@@ -135,6 +135,14 @@
     // the journey lands on the first section: it sits right under the hero, waiting
     LANDING = !!(journey && !REDUCED && hasGsap);
     document.body.classList.toggle('has-landing', LANDING);
+    // scenes: who gets which stage. The first section stays dark (the journey lands on it)
+    const SCENE = { events: 'light', booking: 'spot', quote: 'accent', gallery: 'dark', work: 'dark', contact: 'dark', about: 'dark' };
+    $$('#sections > .sec').forEach((sec, n) => {
+      if (n === 0) return;
+      sec.classList.add('scene--' + (SCENE[sec.id] || 'dark'));
+      const cue = $('.cue b', sec);
+      if (cue && !$('.sec__ghost', sec)) { const g = document.createElement('span'); g.className = 'sec__ghost'; g.setAttribute('aria-hidden', 'true'); g.textContent = cue.textContent; sec.prepend(g); }
+    });
     const land = $('#sections > .sec');
     if (LANDING && land) {
       land.classList.add('sec--landing');
@@ -481,12 +489,13 @@
         gsap.fromTo(s.words, { opacity: .18 }, { opacity: 1, ease: 'none', stagger: .05, scrollTrigger: { trigger: el, start: 'top 82%', end: 'bottom 55%', scrub: true } });
       });
 
-      // big type leans with the speed of the scroll and straightens when it stops
-      if (FINE || innerWidth > 860) {
-        const lean = $$('#sections .h2, .work__title, .marquee__track').filter(el => !el.closest('.sec--landing'));
-        const setters = lean.map(el => gsap.quickTo(el, 'skewY', { duration: .6, ease: 'power3' }));
-        ScrollTrigger.create({ start: 0, end: 'max', onUpdate: self => { const v = gsap.utils.clamp(-5, 5, self.getVelocity() / -380); setters.forEach(f => f(v)); } });
-      }
+      // scenes: each section is its own stage. Lit ones rise into view like a panel opening up;
+      // every section carries its cue number, huge and hollow, drifting slower than the page behind it
+      $$('#sections > .sec.scene--light, #sections > .sec.scene--accent').forEach(sec => {
+        gsap.fromTo(sec, { clipPath: 'inset(0% 5% 0% 5% round 36px)' }, { clipPath: 'inset(0% 0% 0% 0% round 0px)', ease: 'none', scrollTrigger: { trigger: sec, start: 'top 100%', end: 'top 25%', scrub: true } });
+      });
+      $$('.sec__ghost').forEach(g => gsap.fromTo(g, { yPercent: 30 }, { yPercent: -30, ease: 'none', scrollTrigger: { trigger: g.parentElement, start: 'top bottom', end: 'bottom top', scrub: true } }));
+      $$('.scene--spot').forEach(sec => gsap.fromTo(sec, { '--spot-y': '-10%', '--spot-x': '80%' }, { '--spot-y': '70%', '--spot-x': '25%', ease: 'none', scrollTrigger: { trigger: sec, start: 'top bottom', end: 'bottom top', scrub: true } }));
 
       // read-along text: words light up as the reader reaches them
       // words come forward out of the depth and light up as the reader reaches them

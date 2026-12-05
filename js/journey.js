@@ -265,7 +265,7 @@ function build(root, o) {
     const land = clamp((p - P0) / (1 - P0)), still = 1 - land * land * (3 - 2 * land);
     camera.position.set(0, 0, z);
     camera.rotation.set(-ly * .07 * still, -lx * .09 * still, 0);   // the gaze settles straight ahead to land
-    tube.rotation.z = p * -.66;                     // the corridor turns as you travel
+    tube.rotation.z = ease(p) * -Math.PI / 2;      // the corridor turns a full quarter as you travel: walls become floor and ceiling
     const gd = gateD + z;                           // how far the page is
     const seen = clamp((2000 - gd) / 900);          // it grows out of the dark at the end of the corridor
     for (const it of items) {
