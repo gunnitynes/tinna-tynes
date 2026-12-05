@@ -137,7 +137,7 @@
     "form": true
   },
   "google": {
-    "script": ""
+    "script": "https://script.google.com/macros/s/AKfycbwszcKlW1wLuID922zlPX__vQaV0450mh16AzXUJ6GQF4AawBBVjEwM6pwIwdhcETVw/exec"
   },
   "events": {
     "cue": "Q",
