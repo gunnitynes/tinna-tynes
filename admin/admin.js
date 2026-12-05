@@ -332,7 +332,15 @@
             'Gefðu henni nafn (t.d. „Spjall“), veldu lengd (t.d. 30 mín) og hvenær þú ert laus. Hakaðu við „Google Meet“ ef fundirnir mega vera á netinu.',
             'Vista. Smelltu svo á bókunina í dagatalinu → „Deila“ (Share) → „Vefsíðu-innfelling“ (Website embed) → „Innbyggt dagatal“ (Inline) → afritaðu slóðina sem byrjar á https://calendar.google.com/calendar/appointments/…',
             'Límdu hana hér fyrir neðan. Bókunarsíðan birtist þá á vefnum, og allar bókanir fara beint í dagatalið þitt.')),
-        text('booking.url', 'Slóð á bókunarsíðuna', { type: 'url', placeholder: 'https://calendar.google.com/calendar/appointments/schedules/…', hint: 'Löng slóð = bókunarsíðan birtist inni á vefnum. Stutt slóð (calendar.app.google/…) = hnappur sem opnar hana.' }),
+        toggle('booking.own', 'Nota bókunardagatal síðunnar', { hint: 'Fallegra og í stíl við síðuna. Þarf Google-tenginguna (skref 2). Lausir tímar koma úr reglunum hér fyrir neðan, mínus allt sem er þegar í dagatalinu þínu. Bókun fer beint í dagatalið þitt og gesturinn fær boð frá Google.' }),
+        daysField(),
+        h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 14px' } },
+          text('booking.from', 'Fyrsti tími', { type: 'time' }), text('booking.to', 'Síðasti tími endar', { type: 'time' }),
+          text('booking.minutes', 'Lengd (mín)', { type: 'number' }), text('booking.gap', 'Bil við aðra viðburði (mín)', { type: 'number' }),
+          text('booking.notice', 'Fyrirvari (klst)', { type: 'number' }), text('booking.ahead', 'Hversu langt fram (dagar)', { type: 'number' })),
+        text('booking.title', 'Heiti viðburðarins í dagatalinu'),
+        toggle('booking.meet', 'Google Meet-hlekkur í boðinu'),
+        text('booking.url', 'Varaleið: slóð á bókunarsíðu Google', { type: 'url', placeholder: 'https://calendar.google.com/calendar/appointments/schedules/…', hint: 'Löng slóð = bókunarsíðan birtist inni á vefnum. Stutt slóð (calendar.app.google/…) = hnappur sem opnar hana.' }),
         ...(book && !BOOK_RE.test(book) ? [h('p', { class: 'warn' }, 'Þetta lítur ekki út eins og bókunarslóð frá Google Calendar.')] : []),
         text('booking.heading', 'Fyrirsögn'), area('booking.text', 'Texti', { rows: 2 }), text('booking.button', 'Texti á hnappi (ef stutt slóð)')),
 
@@ -360,6 +368,17 @@
       group('5 · Lénið tinnatynes.com',
         h('p', { class: 'hint', style: { margin: 0 } }, 'Síðan er á tinnatynes.com. Lénið er skráð hjá Porkbun; þar eru líka póststillingarnar (MX, SPF, DKIM, DMARC). Ekki breyta þeim nema þú vitir hvað þú ert að gera. Nánar í google/LEIÐBEININGAR.md.')),
     ];
+  }
+
+  // booking days: seven toggles, stored as weekday numbers (0 = sunday)
+  function daysField() {
+    const names = ['Mán', 'Þri', 'Mið', 'Fim', 'Fös', 'Lau', 'Sun'], nums = [1, 2, 3, 4, 5, 6, 0];
+    const cur = () => (Array.isArray(get('booking.days')) ? get('booking.days') : [1, 2, 3, 4, 5]).map(Number);
+    return h('div', { class: 'f' }, h('span', {}, 'Dagar sem má bóka'),
+      h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } }, ...nums.map((n, i) => h('button', {
+        class: 'btn btn--small' + (cur().includes(n) ? ' btn--accent' : ''), type: 'button',
+        onclick: () => { const c = cur(); set('booking.days', c.includes(n) ? c.filter(x => x !== n) : [...c, n].sort()); renderPanel(); },
+      }, names[i]))));
   }
 
   // marquee is stored as an array; edited as one word per line
@@ -640,7 +659,7 @@
     if (!Array.isArray(d.hero.marquee)) d.hero.marquee = [d.hero.role, 'Skrif', 'Leikstjórn', 'Búningar', 'Sviðslistir'].filter(Boolean);
     d.google = d.google || { script: '' };
     d.events = d.events || { heading: 'Á *döfinni*', text: '', empty: 'Ekkert á dagskrá í augnablikinu.' };
-    d.booking = d.booking || { heading: 'Bókaðu *tíma*', text: '', url: '', button: 'Bóka tíma' };
+    d.booking = { heading: 'Bókaðu *tíma*', text: '', url: '', button: 'Bóka tíma', own: true, title: 'Spjall', minutes: 30, days: [1, 2, 3, 4, 5], from: '10:00', to: '16:00', gap: 15, notice: 24, ahead: 28, meet: true, ...(d.booking || {}) };
     const ids = ['about', 'work', 'events', 'gallery', 'booking', 'quote', 'contact'];
     d.sections = (d.sections || []).filter(s => ids.includes(s.id));
     ids.forEach(id => { if (!d.sections.some(s => s.id === id)) d.sections.push({ id, show: true }); });

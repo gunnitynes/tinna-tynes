@@ -6,7 +6,12 @@
    Everything is painted once into textures; scrolling only moves the camera, and the camera
    glides toward the scroll position every frame, so motion never steps or flickers.
 
-   Journey.build(root, {first, last, words:[{t, lean}], tags, gate:{cue, label}})
+   The corridor ends, the dark opens, and far ahead hangs a lit page: a copy of the first
+   section's top (cue + heading), drawn from the real page (o.snap). The camera slows and
+   lands on it until it fills the screen exactly, then hands over: o.onLand(true) tells the
+   page to hide the scene, and the real section is waiting underneath, pixel for pixel.
+
+   Journey.build(root, {first, last, words:[{t, lean}], tags, gate:{cue, label}, snap(), onLand(bool)})
    → { set(p 0..1), look(x, y -1..1), size(), resize(), length, destroy() } */
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 
@@ -41,8 +46,8 @@ function build(root, o) {
   const tube = new THREE.Group(), path = new THREE.Group();
   scene.add(tube, path);
 
-  let C, D = 0, items = [], disposables = [];
-  let target = 0, cur = 0, lx = 0, ly = 0, tx = 0, ty = 0, last = 0, raf = 0, alive = true, dirty = true;
+  let C, D = 0, items = [], disposables = [], gateD = 0, gateH = 0, fill = 0, gateParts = [];
+  let target = 0, cur = 0, lx = 0, ly = 0, tx = 0, ty = 0, last = 0, raf = 0, alive = true, dirty = true, landed = false;
 
   const tex = (cv, repeat) => {
     const t = new THREE.CanvasTexture(cv);
@@ -95,10 +100,10 @@ function build(root, o) {
       spots.push({ t: w.t, lean: w.lean, x: side * 14, y: y * A, d, h: w.lean ? 112 : 88, align: side < 0 ? 'right' : 'left' });
       d += GAP;
     });
-    d += 420;
-    const gateD = d;
-    D = gateD + 140;
-    const Lw = D + FAR + 600;                // walls reach past the end into the fog
+    d += 600;
+    const wallEnd = d + 500;                 // the corridor ends here and opens into the dark
+    gateD = wallEnd + 700;                   // the page hangs just past the mouth, larger than it
+    const Lw = wallEnd + 200;
 
     // ---- walls: one texture of rows per wall, repeated along the length ----
     const ROWS = 6, RH = 128;
@@ -161,42 +166,89 @@ function build(root, o) {
       items.push({ m, d: s.d });
     }
 
-    // ---- the doorway --------------------------------------------------------
-    const gc = document.createElement('canvas'), gx = gc.getContext('2d');
-    gc.width = 1200; gc.height = 860;
-    gx.fillStyle = rgba(C.accent, .07); gx.fillRect(0, 0, 1200, 860);
-    gx.shadowColor = C.accent; gx.shadowBlur = 40; gx.strokeStyle = C.accent; gx.lineWidth = 8;
-    gx.strokeRect(40, 40, 1120, 780); gx.strokeRect(40, 40, 1120, 780);
-    gx.shadowBlur = 0; gx.textAlign = 'center'; gx.textBaseline = 'middle';
-    gx.fillStyle = C.accent; gx.font = `500 44px ${C.mono}`; gx.fillText((o.gate.cue || '').split('').join(' '), 600, 320);
-    gx.fillStyle = C.paper; gx.font = `400 210px ${C.display}`; gx.fillText(o.gate.label || '', 600, 490);
-    const gate = new THREE.Mesh(plane(2 * A * .9, 2 * A * .9 * 860 / 1200), mat(tex(gc)));
-    gate.position.set(0, 0, -gateD);
-    path.add(gate);
-    items.push({ m: gate, d: gateD, gate: true });
+    // the page at the end is built in size(): its shape follows the screen
 
-    size();
+    size(true);
     apply(cur);
     dirty = true; kick();
   }
 
-  function size() {
+  let gW = 0, gH = 0, gT = 0;
+  function size(now) {
     const W = root.clientWidth || innerWidth, H = root.clientHeight || innerHeight;
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, W < 700 ? 1.6 : 2));
     renderer.setSize(W, H, false);
     camera.aspect = W / H;
     camera.fov = W / H < .8 ? 84 : 72;              // tall phones: a slightly wider lens keeps the corridor
     camera.updateProjectionMatrix();
+    // the page copy is a screen-sized texture: rebuild it at once on layout, and once a resize settles
+    clearTimeout(gT);
+    if (now === true) { gW = W; gH = H; buildGate(W, H); }
+    else if (W !== gW || H !== gH) gT = setTimeout(() => { gW = W; gH = H; buildGate(W, H); dirty = true; kick(); }, 160);
     dirty = true; kick();
   }
 
+  // ---- the page at the end ---------------------------------------------------
+  // drawn at screen resolution from the real section (o.snap), so the last frame IS the page
+  function buildGate(W, H) {
+    gateParts.forEach(m => { path.remove(m); m.geometry.dispose(); m.material.map && m.material.map.dispose(); m.material.dispose(); });
+    items = items.filter(it => !it.gate && !it.frame); gateParts = [];
+    const aspect = W / H;
+    gateH = 2 * A * 1.25;
+    fill = (gateH / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));   // distance at which it fills the screen
+    D = gateD - fill;
+
+    const maxT = renderer.capabilities.maxTextureSize || 4096;
+    const r = Math.min(Math.min(devicePixelRatio || 1, 2), maxT / W, maxT / H);
+    const cv = document.createElement('canvas'), x = cv.getContext('2d');
+    cv.width = Math.round(W * r); cv.height = Math.round(H * r);
+    x.scale(cv.width / W, cv.height / H);
+    const S = o.snap ? o.snap() : null;
+    x.fillStyle = (S && S.bg) || C.ink; x.fillRect(0, 0, W, H);
+    if (S) {
+      for (const l of S.rules) { x.fillStyle = l.color; x.fillRect(l.x1, l.y, l.x2 - l.x1, l.h); }
+      for (const t of S.text) {
+        x.font = t.font; x.fillStyle = t.color;
+        if ('letterSpacing' in x) x.letterSpacing = t.ls;
+        const m = x.measureText(t.t);
+        const asc = m.fontBoundingBoxAscent || m.actualBoundingBoxAscent, desc = m.fontBoundingBoxDescent || m.actualBoundingBoxDescent;
+        x.fillText(t.t, t.x, t.y + (t.h - (asc + desc)) / 2 + asc);
+      }
+    } else {                                     // before the page exists: the old doorway lettering
+      x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillStyle = C.accent; x.font = `500 ${Math.round(H * .03)}px ${C.mono}`; x.fillText((o.gate.cue || '').split('').join(' '), W / 2, H * .4);
+      x.fillStyle = C.paper; x.font = `400 ${Math.round(Math.min(W * .16, H * .2))}px ${C.display}`; x.fillText(o.gate.label || '', W / 2, H * .55);
+    }
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    const gate = new THREE.Mesh(new THREE.PlaneGeometry(gateH * aspect, gateH), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, fog: false }));
+    gate.position.set(0, 0, -gateD); gate.renderOrder = 2;
+    path.add(gate); gateParts.push(gate); items.push({ m: gate, gate: true });
+
+    // a glowing edge that marks the page while it is far away, and lets go as you land
+    const fw = 1280, fh = Math.round(fw / aspect * (1200 / 1280) + 80), fc = document.createElement('canvas'), f = fc.getContext('2d');
+    fc.width = fw; fc.height = fh;
+    f.shadowColor = C.accent; f.shadowBlur = 36; f.strokeStyle = C.accent; f.lineWidth = 5;
+    f.strokeRect(40, 40, fw - 80, fh - 80); f.strokeRect(40, 40, fw - 80, fh - 80);
+    const ft = new THREE.CanvasTexture(fc); ft.colorSpace = THREE.SRGBColorSpace;
+    const frame = new THREE.Mesh(new THREE.PlaneGeometry(gateH * aspect * fw / (fw - 80), gateH * fh / (fh - 80)), new THREE.MeshBasicMaterial({ map: ft, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+    frame.position.set(0, 0, -gateD + 1); frame.renderOrder = 3;
+    path.add(frame); gateParts.push(frame); items.push({ m: frame, frame: true });
+  }
+
+  // the walk is even, then it slows for the landing: the last 14% of the scroll covers the last 7% of the way
+  const P0 = .86, S0 = .93;
+  const ease = p => p <= P0 ? p * S0 / P0 : S0 + (1 - S0) * (1 - (1 - (p - P0) / (1 - P0)) ** 2);
   function apply(p) {
-    const z = -p * D;
+    const z = -ease(p) * D;
+    const land = clamp((p - P0) / (1 - P0)), still = 1 - land * land * (3 - 2 * land);
     camera.position.set(0, 0, z);
-    camera.rotation.set(-ly * .07, -lx * .09, 0);
+    camera.rotation.set(-ly * .07 * still, -lx * .09 * still, 0);   // the gaze settles straight ahead to land
     tube.rotation.z = p * -.66;                     // the corridor turns as you travel
+    const gd = gateD + z;                           // how far the page is
+    const seen = clamp((2000 - gd) / 900);          // it grows out of the dark at the end of the corridor
     for (const it of items) {
-      if (it.light) { it.m.position.set(0, 0, z - 2700); continue; }
+      if (it.light) { it.m.position.set(0, 0, Math.max(z - 2700, -gateD - 900)); it.m.material.opacity = still; continue; }
+      if (it.gate || it.frame) { const o = it.gate ? seen : seen * still; it.m.material.opacity = o; it.m.visible = o > .002; continue; }
       const dist = it.d + z;                        // how far ahead of the camera
       // fade out just before it reaches us, so nothing ever slices through the lens
       const near = clamp((dist - (it.gate ? 10 : 40)) / (it.gate ? 90 : 170));
@@ -218,6 +270,8 @@ function build(root, o) {
     const moving = Math.abs(dp) > 1e-5 || Math.abs(dlx) + Math.abs(dly) > 1e-4;
     if (moving || dirty) { apply(cur); renderer.render(scene, camera); dirty = false; }
     if (moving) kick(); else last = 0;
+    const l = cur > .9995;
+    if (l !== landed) { landed = l; o.onLand && o.onLand(l); }
   }
   function kick() { if (!raf && alive) raf = requestAnimationFrame(frame); }
 
@@ -227,6 +281,7 @@ function build(root, o) {
     look(x, y) { tx = x; ty = y; kick(); },
     size: layout,
     resize: size,
+    snap() { size(true); },                      // the page changed: copy it again
     get length() { return D; },
     destroy() { alive = false; cancelAnimationFrame(raf); disposables.forEach(d => d.dispose()); disposables = []; },
   };

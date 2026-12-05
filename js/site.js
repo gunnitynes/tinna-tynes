@@ -38,6 +38,42 @@
   const MONTHS = ['jan', 'feb', 'mar', 'apr', 'maí', 'jún', 'júl', 'ágú', 'sep', 'okt', 'nóv', 'des'];
   const DAYS = ['sun', 'mán', 'þri', 'mið', 'fim', 'fös', 'lau'];
 
+  /* ── landing ──────────────────────────────────────────
+     The journey ends on a copy of the first section's top (its cue and heading), drawn from
+     the real page. The section sits under the hero (margin-top: -hero height) so when the pin
+     lets go it is exactly where the copy was; the hero hides, the rest of the section follows. */
+  let LANDING = false;
+  const heroHeight = () => document.documentElement.style.setProperty('--hero-h', $('.hero').offsetHeight + 'px');
+  function snapSection(sec, hero) {
+    if (!sec || !hero) return null;
+    const R = sec.getBoundingClientRect(), text = [], rules = [];
+    for (const root of [$('.cue', sec), $('h2', sec)].filter(Boolean)) {
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let n; (n = tw.nextNode());) {
+        const cs = getComputedStyle(n.parentElement);
+        if (cs.visibility === 'hidden' || cs.display === 'none') continue;
+        const font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`, up = cs.textTransform === 'uppercase';
+        const ls = cs.letterSpacing === 'normal' ? '0px' : cs.letterSpacing, re = /\S+/g;
+        for (let m; (m = re.exec(n.data));) {
+          const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length);
+          const b = r.getBoundingClientRect(); if (!b.width) continue;
+          text.push({ t: up ? m[0].toUpperCase() : m[0], x: b.left - R.left, y: b.top - R.top, h: b.height, font, color: cs.color, ls });
+        }
+      }
+    }
+    const cue = $('.cue', sec), after = cue && getComputedStyle(cue, '::after');
+    if (cue && after.content !== 'none' && cue.lastElementChild) {
+      const c = cue.getBoundingClientRect(), lb = cue.lastElementChild.getBoundingClientRect(), hh = parseFloat(after.height) || 1;
+      rules.push({ x1: lb.right + (parseFloat(getComputedStyle(cue).columnGap) || 0) - R.left, x2: c.right - R.left, y: c.top + (c.height - hh) / 2 - R.top, h: hh, color: after.backgroundColor });
+    }
+    return { bg: getComputedStyle(document.body).backgroundColor, text, rules };
+  }
+  function onLand(on) {
+    if (!LANDING) return;
+    $('.hero').classList.toggle('is-landed', on);
+    if (on) { const l = $('.sec--landing'); if (l) l.classList.add('is-landed'); }
+  }
+
   /* ── render ─────────────────────────────────────────── */
   function render(d) {
     DATA = d;
@@ -79,7 +115,8 @@
     const firstSec = (d.sections || []).find(s => s.show !== false && d[s.id] && NAMES[s.id]);
     const gate = firstSec ? { cue: cueLabel(d[firstSec.id], 1), label: String(d[firstSec.id].heading || '').replace(/\*/g, '') } : { cue: '', label: '' };
     if (journey) journey.destroy();
-    journey = window.Journey ? window.Journey.build($('#journey'), { first: h.first || '', last: h.last || '', meta: [h.role, h.place].filter(Boolean).join('  /  '), words, tags, gate }) : null;
+    journey = window.Journey ? window.Journey.build($('#journey'), { first: h.first || '', last: h.last || '', meta: [h.role, h.place].filter(Boolean).join('  /  '), words, tags, gate,
+      snap: () => LANDING ? snapSection($('.sec--landing'), $('.hero')) : null, onLand }) : null;
     // no WebGL: the name, plainly
     if (!journey) $('#journey').innerHTML = `<div class="j-flat"><span>${esc(h.first || '')}</span><em>${esc(h.last || '')}</em></div>`;
 
@@ -95,6 +132,18 @@
       if (NAMES[s.id]) navItems.push({ id: s.id, label: d[s.id].heading || s.id });
     }
     $('#sections').innerHTML = out.join('');
+    // the journey lands on the first section: it sits right under the hero, waiting
+    LANDING = !!(journey && !REDUCED && hasGsap);
+    document.body.classList.toggle('has-landing', LANDING);
+    const land = $('#sections > .sec');
+    if (LANDING && land) {
+      land.classList.add('sec--landing');
+      const h2 = $('h2', land);
+      [...land.children].forEach(ch => { if (!ch.classList.contains('cue') && !(h2 && ch.contains(h2))) ch.classList.add('land-rest'); });
+      if (h2 && h2.parentElement !== land) [...h2.parentElement.children].forEach(ch => { if (ch !== h2) ch.classList.add('land-rest'); });
+      land.after($('.marquee'));               // the band of tags would show through: it follows the landing instead
+    } else $('.hero').after($('.marquee'));
+    heroHeight();
     const plain = s => esc(String(s).replace(/\*/g, ''));
     // desktop: the label rolls up and comes back in italic display type
     $('#nav').innerHTML = navItems.map(it => `<a href="#${it.id}" data-link data-nav="${it.id}"><span class="roll"><span>${plain(it.label)}</span><span aria-hidden="true">${plain(it.label)}</span></span></a>`).join('');
@@ -168,13 +217,13 @@
       </section>`;
     },
     booking(b, d) {
-      const url = bookingUrl(d);
-      if (!url) return '';
+      const url = bookingUrl(d), script = scriptUrl(d), own = script && b.own !== false;
+      if (!url && !own) return '';
       const embed = bookingEmbed(url);
       return `<section class="sec" id="booking" data-sec>
         ${cueHtml(b, 'Q')}
         <div class="work__head"><h2 class="h2" data-split>${rich(b.heading || '')}</h2>${b.text ? `<p class="work__intro" data-fade>${esc(b.text)}</p>` : ''}</div>
-        ${embed ? `<div class="book" data-fade><div class="book__bar mono"><span><i></i> Beint í dagatalið mitt</span><a href="${esc(url)}" target="_blank" rel="noopener">Opna í nýjum glugga ↗</a></div>
+        ${own ? `<div class="bk" id="bk" data-src="${esc(script)}" data-alt="${esc(url)}" data-fade><p class="bk__wait mono">Sæki lausa tíma…</p></div>` : embed ? `<div class="book" data-fade><div class="book__bar mono"><span><i></i> Beint í dagatalið mitt</span><a href="${esc(url)}" target="_blank" rel="noopener">Opna í nýjum glugga ↗</a></div>
           <iframe class="book__frame" data-src="${esc(embed)}" title="${esc(String(b.heading || 'Bókun').replace(/\*/g, ''))}" loading="lazy"></iframe></div>`
         : `<a class="hero__go book__go" href="${esc(url)}" target="_blank" rel="noopener"><span>${esc(b.button || 'Bóka tíma')}</span><i>→</i></a>`}
       </section>`;
@@ -240,6 +289,94 @@
     });
   }
 
+  /* the booking calendar: her open times (from her script, which reads her Google Calendar),
+     a strip of days, the times of the chosen day, and a short form. Iceland is UTC all year,
+     so every date and time here is read in UTC. */
+  const DAYS_LONG = ['sunnudagur', 'mánudagur', 'þriðjudagur', 'miðvikudagur', 'fimmtudagur', 'föstudagur', 'laugardagur'];
+  const MONTHS_LONG = ['janúar', 'febrúar', 'mars', 'apríl', 'maí', 'júní', 'júlí', 'ágúst', 'september', 'október', 'nóvember', 'desember'];
+  const hm = d => `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+  const dayKey = d => d.toISOString().slice(0, 10);
+  const plural = (n, one, many) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? one : many}`;
+  function booking() {
+    const box = $('#bk'); if (!box) return;
+    const src = box.dataset.src, alt = box.dataset.alt;
+    let S = null, day = null, pick = null, born = Date.now(), STRIP_X = 0;
+    const fail = () => {
+      box.innerHTML = `<div class="bk__empty"><p>Bókunardagatalið svarar ekki í augnablikinu.</p>${alt ? `<a class="hero__go" href="${esc(alt)}" target="_blank" rel="noopener"><span>Bóka á bókunarsíðu Google</span><i>→</i></a>` : `<a class="hero__go" href="#contact" data-link><span>Sendu mér línu</span><i>→</i></a>`}</div>`;
+    };
+    const load = () => fetch(src + '?a=slots').then(r => r.json()).then(j => { if (!j || !j.ok) throw 0; S = j; draw(); }).catch(fail);
+    function draw() {
+      const by = {};
+      S.slots.forEach(x => { const d = new Date(x); (by[dayKey(d)] = by[dayKey(d)] || []).push(d); });
+      const keys = Object.keys(by).sort();
+      if (!S.on || !keys.length) {
+        box.innerHTML = `<div class="bk__empty"><p>Engir lausir tímar næstu vikurnar.</p><a class="hero__go" href="#contact" data-link><span>Sendu mér frekar línu</span><i>→</i></a></div>`;
+        return;
+      }
+      if (!day || !by[day]) day = keys[0];
+      let month = -1;
+      const strip = keys.map(k => {
+        const d = new Date(k + 'T00:00:00Z'), n = by[k].length, m = d.getUTCMonth();
+        const label = m !== month ? `<span class="bk__mo mono">${MONTHS_LONG[m]}</span>` : ''; month = m;
+        return `${label}<button type="button" class="bk__day${k === day ? ' is-on' : ''}" data-day="${k}" aria-pressed="${k === day}">
+          <span class="mono">${DAYS[d.getUTCDay()]}</span><b>${d.getUTCDate()}</b><em class="mono">${plural(n, 'tími', 'tímar')}</em></button>`;
+      }).join('');
+      const d0 = new Date(day + 'T00:00:00Z');
+      const times = by[day].map(t => { const v = t.toISOString(); return `<button type="button" class="bk__t${v === pick ? ' is-on' : ''}" data-t="${v}">${hm(t)}</button>`; }).join('');
+      const p = pick && new Date(pick), pe = p && new Date(p.getTime() + S.minutes * 6e4);
+      box.innerHTML = `
+        <div class="bk__top mono"><span><i></i>Beint í dagatalið mitt</span><span>${S.minutes} mín${S.meet ? ' · Google Meet' : ''} · íslenskur tími</span></div>
+        <div class="bk__strip" role="group" aria-label="Dagar">${strip}</div>
+        <div class="bk__body">
+          <div class="bk__when">
+            <h3 class="bk__h">${DAYS_LONG[d0.getUTCDay()]} <em>${d0.getUTCDate()}. ${MONTHS_LONG[d0.getUTCMonth()]}</em></h3>
+            <div class="bk__times" role="group" aria-label="Tímar">${times}</div>
+          </div>
+          <form class="bk__form${p ? ' is-open' : ''}" novalidate>
+            ${p ? `<p class="bk__sel"><span class="mono">Valinn tími</span><b>${DAYS[p.getUTCDay()]} ${p.getUTCDate()}. ${MONTHS[p.getUTCMonth()]} · ${hm(p)}–${hm(pe)}</b></p>
+            <label class="cform__f"><span class="mono">Nafn</span><input name="name" required autocomplete="name" maxlength="120"></label>
+            <label class="cform__f"><span class="mono">Netfang</span><input name="email" type="email" required autocomplete="email" maxlength="160"></label>
+            <label class="cform__f"><span class="mono">Um hvað? <em>(valfrjálst)</em></span><textarea name="note" rows="3" maxlength="1500"></textarea></label>
+            <label class="cform__hp" aria-hidden="true">Ekki fylla út <input name="website" tabindex="-1" autocomplete="off"></label>
+            <div class="cform__row"><button class="hero__go" type="submit"><span>Bóka tímann</span><i>→</i></button><p class="cform__msg mono" role="status"></p></div>`
+            : `<p class="bk__hint">Veldu tíma${S.meet ? ' — boð með Google Meet-hlekk kemur í tölvupósti.' : '.'}</p>`}
+          </form>
+        </div>`;
+      $$('.bk__day', box).forEach(b => b.onclick = () => { day = b.dataset.day; pick = null; draw(); });
+      $$('.bk__t', box).forEach(b => b.onclick = () => { pick = b.dataset.t; draw(); const f = $('.bk__form input[name=name]', box); if (f && FINE) f.focus({ preventScroll: true }); });
+      // keep the chosen day in view inside the strip, without moving the page
+      const row = $('.bk__strip', box), on = $('.bk__day.is-on', box);
+      row.scrollLeft = STRIP_X;
+      const at = on ? on.getBoundingClientRect().left - row.getBoundingClientRect().left + row.scrollLeft : 0;
+      if (on && (at < row.scrollLeft || at + on.offsetWidth > row.scrollLeft + row.clientWidth)) row.scrollTo({ left: Math.max(0, at - 60), behavior: 'smooth' });
+      row.addEventListener('scroll', () => { STRIP_X = row.scrollLeft; }, { passive: true });
+      const f = $('.bk__form', box);
+      if (p) f.addEventListener('submit', async e => {
+        e.preventDefault();
+        const v = Object.fromEntries(new FormData(f)), msg = $('.cform__msg', f), btn = $('button[type=submit]', f);
+        if (!v.name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) { msg.textContent = 'Vantar nafn og netfang.'; msg.className = 'cform__msg mono is-err'; return; }
+        btn.disabled = true; msg.textContent = 'Bóka…'; msg.className = 'cform__msg mono';
+        try {
+          const j = await fetch(src, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ a: 'book', start: pick, ...v, t: Date.now() - born }) }).then(r => r.json());
+          if (!j.ok) throw new Error(j.error || 'fail');
+          const first = v.name.trim().split(/\s+/)[0];
+          box.innerHTML = `<div class="bk__done"><span class="mono">Bókað</span><h3 class="bk__h">Takk, <em>${esc(first)}</em>.</h3>
+            <p>Við sjáumst ${DAYS_LONG[p.getUTCDay()]} ${p.getUTCDate()}. ${MONTHS_LONG[p.getUTCMonth()]} kl. ${hm(p)}. Boð${j.meet ? ' með Google Meet-hlekk' : ''} er á leiðinni í <b>${esc(v.email)}</b>.</p>
+            <button type="button" class="pill bk__again">Bóka annan tíma</button></div>`;
+          $('.bk__again', box).onclick = () => { pick = null; S = null; box.innerHTML = '<p class="bk__wait mono">Sæki lausa tíma…</p>'; load(); };
+        } catch (err) {
+          const m = err.message;
+          if (m === 'taken') { pick = null; msg.textContent = ''; await load(); const fm = $('.bk__hint', box); if (fm) fm.textContent = 'Einhver var rétt í þessu að taka þennan tíma. Veldu annan.'; return; }
+          msg.innerHTML = m === 'wait' ? 'Þú varst að bóka. Bíddu í nokkrar mínútur.' : m === 'busy' ? 'Of margar bókanir í dag. Reyndu aftur á morgun.' : `Það tókst ekki að bóka.${(DATA.contact || {}).email ? ` Sendu frekar póst á <a href="mailto:${esc(DATA.contact.email)}">${esc(DATA.contact.email)}</a>.` : ''}`;
+          msg.className = 'cform__msg mono is-err'; btn.disabled = false;
+        }
+      });
+    }
+    // only ask for times once someone comes near the section
+    const io = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) { io.disconnect(); load(); } }, { rootMargin: '900px' });
+    io.observe(box);
+  }
+
   // the booking page only loads once someone comes near it
   function lazyFrames() {
     $$('iframe[data-src]').forEach(f => {
@@ -290,6 +427,7 @@
       // headings: letters rise out of a mask
       $$('[data-split]').forEach(el => {
         const s = new SplitText(el, { type: 'lines,words,chars', linesClass: 'line-mask' });
+        if (el.closest('.sec--landing')) return;   // the journey lands on it: it is already there
         gsap.from(s.chars, { yPercent: 110, rotateX: -95, z: -60, transformPerspective: 500, transformOrigin: '50% 100%', duration: 1.3, ease: 'expo.out', stagger: .025, scrollTrigger: { trigger: el, start: 'top 88%' } });
       });
       $$('[data-lines]').forEach(el => {
@@ -300,7 +438,7 @@
       $$('[data-fade]').forEach(el => gsap.from(el, { y: 30, opacity: 0, duration: 1.2, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 88%' } }));
       // lists fold down toward you, one line after another
       $$('[data-stagger]').forEach(el => gsap.from(el.children, { rotateX: -80, y: 30, opacity: 0, transformPerspective: 900, transformOrigin: '50% 0%', duration: 1.2, ease: 'expo.out', stagger: .09, scrollTrigger: { trigger: el, start: 'top 85%' } }));
-      $$('.cue').forEach(el => gsap.fromTo(el, { '--rule-x': 0 }, { '--rule-x': 1, duration: 1.6, ease: 'expo.inOut', scrollTrigger: { trigger: el, start: 'top 90%' } }));
+      $$('.cue').filter(el => !el.closest('.sec--landing')).forEach(el => gsap.fromTo(el, { '--rule-x': 0 }, { '--rule-x': 1, duration: 1.6, ease: 'expo.inOut', scrollTrigger: { trigger: el, start: 'top 90%' } }));
 
       // read-along text: words light up as the reader reaches them
       // words come forward out of the depth and light up as the reader reaches them
@@ -317,8 +455,7 @@
         // scrub: true: the journey does its own gliding every frame, so no second layer of lag here
         gsap.timeline({ scrollTrigger: { trigger: hero, start: 'top top', end: () => '+=' + Math.round(innerHeight * steps()), pin: true, scrub: true, invalidateOnRefresh: true } })
           .to(cam, { p: 1, ease: 'none', duration: 1, onUpdate: () => journey.set(cam.p) }, 0)
-          .to('.hero__foot', { opacity: 0, y: 20, duration: .04, ease: 'power1.in' }, 0)
-          .fromTo('.journey__fade', { opacity: 0 }, { opacity: 1, duration: .06, ease: 'power1.in' }, .94);
+          .to('.hero__foot', { opacity: 0, y: 20, duration: .04, ease: 'power1.in' }, 0);
       }
       // gallery: pinned horizontal run on desktop, native swipe on phones
       const track = $('#galTrack');
@@ -485,12 +622,12 @@
   function boot(d) {
     if (ctx) { ctx.revert(); ctx = null; }
     render(d);
-    loadEvents(); lazyFrames(); contactForm();
+    loadEvents(); lazyFrames(); contactForm(); booking();
     if (!booted) {
       booted = true;
       smooth(); magnets(); links(); lightbox(); marquee();
       // rebuild the corridor when the width changes (phones change height while scrolling; ignore that)
-      let rw = innerWidth; addEventListener('resize', () => { if (!journey) return; journey.resize(); if (innerWidth !== rw) { rw = innerWidth; ScrollTrigger.refresh(); } });
+      let rw = innerWidth; addEventListener('resize', () => { heroHeight(); if (!journey) return; journey.resize(); if (innerWidth !== rw) { rw = innerWidth; ScrollTrigger.refresh(); } });
       if (FINE) addEventListener('pointermove', e => { if (journey && scrollY < innerHeight * 8) journey.look(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); }, { passive: true });
       // the journey paints its words into textures, so repaint once the real fonts are in
       const faces = ['400 100px "Instrument Serif"', 'italic 400 100px "Instrument Serif"', '400 100px "Space Grotesk"', '400 100px "JetBrains Mono"', '500 40px "JetBrains Mono"'];
@@ -499,6 +636,7 @@
     } else {
       animate();
     }
+    if (journey && LANDING) requestAnimationFrame(() => journey.snap());
   }
 
   if (PREVIEW) {
