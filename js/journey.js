@@ -17,7 +17,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
 
 const A = 300;            // half the corridor's width (world units)
 const FAR = 2300;         // the fog is total this far ahead
-const GAP = 400;          // distance between the words of her line
+const GAP = 620;          // distance between the words of her line: one at a time
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 // side (-1 left of the path, 1 right) and height; neighbours never share a side
 const SPOTS = [[-1, -.3], [1, .28], [-1, .42], [1, -.4], [-1, .06], [1, .5], [-1, -.5], [1, -.06]];
@@ -252,7 +252,8 @@ function build(root, o) {
       const dist = it.d + z;                        // how far ahead of the camera
       // fade out just before it reaches us, so nothing ever slices through the lens
       const near = clamp((dist - (it.gate ? 10 : 40)) / (it.gate ? 90 : 170));
-      const far = it.gate ? 1 : clamp((1650 - dist) / 650);   // words wait in the dark until they are next
+      // words wait in the dark until they are next: a word only surfaces as the one before it is passing
+      const fr = clamp((1080 - dist) / 620), far = it.gate ? 1 : fr * fr * (3 - 2 * fr);
       const o = near * far;
       it.m.material.opacity = o;
       it.m.visible = o > .002;

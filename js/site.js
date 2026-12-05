@@ -141,6 +141,12 @@
       const h2 = $('h2', land);
       [...land.children].forEach(ch => { if (!ch.classList.contains('cue') && !(h2 && ch.contains(h2))) ch.classList.add('land-rest'); });
       if (h2 && h2.parentElement !== land) [...h2.parentElement.children].forEach(ch => { if (ch !== h2) ch.classList.add('land-rest'); });
+      // the cue and heading hold the middle of the screen you land on; the rest follows below
+      const cue = $('.cue', land);
+      if (cue && h2 && h2.parentElement === land && cue.parentElement === land) {
+        const head = document.createElement('div'); head.className = 'land-head';
+        cue.before(head); head.append(cue, h2);
+      }
       land.after($('.marquee'));               // the band of tags would show through: it follows the landing instead
     } else $('.hero').after($('.marquee'));
     heroHeight();
