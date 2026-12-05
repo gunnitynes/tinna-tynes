@@ -145,7 +145,10 @@
       const cue = $('.cue', land);
       if (cue && h2 && h2.parentElement === land && cue.parentElement === land) {
         const head = document.createElement('div'); head.className = 'land-head';
-        cue.before(head); head.append(cue, h2);
+        const core = document.createElement('div'); core.className = 'land-core';
+        const lead = h2.nextElementSibling && h2.nextElementSibling.matches('p') ? h2.nextElementSibling : null;
+        cue.before(head); head.append(core); core.append(cue, h2);
+        if (lead) { lead.classList.remove('land-rest'); lead.classList.add('land-lead'); lead.removeAttribute('data-read'); core.append(lead); }
       }
       land.after($('.marquee'));               // the band of tags would show through: it follows the landing instead
     } else $('.hero').after($('.marquee'));
@@ -184,6 +187,8 @@
       </section>`;
     },
     work(w) {
+      // what the link leads to, in a word
+      const goWord = u => /spotify|podcast|soundcloud|anchor\.fm|apple\.com\/.*podcast/i.test(u) ? 'Hlusta' : /youtu|vimeo|tiktok/i.test(u) ? 'Horfa' : /\.pdf($|\?)/i.test(u) ? 'Lesa' : /instagram/i.test(u) ? 'Myndir' : 'Skoða';
       const items = (w.items || []).filter(i => i.title);
       if (!items.length) return '';
       const rows = items.map(i => {
@@ -192,7 +197,7 @@
         const inner = `<span class="work__year">${esc(i.year)}</span>
           <span class="work__title">${rich(i.title)}</span>
           <span class="work__meta"><span class="work__role">${esc(i.role)}</span><span class="work__place">${esc(i.place)}</span></span>
-          <span class="work__arrow">${i.link ? '→' : ''}</span>
+          ${i.link ? `<span class="work__go" data-magnet><span class="work__golabel">${esc(goWord(i.link))}</span><span class="work__gocirc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></span></span>` : '<span></span>'}
           <span class="work__run" aria-hidden="true"><span class="work__runin">${runOne.repeat(6)}</span></span>`;
         return `<li class="work__row">${i.link ? `<a href="${esc(i.link)}" target="_blank" rel="noopener">${inner}</a>` : `<div>${inner}</div>`}</li>`;
       }).join('');
@@ -469,13 +474,26 @@
       // hero: the journey. Pinned; scrolling flies the camera down the corridor and through the doorway.
       const hero = $('.hero');
       if (journey && !REDUCED) {
-        const steps = () => Math.max(4, journey.length / 900);    // longer line, longer walk
+        const steps = () => Math.max(3.5, journey.length / 1150);    // longer line, longer walk
         const cam = { p: 0 };
         // scrub: true: the journey does its own gliding every frame, so no second layer of lag here
         gsap.timeline({ scrollTrigger: { trigger: hero, start: 'top top', end: () => '+=' + Math.round(innerHeight * steps()), pin: true, scrub: true, invalidateOnRefresh: true } })
           .to(cam, { p: 1, ease: 'none', duration: 1, onUpdate: () => journey.set(cam.p) }, 0)
           .to('.hero__foot', { opacity: 0, y: 20, duration: .04, ease: 'power1.in' }, 0);
       }
+      // landing: the line under the heading is written in while the heading holds still,
+      // each word turning up out of the dark the way the journey's words did, the heading rising to make room
+      const lead = $('.land-lead');
+      if (lead) {
+        const words = $$('.word', lead), core = $('.land-core');
+        gsap.set(words, { opacity: 0 });
+        const tl = gsap.timeline({ scrollTrigger: { trigger: '.land-head', start: 'top top', end: '+=' + Math.round(innerHeight * .9), pin: true, scrub: .6, invalidateOnRefresh: true, refreshPriority: -1 } });   // measured after the opening's pin
+        tl.to(core, { y: () => -lead.offsetHeight * .55, ease: 'power1.inOut', duration: 1 }, 0)
+          .fromTo(words, { opacity: 0, z: -340, yPercent: 60, rotateX: -55, filter: 'blur(10px)', transformPerspective: 700 },
+            { opacity: 1, z: 0, yPercent: 0, rotateX: 0, filter: 'blur(0px)', ease: 'power2.out', duration: .32, stagger: { each: .7 / Math.max(1, words.length) } }, .04)
+          .fromTo($$('.word.is-lean', lead), { '--ink-x': 0 }, { '--ink-x': 1, duration: .25, ease: 'power2.inOut' }, .78);
+      }
+
       // gallery: pinned horizontal run on desktop, native swipe on phones
       const track = $('#galTrack');
       if (track) {

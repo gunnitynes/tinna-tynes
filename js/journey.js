@@ -17,7 +17,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
 
 const A = 300;            // half the corridor's width (world units)
 const FAR = 2300;         // the fog is total this far ahead
-const GAP = 620;          // distance between the words of her line: one at a time
+const GAP = 440;          // distance between the words of her line
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 // side (-1 left of the path, 1 right) and height; neighbours never share a side
 const SPOTS = [[-1, -.3], [1, .28], [-1, .42], [1, -.4], [-1, .06], [1, .5], [-1, -.5], [1, -.06]];
@@ -94,7 +94,7 @@ function build(root, o) {
     const spots = [];
     spots.push({ t: o.first, x: -.36 * A, y: .2 * A, d, h: 150, align: 'left' });
     spots.push({ t: o.last, x: .36 * A, y: -.24 * A, d: d + 40, h: 150, align: 'right', lean: true });
-    d += 900;
+    d += 720;
     o.words.forEach((w, i) => {
       const [side, y] = SPOTS[i % SPOTS.length];
       spots.push({ t: w.t, lean: w.lean, x: side * 14, y: y * A, d, h: w.lean ? 112 : 88, align: side < 0 ? 'right' : 'left' });
@@ -253,7 +253,7 @@ function build(root, o) {
       // fade out just before it reaches us, so nothing ever slices through the lens
       const near = clamp((dist - (it.gate ? 10 : 40)) / (it.gate ? 90 : 170));
       // words wait in the dark until they are next: a word only surfaces as the one before it is passing
-      const fr = clamp((1080 - dist) / 620), far = it.gate ? 1 : fr * fr * (3 - 2 * fr);
+      const fr = clamp((880 - dist) / 470), far = it.gate ? 1 : fr * fr * (3 - 2 * fr);
       const o = near * far;
       it.m.material.opacity = o;
       it.m.visible = o > .002;
