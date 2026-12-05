@@ -464,6 +464,30 @@
       $$('[data-stagger]').forEach(el => gsap.from(el.children, { rotateX: -80, y: 30, opacity: 0, transformPerspective: 900, transformOrigin: '50% 0%', duration: 1.2, ease: 'expo.out', stagger: .09, scrollTrigger: { trigger: el, start: 'top 85%' } }));
       $$('.cue').filter(el => !el.closest('.sec--landing')).forEach(el => gsap.fromTo(el, { '--rule-x': 0 }, { '--rule-x': 1, duration: 1.6, ease: 'expo.inOut', scrollTrigger: { trigger: el, start: 'top 90%' } }));
 
+      // between sections: a rule drawn edge to edge from a star in the middle, as the section arrives
+      $$('#sections > .sec').filter(s => !s.classList.contains('sec--landing')).forEach(sec => {
+        sec.classList.add('sec--div');
+        gsap.fromTo(sec, { '--div-x': 0, '--div-o': 0 }, { '--div-x': 1, '--div-o': 1, ease: 'none', scrollTrigger: { trigger: sec, start: 'top 98%', end: 'top 55%', scrub: true } });
+      });
+
+      // headings slide in from the side they lean to, and settle as they reach the middle of the screen
+      $$('#sections .h2').filter(el => !el.closest('.sec--landing')).forEach((el, n) => {
+        gsap.fromTo(el, { x: (n % 2 ? -1 : 1) * Math.min(120, innerWidth * .08) }, { x: 0, ease: 'none', scrollTrigger: { trigger: el, start: 'top 100%', end: 'top 40%', scrub: true } });
+      });
+
+      // body text is read along: each word lights up as it passes the reading line
+      $$('.about__body p, .contact__text, .work__intro, .events__text, .book__text').forEach(el => {
+        const s = new SplitText(el, { type: 'words' });
+        gsap.fromTo(s.words, { opacity: .18 }, { opacity: 1, ease: 'none', stagger: .05, scrollTrigger: { trigger: el, start: 'top 82%', end: 'bottom 55%', scrub: true } });
+      });
+
+      // big type leans with the speed of the scroll and straightens when it stops
+      if (FINE || innerWidth > 860) {
+        const lean = $$('#sections .h2, .work__title, .marquee__track').filter(el => !el.closest('.sec--landing'));
+        const setters = lean.map(el => gsap.quickTo(el, 'skewY', { duration: .6, ease: 'power3' }));
+        ScrollTrigger.create({ start: 0, end: 'max', onUpdate: self => { const v = gsap.utils.clamp(-5, 5, self.getVelocity() / -380); setters.forEach(f => f(v)); } });
+      }
+
       // read-along text: words light up as the reader reaches them
       // words come forward out of the depth and light up as the reader reaches them
       $$('[data-read]').forEach(el => gsap.fromTo($$('.word', el), { opacity: .12, z: -260, rotateX: 50, transformPerspective: 700 }, { opacity: 1, z: 0, rotateX: 0, stagger: .1, ease: 'none', scrollTrigger: { trigger: el, start: 'top 85%', end: 'bottom 50%', scrub: true } }));
@@ -474,10 +498,11 @@
       // hero: the journey. Pinned; scrolling flies the camera down the corridor and through the doorway.
       const hero = $('.hero');
       if (journey && !REDUCED) {
-        const steps = () => Math.max(3.5, journey.length / 1150);    // longer line, longer walk
+        const steps = () => Math.max(4, journey.length / 1150);    // longer line, longer walk
         const cam = { p: 0 };
         // scrub: true: the journey does its own gliding every frame, so no second layer of lag here
-        gsap.timeline({ scrollTrigger: { trigger: hero, start: 'top top', end: () => '+=' + Math.round(innerHeight * steps()), pin: true, scrub: true, invalidateOnRefresh: true } })
+        gsap.timeline({ scrollTrigger: { trigger: hero, start: 'top top', end: () => '+=' + Math.round(innerHeight * steps()), pin: true, scrub: true, invalidateOnRefresh: true,
+          onLeave: () => journey.finish() } })   // a fast scroll past the end must not leave the camera behind
           .to(cam, { p: 1, ease: 'none', duration: 1, onUpdate: () => journey.set(cam.p) }, 0)
           .to('.hero__foot', { opacity: 0, y: 20, duration: .04, ease: 'power1.in' }, 0);
       }

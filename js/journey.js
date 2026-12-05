@@ -18,6 +18,8 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
 const A = 300;            // half the corridor's width (world units)
 const FAR = 2300;         // the fog is total this far ahead
 const GAP = 440;          // distance between the words of her line
+const READ = 330;         // a word is read at about this distance
+const LINGER = 1.9, LINGER_W = 140;   // how much longer the walk stays near each word, and over how far
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 // side (-1 left of the path, 1 right) and height; neighbours never share a side
 const SPOTS = [[-1, -.3], [1, .28], [-1, .42], [1, -.4], [-1, .06], [1, .5], [-1, -.5], [1, -.06]];
@@ -46,7 +48,7 @@ function build(root, o) {
   const tube = new THREE.Group(), path = new THREE.Group();
   scene.add(tube, path);
 
-  let C, D = 0, items = [], disposables = [], gateD = 0, gateH = 0, fill = 0, gateParts = [];
+  let reads = [], WT = null, C, D = 0, items = [], disposables = [], gateD = 0, gateH = 0, fill = 0, gateParts = [];
   let target = 0, cur = 0, lx = 0, ly = 0, tx = 0, ty = 0, last = 0, raf = 0, alive = true, dirty = true, landed = false;
 
   const tex = (cv, repeat) => {
@@ -91,13 +93,15 @@ function build(root, o) {
 
     // ---- where things hang -------------------------------------------------
     let d = 430;
+    reads = [];
     const spots = [];
     spots.push({ t: o.first, x: -.36 * A, y: .2 * A, d, h: 150, align: 'left' });
     spots.push({ t: o.last, x: .36 * A, y: -.24 * A, d: d + 40, h: 150, align: 'right', lean: true });
     d += 720;
     o.words.forEach((w, i) => {
       const [side, y] = SPOTS[i % SPOTS.length];
-      spots.push({ t: w.t, lean: w.lean, x: side * 14, y: y * A, d, h: w.lean ? 112 : 88, align: side < 0 ? 'right' : 'left' });
+      spots.push({ t: w.t, lean: w.lean, x: side * 14, y: y * A, d, h: w.lean ? 94 : 74, align: side < 0 ? 'right' : 'left' });
+      reads.push(d - READ);
       d += GAP;
     });
     d += 600;
@@ -197,6 +201,14 @@ function build(root, o) {
     gateH = 2 * A * 1.25;
     fill = (gateH / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));   // distance at which it fills the screen
     D = gateD - fill;
+    // the walk lingers where a word is at reading distance and hurries between words:
+    // the scroll is spread by a weight that rises around each reading spot
+    const N = 1200, span = S0 * D; WT = new Float32Array(N + 1);
+    for (let k = 1; k <= N; k++) {
+      const x = (k - .5) / N * span;
+      let w = 1; for (const r of reads) { const u = (x - r) / LINGER_W; w += LINGER * Math.exp(-u * u); }
+      WT[k] = WT[k - 1] + w * span / N;
+    }
 
     const maxT = renderer.capabilities.maxTextureSize || 4096;
     const r = Math.min(Math.min(devicePixelRatio || 1, 2), maxT / W, maxT / H);
@@ -238,8 +250,18 @@ function build(root, o) {
   // the walk is even, then it slows for the landing: the last 14% of the scroll covers the last 7% of the way
   const P0 = .86, S0 = .93;
   const ease = p => p <= P0 ? p * S0 / P0 : S0 + (1 - S0) * (1 - (1 - (p - P0) / (1 - P0)) ** 2);
+  // distance travelled for p in [0, P0]: invert the weighted table
+  function walk(p) {
+    if (!WT) return ease(p) * D;
+    if (p > P0) return ease(p) * D;
+    const N = WT.length - 1, want = p / P0 * WT[N];
+    let lo = 0, hi = N;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (WT[m] < want) lo = m; else hi = m; }
+    const f = (want - WT[lo]) / Math.max(1e-6, WT[hi] - WT[lo]);
+    return (lo + f) / N * S0 * D;
+  }
   function apply(p) {
-    const z = -ease(p) * D;
+    const z = -walk(p);
     const land = clamp((p - P0) / (1 - P0)), still = 1 - land * land * (3 - 2 * land);
     camera.position.set(0, 0, z);
     camera.rotation.set(-ly * .07 * still, -lx * .09 * still, 0);   // the gaze settles straight ahead to land
@@ -283,7 +305,8 @@ function build(root, o) {
     size: layout,
     resize: size,
     snap() { size(true); },                      // the page changed: copy it again
-    get length() { return D; },
+    get length() { return WT ? WT[WT.length - 1] / S0 : D; },   // the walk as the scroll feels it
+    finish() { cur = target = 1; apply(1); renderer.render(scene, camera); if (!landed) { landed = true; o.onLand && o.onLand(true); } },   // scrolled past the end: be there at once
     destroy() { alive = false; cancelAnimationFrame(raf); disposables.forEach(d => d.dispose()); disposables = []; },
   };
 }
