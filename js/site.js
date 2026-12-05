@@ -15,7 +15,7 @@
 
   let DATA = null, lenis = null, ctx = null, booted = false, journey = null;
 
-  const NAMES = { about: 'about', work: 'work', gallery: 'gallery', quote: null, contact: 'contact' };
+  const NAMES = { about: 'about', work: 'work', gallery: 'gallery', events: 'events', booking: 'booking', quote: null, contact: 'contact' };
   const ICONS = {
     instagram: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r=".9" fill="currentColor" stroke="none"/></svg>',
     tiktok: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.6 3c.4 2.2 1.8 3.7 4 3.9v3.2a7 7 0 0 1-4-1.3v6.3a5.9 5.9 0 1 1-5.9-5.9h.6v3.3a2.7 2.7 0 1 0 2.1 2.6V3z"/></svg>',
@@ -25,6 +25,18 @@
   };
   const iconFor = (label, url) => { const s = (label + ' ' + url).toLowerCase(); return s.includes('instagram') ? ICONS.instagram : s.includes('tiktok') ? ICONS.tiktok : ICONS.link; };
   const usableUrl = u => { try { const x = new URL(u); return x.pathname.replace(/\/+$/, '').length > 0 || x.search; } catch { return false; } };
+
+  /* ── Google ───────────────────────────────────────────
+     Her Google account runs a small Apps Script web app (google/Code.gs): it serves her
+     upcoming shows from Google Calendar and receives the contact form. The booking calendar
+     is a Google Calendar appointment schedule, embedded as Google gives it. */
+  const scriptUrl = d => { const u = ((d.google || {}).script || '').trim(); return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) ? u : ''; };
+  // an appointment-schedule link; the long form can be shown inside the page, short links only as a button
+  const bookingUrl = d => { const u = ((d.booking || {}).url || '').trim(); return /^https:\/\/(calendar\.google\.com\/calendar\/appointments\/|calendar\.app\.google\/)/.test(u) ? u : ''; };
+  const bookingEmbed = u => /^https:\/\/calendar\.google\.com\/calendar\/appointments\//.test(u) ? u + (u.includes('?') ? (/[?&]gv=true/.test(u) ? '' : '&gv=true') : '?gv=true') : '';
+  const EVENTS = {};   // script url → promise of events (fetched once per page)
+  const MONTHS = ['jan', 'feb', 'mar', 'apr', 'maí', 'jún', 'júl', 'ágú', 'sep', 'okt', 'nóv', 'des'];
+  const DAYS = ['sun', 'mán', 'þri', 'mið', 'fim', 'fös', 'lau'];
 
   /* ── render ─────────────────────────────────────────── */
   function render(d) {
@@ -65,7 +77,7 @@
     });
     $('#heroLine').textContent = String(h.line || '').replace(/\*/g, '');
     const firstSec = (d.sections || []).find(s => s.show !== false && d[s.id] && NAMES[s.id]);
-    const gate = firstSec ? { cue: d[firstSec.id].cue || 'Q1', label: String(d[firstSec.id].heading || '').replace(/\*/g, '') } : { cue: '', label: '' };
+    const gate = firstSec ? { cue: cueLabel(d[firstSec.id], 1), label: String(d[firstSec.id].heading || '').replace(/\*/g, '') } : { cue: '', label: '' };
     if (journey) journey.destroy();
     journey = window.Journey ? window.Journey.build($('#journey'), { first: h.first || '', last: h.last || '', meta: [h.role, h.place].filter(Boolean).join('  /  '), words, tags, gate }) : null;
     // no WebGL: the name, plainly
@@ -75,6 +87,7 @@
     const order = (d.sections || []).filter(s => s.show !== false && d[s.id]);
     const out = [];
     const navItems = [];
+    CUE = 0;
     for (const s of order) {
       const html = SECTION[s.id] && SECTION[s.id](d[s.id], d);
       if (!html) continue;
@@ -97,7 +110,10 @@
   // words that light up as you read; *stars* become italic accent
   const readWords = t => { let on = false; return String(t).split(/\s+/).filter(Boolean).map(w => { const o = w.startsWith('*'), c = w.endsWith('*') && w.length > 1; if (o) on = true; const x = `<span class="word${on ? ' is-lean' : ''}">${esc(w.replace(/\*/g, ''))}</span>`; if (c) on = false; return x; }).join(' '); };
 
-  const cueHtml = (o, fallback) => `<div class="cue mono"><b>${esc(o.cue || fallback)}</b><span>${esc(o.heading || '')}</span></div>`;
+  // cues count themselves in page order (Q1, Q2…); a custom label like "Inngangur" is kept as written
+  let CUE = 0;
+  const cueLabel = (o, n) => (o.cue && !/^Q\d*$/i.test(o.cue.trim()) ? o.cue : 'Q' + n);
+  const cueHtml = o => `<div class="cue mono"><b>${esc(cueLabel(o, ++CUE))}</b><span>${esc(String(o.heading || '').replace(/\*/g, ''))}</span></div>`;
 
   const SECTION = {
     about(a) {
@@ -142,6 +158,27 @@
         <div class="gal__track" id="galTrack">${figs}</div>
       </section>`;
     },
+    events(ev, d) {
+      const url = scriptUrl(d);
+      if (!url) return '';
+      return `<section class="sec" id="events" data-sec>
+        ${cueHtml(ev, 'Q')}
+        <div class="work__head"><h2 class="h2" data-split>${rich(ev.heading || '')}</h2>${ev.text ? `<p class="work__intro" data-fade>${esc(ev.text)}</p>` : ''}</div>
+        <ol class="ev" id="evList" data-src="${esc(url)}" data-empty="${esc(ev.empty || '')}"><li class="ev__wait mono">Sæki dagskrá…</li></ol>
+      </section>`;
+    },
+    booking(b, d) {
+      const url = bookingUrl(d);
+      if (!url) return '';
+      const embed = bookingEmbed(url);
+      return `<section class="sec" id="booking" data-sec>
+        ${cueHtml(b, 'Q')}
+        <div class="work__head"><h2 class="h2" data-split>${rich(b.heading || '')}</h2>${b.text ? `<p class="work__intro" data-fade>${esc(b.text)}</p>` : ''}</div>
+        ${embed ? `<div class="book" data-fade><div class="book__bar mono"><span><i></i> Beint í dagatalið mitt</span><a href="${esc(url)}" target="_blank" rel="noopener">Opna í nýjum glugga ↗</a></div>
+          <iframe class="book__frame" data-src="${esc(embed)}" title="${esc(String(b.heading || 'Bókun').replace(/\*/g, ''))}" loading="lazy"></iframe></div>`
+        : `<a class="hero__go book__go" href="${esc(url)}" target="_blank" rel="noopener"><span>${esc(b.button || 'Bóka tíma')}</span><i>→</i></a>`}
+      </section>`;
+    },
     quote(q) {
       if (!q.text) return '';
       return `<section class="sec quote" id="quote">
@@ -160,6 +197,15 @@
       const go = c.email ? { href: `mailto:${c.email}`, show: c.email, ext: false }
         : links[0] ? { href: links[0].url, show: links[0].url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''), ext: true } : null;
       const head = `<h2 class="h2" data-split>${rich(c.heading || '')}</h2>`;
+      const formOn = c.form !== false && scriptUrl(DATA);
+      const form = formOn ? `<form class="cform" id="cform" data-fade novalidate>
+          <label class="cform__f"><span class="mono">Nafn</span><input name="name" required autocomplete="name" maxlength="120"></label>
+          <label class="cform__f"><span class="mono">Netfang</span><input name="email" type="email" required autocomplete="email" maxlength="160"></label>
+          <label class="cform__f cform__wide"><span class="mono">Efni <em>(valfrjálst)</em></span><input name="subject" maxlength="160"></label>
+          <label class="cform__f cform__wide"><span class="mono">Skilaboð</span><textarea name="message" rows="5" required maxlength="5000"></textarea></label>
+          <label class="cform__hp" aria-hidden="true">Ekki fylla út <input name="website" tabindex="-1" autocomplete="off"></label>
+          <div class="cform__row cform__wide"><button class="hero__go" type="submit"><span>Senda</span><i>→</i></button><p class="cform__msg mono" role="status"></p></div>
+        </form>` : '';
       return `<section class="sec contact" id="contact" data-sec>
         ${cueHtml(c, 'Q4')}
         ${c.text ? `<p class="contact__text" data-fade>${esc(c.text)}</p>` : ''}
@@ -168,9 +214,63 @@
             <span class="contact__addr mono">${esc(go.show)}</span>
           </a>` : head}
         ${pills ? `<div class="contact__row">${pills}</div>` : ''}
+        ${form}
       </section>`;
     },
   };
+
+  // upcoming shows from her Google Calendar, through her script
+  function loadEvents() {
+    const list = $('#evList'); if (!list) return;
+    const src = list.dataset.src;
+    EVENTS[src] = EVENTS[src] || fetch(src + '?a=events').then(r => r.json()).then(j => (j && j.ok ? j.events : Promise.reject(j))).catch(() => null);
+    EVENTS[src].then(evs => {
+      if (!document.body.contains(list)) return;
+      if (!evs) { list.innerHTML = `<li class="ev__wait mono">Gat ekki sótt dagskrána núna.</li>`; return; }
+      if (!evs.length) { list.innerHTML = `<li class="ev__none">${esc(list.dataset.empty || 'Ekkert á dagskrá í augnablikinu.')}</li>`; return; }
+      list.innerHTML = evs.map(e => {
+        const s = new Date(e.start), t = e.allDay ? '' : `kl. ${String(s.getHours()).padStart(2, '0')}:${String(s.getMinutes()).padStart(2, '0')}`;
+        return `<li class="ev__row">
+          <span class="ev__date"><b>${s.getDate()}</b><span class="mono">${MONTHS[s.getMonth()]} ${s.getFullYear() !== new Date().getFullYear() ? s.getFullYear() : ''}</span></span>
+          <span class="ev__main"><span class="ev__title">${esc(e.title)}</span><span class="ev__meta mono">${[DAYS[s.getDay()], t, e.place].filter(Boolean).map(esc).join('  ·  ')}</span>${e.note ? `<span class="ev__note">${esc(e.note)}</span>` : ''}</span>
+          ${e.link ? `<a class="pill ev__go" href="${esc(e.link)}" target="_blank" rel="noopener">Nánar ↗</a>` : '<span></span>'}
+        </li>`;
+      }).join('');
+      if (hasGsap) { gsap.from($$('.ev__row', list), { rotateX: -80, opacity: 0, transformPerspective: 900, transformOrigin: '50% 0%', duration: 1.1, ease: 'expo.out', stagger: .08 }); ScrollTrigger.refresh(); }
+    });
+  }
+
+  // the booking page only loads once someone comes near it
+  function lazyFrames() {
+    $$('iframe[data-src]').forEach(f => {
+      const io = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) { f.src = f.dataset.src; f.removeAttribute('data-src'); io.disconnect(); } }, { rootMargin: '600px' });
+      io.observe(f);
+    });
+  }
+
+  // the contact form posts to her script; text/plain keeps it a simple request (no CORS preflight)
+  function contactForm() {
+    const f = $('#cform'); if (!f) return;
+    const born = Date.now(), msg = $('.cform__msg', f), btn = $('button', f);
+    const c = DATA.contact || {};
+    f.addEventListener('submit', async e => {
+      e.preventDefault();
+      const v = Object.fromEntries(new FormData(f));
+      if (!v.name.trim() || !v.message.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) { msg.textContent = 'Vantar nafn, netfang og skilaboð.'; msg.className = 'cform__msg mono is-err'; return; }
+      btn.disabled = true; msg.textContent = 'Sendi…'; msg.className = 'cform__msg mono';
+      try {
+        const r = await fetch(scriptUrl(DATA), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...v, t: Date.now() - born }) });
+        const j = await r.json();
+        if (!j.ok) throw new Error(j.error);
+        f.reset(); msg.textContent = 'Takk! Skilaboðin eru komin til mín.'; msg.className = 'cform__msg mono is-ok';
+      } catch (err) {
+        const wait = err && err.message === 'wait';
+        msg.innerHTML = wait ? 'Bíddu aðeins áður en þú sendir aftur.' : `Það tókst ekki að senda.${c.email ? ` Sendu frekar póst á <a href="mailto:${esc(c.email)}">${esc(c.email)}</a>.` : ''}`;
+        msg.className = 'cform__msg mono is-err';
+      }
+      btn.disabled = false;
+    });
+  }
 
   /* ── motion ─────────────────────────────────────────── */
   function smooth() {
@@ -385,6 +485,7 @@
   function boot(d) {
     if (ctx) { ctx.revert(); ctx = null; }
     render(d);
+    loadEvents(); lazyFrames(); contactForm();
     if (!booted) {
       booted = true;
       smooth(); magnets(); links(); lightbox(); marquee();

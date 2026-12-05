@@ -41,7 +41,15 @@
       "show": true
     },
     {
+      "id": "events",
+      "show": true
+    },
+    {
       "id": "gallery",
+      "show": true
+    },
+    {
+      "id": "booking",
       "show": true
     },
     {
@@ -125,6 +133,23 @@
         "label": "Instagram",
         "url": "https://www.instagram.com/tinnatynes/"
       }
-    ]
+    ],
+    "form": true
+  },
+  "google": {
+    "script": ""
+  },
+  "events": {
+    "cue": "Q",
+    "heading": "Á *döfinni*",
+    "text": "Næstu sýningar og viðburðir. Uppfærist sjálfkrafa úr dagatalinu mínu.",
+    "empty": "Ekkert á dagskrá í augnablikinu, en það breytist."
+  },
+  "booking": {
+    "cue": "Q",
+    "heading": "Bókaðu *tíma*",
+    "text": "Spjall um verkefni, samstarf eða hugmynd. Veldu tíma sem hentar, hann fer beint í dagatalið mitt.",
+    "url": "",
+    "button": "Bóka tíma"
   }
 }

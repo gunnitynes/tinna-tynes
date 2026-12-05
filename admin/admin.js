@@ -266,6 +266,7 @@
           fields: p => [text(p + '.label', 'Heiti', { placeholder: 'Instagram' }), text(p + '.url', 'Slóð', { type: 'url' }), ...(/instagram\.com\/?$/.test(get(p + '.url') || '') ? [h('p', { class: 'warn' }, 'Vantar notandanafnið aftan við slóðina — annars er hlekkurinn falinn.')] : [])],
         })),
     ],
+    google: () => googlePanel(),
     order: () => [
       h('h2', {}, 'Röð kafla'), h('p', { class: 'lede' }, 'Dragðu kaflana í þá röð sem þú vilt. Slökktu á kafla til að fela hann.'),
       orderList(),
@@ -286,6 +287,81 @@
     account: () => accountPanel(),
   };
 
+  /* ── Google ─────────────────────────────────────────
+     Three things run on her Google account: a booking calendar (appointment schedule),
+     upcoming shows (a calendar called "Sýningar") and the contact form (messages to Gmail
+     plus a Sheet). The last two go through one small Apps Script: google/Code.gs. */
+  const SCRIPT_RE = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/;
+  const BOOK_RE = /^https:\/\/(calendar\.google\.com\/calendar\/appointments\/|calendar\.app\.google\/)/;
+  const CODE_URL = 'https://raw.githubusercontent.com/gunnitynes/tinna-tynes/main/google/Code.gs';
+  function steps(...items) { return h('ol', { class: 'steps' }, ...items.map(t => h('li', {}, ...(Array.isArray(t) ? t : [t])))); }
+  function guide(title, ...kids) { return h('details', { class: 'guide' }, h('summary', {}, title), ...kids); }
+  const ext = (href, label) => h('a', { href, target: '_blank', rel: 'noopener' }, label);
+  function state(ok, yes, no) { return h('p', { class: ok ? 'okay' : 'warn' }, (ok ? '● ' : '○ ') + (ok ? yes : no)); }
+
+  function googlePanel() {
+    const script = (get('google.script') || '').trim(), book = (get('booking.url') || '').trim();
+    const testOut = h('span', { class: 'hint', style: { margin: '0 0 0 12px' } });
+    const test = h('button', { class: 'btn btn--small', onclick: async () => {
+      const u = (get('google.script') || '').trim();
+      if (!SCRIPT_RE.test(u)) { testOut.textContent = 'Slóðin á að enda á /exec'; return; }
+      testOut.textContent = 'Prófa…';
+      try {
+        const j = await fetch(u + '?a=events').then(r => r.json());
+        testOut.textContent = j.ok ? `Virkar ✓ — ${j.events.length} viðburð${j.events.length === 1 ? 'ur' : 'ir'} á dagskrá` : 'Svarar, en eitthvað er að: ' + (j.error || '');
+      } catch { testOut.textContent = 'Nær ekki sambandi. Er „Who has access“ stillt á „Anyone“?'; }
+    } }, 'Prófa tenginguna');
+    const copyCode = h('button', { class: 'btn btn--small', onclick: async () => {
+      try { const code = await fetch(CODE_URL, { cache: 'no-store' }).then(r => r.text()); await navigator.clipboard.writeText(code); toast('Kóðinn er afritaður — límdu hann inn í Apps Script.'); }
+      catch { open(CODE_URL, '_blank'); }
+    } }, 'Afrita kóðann');
+
+    return [
+      h('h2', {}, 'Google'),
+      h('p', { class: 'lede' }, 'Síðan getur tengst Google-aðganginum þínum (tinnatynes@tinnatynes.com): fólk bókar tíma beint í dagatalið þitt, sýningarnar þínar birtast sjálfkrafa úr Google Calendar og skilaboð af síðunni koma í Gmail. Allt er valfrjálst; það sem er ekki tengt birtist ekki.'),
+      group('Staðan',
+        state(BOOK_RE.test(book), 'Bókanir eru tengdar', 'Bókanir eru ekki tengdar (skref 1)'),
+        state(SCRIPT_RE.test(script), 'Google-tengingin er komin (sýningar og skilaboðaform)', 'Google-tengingin er ekki komin (skref 2)')),
+
+      group('1 · Bókanir — tími beint í dagatalið',
+        h('p', { class: 'hint', style: { margin: '0 0 12px' } }, 'Google Calendar sér um bókanirnar: lausa tíma, árekstra við aðra viðburði, staðfestingarpóst og Google Meet-hlekk. Síðan sýnir bara bókunarsíðuna.'),
+        guide('Svona setur þú það upp (5 mín)',
+          steps(
+            ['Opnaðu ', ext('https://calendar.google.com/calendar/u/0/r/appointment', 'Google Calendar'), ' skráð inn sem tinnatynes@tinnatynes.com.'],
+            'Smelltu á „Búa til“ (+ Create) → „Tímaáætlun fyrir bókanir“ (Appointment schedule).',
+            'Gefðu henni nafn (t.d. „Spjall“), veldu lengd (t.d. 30 mín) og hvenær þú ert laus. Hakaðu við „Google Meet“ ef fundirnir mega vera á netinu.',
+            'Vista. Smelltu svo á bókunina í dagatalinu → „Deila“ (Share) → „Vefsíðu-innfelling“ (Website embed) → „Innbyggt dagatal“ (Inline) → afritaðu slóðina sem byrjar á https://calendar.google.com/calendar/appointments/…',
+            'Límdu hana hér fyrir neðan. Bókunarsíðan birtist þá á vefnum, og allar bókanir fara beint í dagatalið þitt.')),
+        text('booking.url', 'Slóð á bókunarsíðuna', { type: 'url', placeholder: 'https://calendar.google.com/calendar/appointments/schedules/…', hint: 'Löng slóð = bókunarsíðan birtist inni á vefnum. Stutt slóð (calendar.app.google/…) = hnappur sem opnar hana.' }),
+        ...(book && !BOOK_RE.test(book) ? [h('p', { class: 'warn' }, 'Þetta lítur ekki út eins og bókunarslóð frá Google Calendar.')] : []),
+        text('booking.heading', 'Fyrirsögn'), area('booking.text', 'Texti', { rows: 2 }), text('booking.button', 'Texti á hnappi (ef stutt slóð)')),
+
+      group('2 · Google-tengingin — sýningar og skilaboð',
+        h('p', { class: 'hint', style: { margin: '0 0 12px' } }, 'Lítið forrit (Apps Script) sem keyrir á Google-aðganginum þínum. Það les sýningarnar úr dagatalinu „Sýningar“ og tekur við skilaboðum af síðunni. Það sendir bara póst á þig sjálfa, aldrei á aðra.'),
+        guide('Svona setur þú það upp (10 mín, einu sinni)',
+          steps(
+            ['Opnaðu ', ext('https://script.google.com/home/projects/create', 'script.google.com'), ' skráð inn sem tinnatynes@tinnatynes.com. Nýtt verkefni opnast.'],
+            ['Eyddu því sem stendur í Code.gs, ', copyCode, ' og límdu hann inn. Gefðu verkefninu nafn efst (t.d. „Vefsíðan“) og vistaðu (⌘S).'],
+            'Veldu „setup“ í fellilistanum efst og ýttu á ▶ Run. Google biður um leyfi: Review permissions → veldu aðganginn → Allow. Þetta býr til dagatalið „Sýningar“ og skjalið „Vefsíða — skilaboð“ í Drive.',
+            'Deploy (efst til hægri) → New deployment → tannhjólið → Web app. Execute as: Me. Who has access: Anyone. → Deploy.',
+            'Afritaðu „Web app URL“ (endar á /exec) og límdu hér fyrir neðan. Ýttu svo á „Prófa tenginguna“.',
+            'Ef þú breytir kóðanum seinna: Deploy → Manage deployments → blýantur → Version: New version → Deploy. Slóðin helst sú sama.')),
+        text('google.script', 'Slóð á Google-tenginguna', { type: 'url', placeholder: 'https://script.google.com/macros/s/…/exec' }),
+        h('div', { style: { margin: '-4px 0 14px' } }, test, testOut),
+        ...(script && !SCRIPT_RE.test(script) ? [h('p', { class: 'warn' }, 'Slóðin á að byrja á https://script.google.com/macros/s/ og enda á /exec')] : [])),
+
+      group('3 · Á döfinni — sýningarnar úr dagatalinu',
+        h('p', { class: 'hint', style: { margin: '0 0 12px' } }, 'Settu sýningar og viðburði í dagatalið „Sýningar“ í Google Calendar (í tölvunni eða símanum). Heiti, tími og staður birtast á síðunni innan 5 mínútna. Settu hlekk (t.d. á miða) í lýsinguna og hann verður „Nánar“-hnappur. Liðnir viðburðir hverfa sjálfir.'),
+        text('events.heading', 'Fyrirsögn'), area('events.text', 'Texti', { rows: 2 }), text('events.empty', 'Texti þegar ekkert er á dagskrá')),
+
+      group('4 · Skilaboðaform',
+        toggle('contact.form', 'Sýna skilaboðaform í Samband', { hint: 'Virkar þegar skref 2 er komið. Skilaboðin koma í Gmail (svaraðu beint til að svara sendandanum) og safnast í skjalið „Vefsíða — skilaboð“.' })),
+
+      group('5 · Lénið tinnatynes.com',
+        h('p', { class: 'hint', style: { margin: 0 } }, 'Síðan getur verið á tinnatynes.com í stað gunnitynes.github.io. Það þarf að breyta stillingum hjá Porkbun, þar sem lénið er skráð. Leiðbeiningarnar eru í google/LEIÐBEININGAR.md í verkefninu.')),
+    ];
+  }
+
   // marquee is stored as an array; edited as one word per line
   function marqueeField() {
     const ta = h('textarea', { rows: 5 }); ta.value = (get('hero.marquee') || []).join('\n');
@@ -303,7 +379,7 @@
   }
 
   function orderList() {
-    const NAMES = { about: 'Um mig', work: 'Verk', gallery: 'Myndir', quote: 'Tilvitnun', contact: 'Samband' };
+    const NAMES = { about: 'Um mig', work: 'Verk', events: 'Á döfinni', gallery: 'Myndir', booking: 'Bókanir', quote: 'Tilvitnun', contact: 'Samband' };
     return list('sections', {
       title: s => NAMES[s.id] || s.id, sub: s => s.show === false ? 'falið' : '', blank: null,
       fields: p => [toggle(p + '.show', 'Sýna þennan kafla')],
@@ -418,6 +494,7 @@
   const TABS = [
     { id: 'hero', label: 'Forsíða', focus: 'hero' }, { id: 'about', label: 'Um mig', focus: 'about' }, { id: 'work', label: 'Verk', focus: 'work' },
     { id: 'gallery', label: 'Myndir', focus: 'gallery' }, { id: 'quote', label: 'Tilvitnun', focus: 'quote' }, { id: 'contact', label: 'Samband', focus: 'contact' },
+    { id: 'google', label: 'Google', focus: 'booking' },
     null, { id: 'order', label: 'Röð kafla' }, { id: 'look', label: 'Útlit' }, { id: 'meta', label: 'Leit & deiling' }, { id: 'history', label: 'Saga' }, { id: 'account', label: 'Aðgangur' },
   ];
   const TABS_BY = Object.fromEntries(TABS.filter(Boolean).map(t => [t.id, t]));
@@ -504,7 +581,10 @@
     d.quote = d.quote || {}; d.contact = d.contact || { links: [] }; d.theme = d.theme || {}; d.meta = d.meta || {}; d.loader = d.loader || {};
     delete d.hero.images; delete d.hero.portrait; delete d.about.photo; delete d.about.photoCaption; (d.work.items || []).forEach(i => delete i.image); delete d.footer; delete d.theme.spotlight; delete d.theme.cursor;
     if (!Array.isArray(d.hero.marquee)) d.hero.marquee = [d.hero.role, 'Skrif', 'Leikstjórn', 'Búningar', 'Sviðslistir'].filter(Boolean);
-    const ids = ['about', 'work', 'gallery', 'quote', 'contact'];
+    d.google = d.google || { script: '' };
+    d.events = d.events || { heading: 'Á *döfinni*', text: '', empty: 'Ekkert á dagskrá í augnablikinu.' };
+    d.booking = d.booking || { heading: 'Bókaðu *tíma*', text: '', url: '', button: 'Bóka tíma' };
+    const ids = ['about', 'work', 'events', 'gallery', 'booking', 'quote', 'contact'];
     d.sections = (d.sections || []).filter(s => ids.includes(s.id));
     ids.forEach(id => { if (!d.sections.some(s => s.id === id)) d.sections.push({ id, show: true }); });
     return d;

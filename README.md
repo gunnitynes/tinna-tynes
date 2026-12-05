@@ -26,3 +26,4 @@ Static site on GitHub Pages, no build step.
 - Search engines are kept out (`noindex`) until "Leyfa leitarvélum" is switched on in the admin.
 
 Preview locally: `python3 -m http.server 8797` and open http://localhost:8797/.
+- `google/` — the Google side: `Code.gs` (Apps Script web app on Tinna's account: upcoming shows from her "Sýningar" calendar, contact form → Gmail + Sheet) and `LEIÐBEININGAR.md` (setup in Icelandic, plus the Porkbun DNS records for tinnatynes.com). The booking section embeds a Google Calendar appointment schedule. All three stay hidden until their link is set in the admin's Google tab.
