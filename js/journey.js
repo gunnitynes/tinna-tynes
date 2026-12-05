@@ -1,152 +1,235 @@
-/* The opening journey: a corridor built from her words, flown through by scrolling.
-   Walls, floor and ceiling are lines of text; her name, her line and a doorway hang in
-   the air along the path. Plain CSS 3D: one perspective, camera = moving everything else.
+/* The opening journey, drawn with WebGL (three.js) so it stays fluid.
+   A square corridor whose walls, floor and ceiling are lines of her words; her name hangs
+   at the entrance, each word of her line hangs along the path, and a doorway with the
+   first section's heading waits at the end. Real fog swallows the distance.
 
-   Journey.build(root, {first, last, meta, words:[{t, lean}], tags, gate:{cue, label}})
-   → { set(p 0..1), look(x, y -1..1), size(), destroy() } */
-(() => {
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+   Everything is painted once into textures; scrolling only moves the camera, and the camera
+   glides toward the scroll position every frame, so motion never steps or flickers.
 
-  // where her words hang, as fractions of the corridor's width/height
-  // side (-1 left of the path, 1 right) and height; neighbours never share a side, so they can't overlap
-const SPOTS = [[-1, -.1], [1, .1], [-1, .17], [1, -.15], [-1, .03], [1, .19], [-1, -.19], [1, -.02]];
+   Journey.build(root, {first, last, words:[{t, lean}], tags, gate:{cue, label}})
+   → { set(p 0..1), look(x, y -1..1), size(), resize(), length, destroy() } */
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 
-  function build(root, o) {
-    root.innerHTML = '';
-    const world = el('div', 'j-world'), cam = el('div', 'j-cam'), tube = el('div', 'j-tube'), path = el('div', 'j-path');
-    cam.append(tube, path); world.append(cam); root.append(world);
+const A = 300;            // half the corridor's width (world units)
+const FAR = 2300;         // the fog is total this far ahead
+const GAP = 400;          // distance between the words of her line
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+// side (-1 left of the path, 1 right) and height; neighbours never share a side
+const SPOTS = [[-1, -.3], [1, .28], [-1, .42], [1, -.4], [-1, .06], [1, .5], [-1, -.5], [1, -.06]];
 
-    let W, H, P, L, items = [], walls = [], D = 0, cur = 0, lx = 0, ly = 0, tx = 0, ty = 0, raf = 0;
+let shared = null;        // one WebGL context for the page, reused across rebuilds (the admin preview rebuilds often)
 
-    const tagRun = k => { const t = o.tags.slice(k % o.tags.length).concat(o.tags.slice(0, k % o.tags.length)); return t.map((w, i) => `<span${(i + k) % 3 === 1 ? ' class="i"' : ''}>${esc(w)}</span>`).join(''); };
+function css() {
+  const r = getComputedStyle(document.documentElement), b = getComputedStyle(document.body);
+  const v = (n, d) => (b.getPropertyValue(n) || r.getPropertyValue(n) || d).trim();   // body wins: the font choice lives there
+  return { ink: v('--ink', '#0c0a09'), paper: v('--paper', '#efe7dc'), accent: v('--accent', '#ff5a36'), display: v('--display', '"Instrument Serif", serif'), mono: v('--mono', 'monospace') };
+}
 
-    function layout() {
-      W = root.clientWidth; H = root.clientHeight;
-      P = W < 700 ? 520 : 760;                 // perspective: shorter on phones = a steeper corridor
-      L = W < 700 ? 2600 : 3600;               // how far down the corridor we can see
-      world.style.perspective = P + 'px';
-      tube.innerHTML = ''; path.innerHTML = ''; items = []; walls = [];
-      // the corridor is a square as wide as the screen's diagonal, so it can turn without showing its edges
-      const T = Math.hypot(W, H);
+function build(root, o) {
+  if (!shared) {
+    let renderer;
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' }); } catch { return null; }
+    shared = { renderer };
+  }
+  const { renderer } = shared;
+  const canvas = renderer.domElement;
+  canvas.className = 'j-canvas';
+  root.innerHTML = ''; root.append(canvas);
 
-      // four walls. Each is a plane whose long side runs into the distance; its text slides toward us.
-      const rowsSide = 6, rowsFlat = 9;
-      const side = (cls, tf, origin, w, h, dir) => {
-        const p = el('div', 'j-wall ' + cls);
-        Object.assign(p.style, { width: w + 'px', height: h + 'px', transformOrigin: origin, transform: tf });
-        const inner = el('div', 'j-in');
-        p.append(inner); tube.append(p);
-        walls.push({ inner, dir, p });
-        return inner;
-      };
-      const fsSide = T / rowsSide * .78, fsFlat = T / 9;
-      // left: plane x runs into the screen
-      const lw = side('is-l', `translate3d(${-T / 2}px, ${-T / 2}px, 0) rotateY(90deg)`, '0 50%', L, T, 'x-');
-      // right: mirrored so it reads from the inside
-      const rw = side('is-r', `translate3d(${T / 2 - L}px, ${-T / 2}px, 0) rotateY(-90deg)`, '100% 50%', L, T, 'x+');
-      // floor and ceiling: rows of words across the corridor, coming at us
-      const fw = side('is-f', `translate3d(${-T / 2}px, ${T / 2 - L}px, 0) rotateX(90deg)`, '50% 100%', T, L, 'y+');
-      const cw = side('is-c', `translate3d(${-T / 2}px, ${-T / 2}px, 0) rotateX(-90deg)`, '50% 0', T, L, 'y-');
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(72, 1, 1, FAR + 1200);
+  const tube = new THREE.Group(), path = new THREE.Group();
+  scene.add(tube, path);
 
-      // side walls: horizontal rows, a long run of tags in each
-      [lw, rw].forEach((inner, s) => {
-        inner.classList.add('is-rows');
-        for (let r = 0; r < rowsSide; r++) {
-          const row = el('div', 'j-row' + ((r + s) % 4 === 2 ? ' is-hot' : ''));
-          row.style.height = T / rowsSide + 'px'; row.style.fontSize = fsSide + 'px';
-          row.innerHTML = `<div class="j-unit">${tagRun(r + s * 2)}</div>`;
-          inner.append(row);
-        }
-      });
-      // measure one unit of the pattern, then repeat it far enough to cover the wall + one period
-      const unit = lw.querySelector('.j-unit');
-      const uw = unit.getBoundingClientRect().width || 800;
-      const copies = Math.ceil((L + uw) / uw) + 1;
-      [lw, rw].forEach(inner => inner.querySelectorAll('.j-row').forEach(row => { row.innerHTML = row.innerHTML.repeat(copies); }));
-      walls[0].period = walls[1].period = uw;
-      // floor/ceiling: one line of tags per row, rows repeat with a fixed period
-      const rowH = fsFlat * 1.5, per = rowH * o.tags.length;
-      [fw, cw].forEach((inner, s) => {
-        const n = Math.ceil((L + per) / rowH) + 1;
-        let html = '';
-        for (let r = 0; r < n; r++) html += `<div class="j-line${(r + s) % 5 === 3 ? ' is-hot' : ''}" style="height:${rowH}px;font-size:${fsFlat}px">${tagRun(r % o.tags.length)}</div>`;
-        inner.innerHTML = html;
-      });
-      walls[2].period = walls[3].period = per;
-      if (walls[1]) walls[1].inner.style.left = -uw + 'px';
-      if (walls[2]) walls[2].inner.style.top = -per + 'px';
+  let C, D = 0, items = [], disposables = [];
+  let target = 0, cur = 0, lx = 0, ly = 0, tx = 0, ty = 0, last = 0, raf = 0, alive = true, dirty = true;
 
-      // a dark far end swallows the corridor
-      const end = el('div', 'j-end');
-      Object.assign(end.style, { width: T * 1.02 + 'px', height: T * 1.02 + 'px', transform: `translate3d(-50%, -50%, ${-L + 4}px)` });
-      tube.append(end);
+  const tex = (cv, repeat) => {
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
+    disposables.push(t);
+    return t;
+  };
+  const mat = (map, extra = {}) => { const m = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, fog: true, ...extra }); disposables.push(m); return m; };
+  const plane = (w, h) => { const g = new THREE.PlaneGeometry(w, h); disposables.push(g); return g; };
 
-      // things hanging in the air, at depth d along the path
-      const S = Math.min(H, W * 1.25);
-      let d = 520;
-      add(`<span class="j-name">${esc(o.first)}</span>`, -.2, -.1, d, S * .3, 'is-name');
-      add(`<span class="j-name is-last">${esc(o.last)}</span>`, .19, .13, d + 60, S * .3, 'is-name');
-      d += 1500;
-      o.words.forEach((w, i) => {
-        const [side, y] = SPOTS[i % SPOTS.length];
-        const it = add(`<span class="j-word${w.lean ? ' is-lean' : ''}">${esc(w.t)}</span>`, side * .03, y, d, S * (w.lean ? .27 : .21), 'is-word');
-        it.ax = side < 0 ? '-100%' : '0%';   // left words end at the path, right words start at it
-        d += W < 700 ? 420 : 520;
-      });
-      // the doorway at the end leads into the first section
-      d += 500;
-      const gate = add(`<div class="j-gate" style="width:${W * .62}px;height:${H * .7}px"><span class="j-gate__cue">${esc(o.gate.cue)}</span><span class="j-gate__label">${esc(o.gate.label)}</span></div>`, 0, 0, d, 0, 'is-gate');
-      gate.fixed = true;
-      D = d + 160;
-      set(cur, true);
+  // one line of tags, measured so it can be drawn and tiled
+  function runOf(ctx, tags, k, fs) {
+    const t = tags.slice(k % tags.length).concat(tags.slice(0, k % tags.length));
+    const parts = t.map((w, i) => ({ w, it: (i + k) % 3 === 1 }));
+    let width = 0;
+    parts.forEach(p => { ctx.font = `${p.it ? 'italic ' : ''}400 ${fs}px ${C.display}`; p.tw = ctx.measureText(p.w).width; width += p.tw + fs * 1.05; });
+    return { parts, width };
+  }
+  function drawRun(ctx, run, x, y, fs, color) {
+    for (const p of run.parts) {
+      ctx.font = `${p.it ? 'italic ' : ''}400 ${fs}px ${C.display}`;
+      ctx.fillStyle = color; ctx.fillText(p.w, x, y);
+      x += p.tw + fs * .38;
+      ctx.fillStyle = C.accent; ctx.font = `400 ${fs * .3}px ${C.display}`; ctx.fillText('✦', x, y - fs * .22);
+      x += fs * .67;
     }
+  }
+  // colours with alpha, computed in JS (canvas does not understand color-mix everywhere)
+  const rgba = (hex, a) => { const c = new THREE.Color(hex); return `rgba(${Math.round(c.r * 255)},${Math.round(c.g * 255)},${Math.round(c.b * 255)},${a})`; };
 
-    function add(html, x, y, d, fs, cls) {
-      const n = el('div', 'j-item ' + cls);
-      n.innerHTML = html;
-      if (fs) n.style.fontSize = fs + 'px';
-      path.append(n);
-      const it = { n, x: x * W, y: y * H, d };
-      items.push(it);
-      return it;
-    }
+  function layout() {
+    C = css();
+    while (tube.children.length) tube.remove(tube.children[0]);
+    while (path.children.length) path.remove(path.children[0]);
+    disposables.forEach(d => d.dispose()); disposables = []; items = [];
+    // canvas colours are sRGB strings; three converts the background the same way
+    scene.background = new THREE.Color(C.ink);
+    scene.fog = new THREE.Fog(C.ink, 260, FAR);
 
-    // p: 0..1 along the whole journey
-    function set(p, force) {
-      cur = p;
-      const z = p * D;
-      // the corridor slowly turns as you travel (the words in the air stay upright)
-      tube.style.transform = `rotateZ(${p * -38}deg)`;
-      for (const w of walls) {
-        const s = ((z % w.period) + w.period) % w.period;
-        w.inner.style.transform = w.dir === 'x-' ? `translate3d(${-s}px,0,0)` : w.dir === 'x+' ? `translate3d(${s}px,0,0)` : w.dir === 'y+' ? `translate3d(0,${s}px,0)` : `translate3d(0,${-s}px,0)`;
+    // ---- where things hang -------------------------------------------------
+    let d = 430;
+    const spots = [];
+    spots.push({ t: o.first, x: -.36 * A, y: .2 * A, d, h: 150, align: 'left' });
+    spots.push({ t: o.last, x: .36 * A, y: -.24 * A, d: d + 40, h: 150, align: 'right', lean: true });
+    d += 900;
+    o.words.forEach((w, i) => {
+      const [side, y] = SPOTS[i % SPOTS.length];
+      spots.push({ t: w.t, lean: w.lean, x: side * 14, y: y * A, d, h: w.lean ? 112 : 88, align: side < 0 ? 'right' : 'left' });
+      d += GAP;
+    });
+    d += 420;
+    const gateD = d;
+    D = gateD + 140;
+    const Lw = D + FAR + 600;                // walls reach past the end into the fog
+
+    // ---- walls: one texture of rows per wall, repeated along the length ----
+    const ROWS = 6, RH = 128;
+    const sideCanvas = s => {
+      const fs = 92;
+      const cv = document.createElement('canvas'), ctx = cv.getContext('2d');
+      const runs = [];
+      for (let r = 0; r < ROWS; r++) runs.push(runOf(ctx, o.tags, r + s * 2, fs));
+      cv.width = Math.ceil(runs[0].width); cv.height = ROWS * RH;   // every row holds the same tags = same width = seamless
+      runs.forEach((run, r) => drawRun(ctx, run, 0, r * RH + RH * .74, fs, (r + s) % 4 === 2 ? rgba(C.accent, .8) : rgba(C.paper, .34)));
+      return cv;
+    };
+    const flatCanvas = s => {
+      const fs = 84, n = o.tags.length;
+      const cv = document.createElement('canvas'), ctx = cv.getContext('2d');
+      cv.width = 1024; cv.height = n * RH;
+      for (let r = 0; r < n; r++) {
+        const run = runOf(ctx, o.tags, r + s, fs);
+        drawRun(ctx, run, 512 - run.width / 2 + (r % 2 ? 70 : -70), r * RH + RH * .74, fs, (r + s) % 5 === 3 ? rgba(C.accent, .7) : rgba(C.paper, .22));
       }
-      for (const it of items) {
-        const dist = it.d - z;                          // how far ahead of us it is
-        const far = clamp((L * .5 - dist) / (L * .22)); // out of the dark
-        const near = clamp((dist - 30) / (it.fixed ? 120 : 240)); // gone as we pass it
-        const o = far * near;
-        if (o <= 0.001) { if (it.vis !== false || force) { it.n.style.visibility = 'hidden'; it.vis = false; } continue; }
-        if (it.vis === false || force) { it.n.style.visibility = ''; it.vis = true; }
-        it.n.style.opacity = o.toFixed(3);
-        it.n.style.transform = `translate3d(${it.x}px,${it.y}px,${-dist}px) translate(${it.ax || '-50%'},-50%)`;
-        it.n.classList.toggle('is-close', dist < L * .28);
-      }
+      return cv;
+    };
+    const unit = (2 * A) / (ROWS * RH);          // world units per canvas pixel on the side walls
+    const left = sideCanvas(0), right = sideCanvas(1), floor = flatCanvas(0), ceil = flatCanvas(2);
+    const wall = (cv, w, h, rep, place) => {
+      const t = tex(cv, true); t.repeat.set(rep[0], rep[1]);
+      const m = new THREE.Mesh(plane(w, h), mat(t)); place(m); tube.add(m);
+    };
+    wall(left, Lw, 2 * A, [Lw / (left.width * unit), 1], m => { m.rotation.y = Math.PI / 2; m.position.set(-A, 0, -Lw / 2 + 200); });
+    wall(right, Lw, 2 * A, [Lw / (right.width * unit), 1], m => { m.rotation.y = -Math.PI / 2; m.position.set(A, 0, -Lw / 2 + 200); });
+    const flatLen = floor.height * (2 * A / floor.width);   // letters keep their shape on floor and ceiling
+    wall(floor, 2 * A, Lw, [1, Lw / flatLen], m => { m.rotation.x = -Math.PI / 2; m.position.set(0, -A, -Lw / 2 + 200); });
+    wall(ceil, 2 * A, Lw, [1, Lw / flatLen], m => { m.rotation.x = Math.PI / 2; m.position.set(0, A, -Lw / 2 + 200); });
+
+    // ---- warm light far ahead ---------------------------------------------
+    const glow = document.createElement('canvas'); glow.width = glow.height = 256;
+    const g = glow.getContext('2d'), gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+    gr.addColorStop(0, rgba(C.accent, .5)); gr.addColorStop(.35, rgba(C.accent, .14)); gr.addColorStop(1, rgba(C.accent, 0));
+    g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+    const light = new THREE.Mesh(plane(1600, 1600), mat(tex(glow), { fog: false, blending: THREE.AdditiveBlending }));
+    light.renderOrder = -1;
+    path.add(light);
+    items.push({ m: light, light: true });
+
+    // ---- words in the air ---------------------------------------------------
+    for (const s of spots) {
+      if (!s.t) continue;
+      const fs = 220, pad = fs * .25;
+      const cv = document.createElement('canvas'), ctx = cv.getContext('2d');
+      const font = `${s.lean ? 'italic ' : ''}400 ${fs}px ${C.display}`;
+      ctx.font = font;
+      cv.width = Math.max(4, Math.ceil(ctx.measureText(s.t).width + pad * 2)); cv.height = Math.ceil(fs * 1.25);
+      ctx.font = font; ctx.textBaseline = 'middle';
+      ctx.fillStyle = s.lean ? C.accent : C.paper;
+      ctx.fillText(s.t, pad, cv.height * .52);
+      const ww = s.h * (cv.width / cv.height);
+      const m = new THREE.Mesh(plane(ww, s.h), mat(tex(cv)));
+      m.position.set(s.align === 'left' ? s.x + ww / 2 - pad * s.h / cv.height : s.x - ww / 2 + pad * s.h / cv.height, s.y, -s.d);
+      path.add(m);
+      items.push({ m, d: s.d });
     }
 
-    // the head turns a little toward the pointer
-    function look(x, y) { tx = x; ty = y; if (!raf) raf = requestAnimationFrame(tick); }
-    function tick() {
-      lx += (tx - lx) * .07; ly += (ty - ly) * .07;
-      cam.style.transform = `rotateY(${lx * 5}deg) rotateX(${-ly * 4}deg)`;
-      raf = Math.abs(tx - lx) + Math.abs(ty - ly) > .001 ? requestAnimationFrame(tick) : 0;
-    }
+    // ---- the doorway --------------------------------------------------------
+    const gc = document.createElement('canvas'), gx = gc.getContext('2d');
+    gc.width = 1200; gc.height = 860;
+    gx.fillStyle = rgba(C.accent, .07); gx.fillRect(0, 0, 1200, 860);
+    gx.shadowColor = C.accent; gx.shadowBlur = 40; gx.strokeStyle = C.accent; gx.lineWidth = 8;
+    gx.strokeRect(40, 40, 1120, 780); gx.strokeRect(40, 40, 1120, 780);
+    gx.shadowBlur = 0; gx.textAlign = 'center'; gx.textBaseline = 'middle';
+    gx.fillStyle = C.accent; gx.font = `500 44px ${C.mono}`; gx.fillText((o.gate.cue || '').split('').join(' '), 600, 320);
+    gx.fillStyle = C.paper; gx.font = `400 210px ${C.display}`; gx.fillText(o.gate.label || '', 600, 490);
+    const gate = new THREE.Mesh(plane(2 * A * .9, 2 * A * .9 * 860 / 1200), mat(tex(gc)));
+    gate.position.set(0, 0, -gateD);
+    path.add(gate);
+    items.push({ m: gate, d: gateD, gate: true });
 
-    layout();
-    return { set, look, size: layout, get length() { return D; }, destroy() { cancelAnimationFrame(raf); root.innerHTML = ''; } };
+    size();
+    apply(cur);
+    dirty = true; kick();
   }
 
-  function el(tag, cls) { const n = document.createElement(tag); n.className = cls; return n; }
-  window.Journey = { build };
-})();
+  function size() {
+    const W = root.clientWidth || innerWidth, H = root.clientHeight || innerHeight;
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, W < 700 ? 1.6 : 2));
+    renderer.setSize(W, H, false);
+    camera.aspect = W / H;
+    camera.fov = W / H < .8 ? 84 : 72;              // tall phones: a slightly wider lens keeps the corridor
+    camera.updateProjectionMatrix();
+    dirty = true; kick();
+  }
+
+  function apply(p) {
+    const z = -p * D;
+    camera.position.set(0, 0, z);
+    camera.rotation.set(-ly * .07, -lx * .09, 0);
+    tube.rotation.z = p * -.66;                     // the corridor turns as you travel
+    for (const it of items) {
+      if (it.light) { it.m.position.set(0, 0, z - 2700); continue; }
+      const dist = it.d + z;                        // how far ahead of the camera
+      // fade out just before it reaches us, so nothing ever slices through the lens
+      const near = clamp((dist - (it.gate ? 10 : 40)) / (it.gate ? 90 : 170));
+      const far = it.gate ? 1 : clamp((1650 - dist) / 650);   // words wait in the dark until they are next
+      const o = near * far;
+      it.m.material.opacity = o;
+      it.m.visible = o > .002;
+    }
+  }
+
+  function frame(now) {
+    raf = 0;
+    if (!alive) return;
+    const dt = Math.min(.05, last ? (now - last) / 1000 : .016); last = now;
+    const k = 1 - Math.exp(-dt * 7.5);              // glide toward the scroll position
+    const kl = 1 - Math.exp(-dt * 4);
+    const dp = target - cur, dlx = tx - lx, dly = ty - ly;
+    cur += dp * k; lx += dlx * kl; ly += dly * kl;
+    const moving = Math.abs(dp) > 1e-5 || Math.abs(dlx) + Math.abs(dly) > 1e-4;
+    if (moving || dirty) { apply(cur); renderer.render(scene, camera); dirty = false; }
+    if (moving) kick(); else last = 0;
+  }
+  function kick() { if (!raf && alive) raf = requestAnimationFrame(frame); }
+
+  layout();
+  return {
+    set(p) { target = clamp(p); kick(); },
+    look(x, y) { tx = x; ty = y; kick(); },
+    size: layout,
+    resize: size,
+    get length() { return D; },
+    destroy() { alive = false; cancelAnimationFrame(raf); disposables.forEach(d => d.dispose()); disposables = []; },
+  };
+}
+
+window.Journey = { build };

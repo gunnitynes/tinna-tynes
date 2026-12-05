@@ -68,6 +68,8 @@
     const gate = firstSec ? { cue: d[firstSec.id].cue || 'Q1', label: String(d[firstSec.id].heading || '').replace(/\*/g, '') } : { cue: '', label: '' };
     if (journey) journey.destroy();
     journey = window.Journey ? window.Journey.build($('#journey'), { first: h.first || '', last: h.last || '', meta: [h.role, h.place].filter(Boolean).join('  /  '), words, tags, gate }) : null;
+    // no WebGL: the name, plainly
+    if (!journey) $('#journey').innerHTML = `<div class="j-flat"><span>${esc(h.first || '')}</span><em>${esc(h.last || '')}</em></div>`;
 
     // sections in the chosen order
     const order = (d.sections || []).filter(s => s.show !== false && d[s.id]);
@@ -210,9 +212,10 @@
       // hero: the journey. Pinned; scrolling flies the camera down the corridor and through the doorway.
       const hero = $('.hero');
       if (journey && !REDUCED) {
-        const steps = () => Math.max(4, journey.length / 1300);   // longer line, longer walk
+        const steps = () => Math.max(4, journey.length / 900);    // longer line, longer walk
         const cam = { p: 0 };
-        gsap.timeline({ scrollTrigger: { trigger: hero, start: 'top top', end: () => '+=' + Math.round(innerHeight * steps()), pin: true, scrub: 1.2, invalidateOnRefresh: true } })
+        // scrub: true: the journey does its own gliding every frame, so no second layer of lag here
+        gsap.timeline({ scrollTrigger: { trigger: hero, start: 'top top', end: () => '+=' + Math.round(innerHeight * steps()), pin: true, scrub: true, invalidateOnRefresh: true } })
           .to(cam, { p: 1, ease: 'none', duration: 1, onUpdate: () => journey.set(cam.p) }, 0)
           .to('.hero__foot', { opacity: 0, y: 20, duration: .04, ease: 'power1.in' }, 0)
           .fromTo('.journey__fade', { opacity: 0 }, { opacity: 1, duration: .06, ease: 'power1.in' }, .94);
@@ -341,15 +344,12 @@
   // intro: the house goes dark, the count rises, the curtain parts and the name arrives
   function intro() {
     const body = document.body;
-    const heroChars = () => $$('.j-name').flatMap(el => new SplitText(el, { type: 'chars', charsClass: 'char' }).chars);
     const reveal = (fast) => {
-      const chars = hasGsap ? heroChars() : [];
       body.classList.remove('is-loading');
       if (lenis) lenis.start();
       if (!hasGsap) return;
       const tl = gsap.timeline();
-      tl.from(chars, { yPercent: 120, opacity: 0, rotateX: -70, transformOrigin: '50% 100%', duration: fast ? .9 : 1.5, ease: 'expo.out', stagger: .045 }, fast ? 0 : .15)
-        .from('.j-tube', { opacity: 0, scale: .6, duration: 2.2, ease: 'expo.out' }, fast ? 0 : .05)
+      tl.from('#journey', { opacity: 0, scale: 1.25, duration: 2.4, ease: 'expo.out' }, fast ? 0 : .05)
         .from('.hero__foot > *, .bar', { y: 24, opacity: 0, duration: 1, ease: 'power3.out', stagger: .08 }, '-=1.4');
     };
     const show = (DATA.loader || {}).show !== false && !REDUCED && !PREVIEW && hasGsap && !sessionStorage.getItem('tt-seen');
@@ -389,9 +389,11 @@
       booted = true;
       smooth(); magnets(); links(); lightbox(); marquee();
       // rebuild the corridor when the width changes (phones change height while scrolling; ignore that)
-      let rw = innerWidth; addEventListener('resize', () => { if (innerWidth !== rw && journey) { rw = innerWidth; journey.size(); ScrollTrigger.refresh(); } });
+      let rw = innerWidth; addEventListener('resize', () => { if (!journey) return; journey.resize(); if (innerWidth !== rw) { rw = innerWidth; ScrollTrigger.refresh(); } });
       if (FINE) addEventListener('pointermove', e => { if (journey && scrollY < innerHeight * 8) journey.look(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); }, { passive: true });
-      (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => { if (journey) journey.size(); ScrollTrigger.refresh(); });
+      // the journey paints its words into textures, so repaint once the real fonts are in
+      const faces = ['400 100px "Instrument Serif"', 'italic 400 100px "Instrument Serif"', '400 100px "Space Grotesk"', '400 100px "JetBrains Mono"', '500 40px "JetBrains Mono"'];
+      (document.fonts ? Promise.all(faces.map(f => document.fonts.load(f))).then(() => document.fonts.ready) : Promise.resolve()).then(() => { if (journey) journey.size(); ScrollTrigger.refresh(); });
       animate(); intro();
     } else {
       animate();
