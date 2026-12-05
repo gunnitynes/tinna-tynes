@@ -358,7 +358,7 @@
         toggle('contact.form', 'Sýna skilaboðaform í Samband', { hint: 'Virkar þegar skref 2 er komið. Skilaboðin koma í Gmail (svaraðu beint til að svara sendandanum) og safnast í skjalið „Vefsíða — skilaboð“.' })),
 
       group('5 · Lénið tinnatynes.com',
-        h('p', { class: 'hint', style: { margin: 0 } }, 'Síðan getur verið á tinnatynes.com í stað gunnitynes.github.io. Það þarf að breyta stillingum hjá Porkbun, þar sem lénið er skráð. Leiðbeiningarnar eru í google/LEIÐBEININGAR.md í verkefninu.')),
+        h('p', { class: 'hint', style: { margin: 0 } }, 'Síðan er á tinnatynes.com. Lénið er skráð hjá Porkbun; þar eru líka póststillingarnar (MX, SPF, DKIM, DMARC). Ekki breyta þeim nema þú vitir hvað þú ert að gera. Nánar í google/LEIÐBEININGAR.md.')),
     ];
   }
 
