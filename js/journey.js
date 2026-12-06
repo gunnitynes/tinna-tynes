@@ -202,7 +202,7 @@ function build(root, o) {
 
   // a phrase: its words in her type, wrapped to fit the screen, centred, italic accent for *lean* words
   function phrasePlane(s) {
-    const fs = 180, LH = fs * 1.22, pad = fs * .9;
+    const fs = 180, LH = fs * 1.22, pad = fs * .35;
     const cv = document.createElement('canvas'), ctx = cv.getContext('2d');
     const fontOf = w => `${w.lean ? 'italic ' : ''}400 ${fs}px ${C.display}`;
     ctx.font = fontOf({}); const space = ctx.measureText(' ').width;
@@ -218,11 +218,7 @@ function build(root, o) {
     const maxLine = Math.max(...widths);
     cv.width = Math.ceil(maxLine + pad * 2); cv.height = Math.ceil(lines.length * LH + pad * 2);
     ctx.textBaseline = 'middle';
-    // a soft pool of dark behind the words, so the lettered walls never read through them
-    const halo = ctx.createRadialGradient(cv.width / 2, cv.height / 2, 0, cv.width / 2, cv.height / 2, cv.width / 2);
-    halo.addColorStop(0, rgba(C.ink, .8)); halo.addColorStop(.72, rgba(C.ink, .6)); halo.addColorStop(1, rgba(C.ink, 0));
-    ctx.save(); ctx.setTransform(1, 0, 0, cv.height / cv.width, 0, 0); ctx.fillStyle = halo; ctx.fillRect(0, 0, cv.width, cv.width); ctx.restore();   // an ellipse filling the canvas
-    ctx.shadowColor = C.ink; ctx.shadowBlur = fs * .35;
+    ctx.shadowColor = C.ink; ctx.shadowBlur = fs * .12;   // only a thin dark edge on the letters themselves
     lines.forEach((l, r) => {
       let x = (cv.width - widths[r]) / 2;
       const y = pad + LH * (r + .54);
