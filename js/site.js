@@ -13,7 +13,7 @@
   const hasGsap = !!window.gsap;
   if (hasGsap) gsap.registerPlugin(ScrollTrigger, SplitText);
 
-  let DATA = null, lenis = null, ctx = null, booted = false, journey = null;
+  let DATA = null, lenis = null, ctx = null, booted = false, journey = null, HERO_ST = null, LAND_ST = null;
 
   const NAMES = { about: 'about', work: 'work', gallery: 'gallery', events: 'events', booking: 'booking', quote: null, contact: 'contact' };
   const ICONS = {
@@ -60,7 +60,19 @@
      the real page. The section sits under the hero (margin-top: -hero height) so when the pin
      lets go it is exactly where the copy was; the hero hides, the rest of the section follows. */
   let LANDING = false;
-  const heroHeight = () => document.documentElement.style.setProperty('--hero-h', $('.hero').offsetHeight + 'px');
+  const LIFT = .55;   // as the line is written in, the heading rises by this share of the line's height
+  const heroHeight = () => {
+    document.documentElement.style.setProperty('--hero-h', $('.hero').offsetHeight + 'px');
+    // what follows the landing comes up close under the written line, not a screen below it
+    const head = $('.land-head'), core = $('.land-core'), lead = $('.land-lead');
+    if (!head || !core) return;
+    head.style.removeProperty('--land-pull');
+    if (!lead) return;
+    const H = head.offsetHeight, top = (H - core.offsetHeight) / 2;
+    const bottom = top + core.offsetHeight + (parseFloat(getComputedStyle(lead).marginTop) || 0) + lead.offsetHeight * (1 - LIFT);
+    const gap = Math.max(56, Math.min(120, innerHeight * .12));
+    head.style.setProperty('--land-pull', Math.round(gap - (H - bottom)) + 'px');
+  };
   function snapSection(sec, hero) {
     if (!sec || !hero) return null;
     const R = sec.getBoundingClientRect(), text = [], rules = [];
@@ -670,8 +682,9 @@
         const steps = () => Math.max(4, journey.length / 1150);    // longer line, longer walk
         const cam = { p: 0 };
         // scrub: true: the journey does its own gliding every frame, so no second layer of lag here
-        gsap.timeline({ scrollTrigger: { trigger: hero, start: 'top top', end: () => '+=' + Math.round(innerHeight * steps()), pin: true, scrub: true, invalidateOnRefresh: true, refreshPriority: 2,
-          onLeave: () => journey.finish() } })   // a fast scroll past the end must not leave the camera behind
+        HERO_ST = gsap.timeline({ scrollTrigger: { trigger: hero, start: 'top top', end: () => '+=' + Math.round(innerHeight * steps()), pin: true, scrub: true, invalidateOnRefresh: true, refreshPriority: 2,
+          onLeave: () => journey.finish() } }).scrollTrigger;   // a fast scroll past the end must not leave the camera behind
+        HERO_ST.animation
           .to(cam, { p: 1, ease: 'none', duration: 1, onUpdate: () => journey.set(cam.p) }, 0)
           .to('.hero__foot', { opacity: 0, y: 20, duration: .04, ease: 'power1.in' }, 0);
       }
@@ -682,7 +695,8 @@
         const words = $$('.word', lead), core = $('.land-core');
         gsap.set(words, { opacity: 0 });
         const tl = gsap.timeline({ scrollTrigger: { trigger: '.land-head', start: 'top top', end: '+=' + Math.round(innerHeight * .9), pin: true, scrub: .6, invalidateOnRefresh: true, refreshPriority: 1 } });   // measured right after the opening's pin, before everything below
-        tl.to(core, { y: () => -lead.offsetHeight * .55, ease: 'power1.inOut', duration: 1 }, 0)
+        LAND_ST = tl.scrollTrigger;
+        tl.to(core, { y: () => -lead.offsetHeight * LIFT, ease: 'power1.inOut', duration: 1 }, 0)
           .fromTo(words, { opacity: 0, z: -340, yPercent: 60, rotateX: -55, filter: 'blur(10px)', transformPerspective: 700 },
             { opacity: 1, z: 0, yPercent: 0, rotateX: 0, filter: 'blur(0px)', ease: 'power2.out', duration: .32, stagger: { each: .7 / Math.max(1, words.length) } }, .04);
       }
@@ -773,7 +787,8 @@
       const wasOpen = document.body.classList.contains('menu-open');
       document.body.classList.remove('menu-open'); $('#menuBtn').setAttribute('aria-expanded', 'false');
       // pictures loading on the way can push the target down, so aim again when we arrive
-      const where = () => { if (!el) return 0; const box = el.parentElement.classList.contains('pin-spacer') ? el.parentElement : el; return Math.min(box.getBoundingClientRect().top + scrollY, document.documentElement.scrollHeight - innerHeight); };
+      const landed = el && el.classList && el.classList.contains('sec--landing') && LAND_ST;   // the first section: arrive with its line already written
+      const where = () => { if (!el) return 0; if (landed) return LAND_ST.end + 2; const box = el.parentElement.classList.contains('pin-spacer') ? el.parentElement : el; return Math.min(box.getBoundingClientRect().top + scrollY, document.documentElement.scrollHeight - innerHeight); };
       let tries = 0;
       const go = dur => {
         if (!lenis) { scrollTo({ top: where(), behavior: 'smooth' }); return; }
@@ -781,7 +796,17 @@
         lenis.scrollTo(where(), { duration: dur, force: true, onComplete: () => { if (Math.abs(where() - scrollY) > 4 && tries++ < 4) go(.7); } });
       };
       if (lenis && wasOpen) lenis.start();
-      go(1.6);
+      go(landed && scrollY < LAND_ST.start ? 2.4 : 1.6);
+    });
+    // a click on the opening walks you in by itself, slowly, all the way to the first section's line
+    $('.hero').addEventListener('click', e => {
+      if (e.target.closest('a, button') || !LANDING) return;
+      const end = LAND_ST ? LAND_ST.end + 2 : HERO_ST ? HERO_ST.end + 2 : 0;
+      if (!end || scrollY > end - 40) return;
+      const left = (end - scrollY) / Math.max(1, end), dur = 2.5 + 7.5 * left;
+      const ease = t => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+      if (lenis) { lenis.start(); lenis.scrollTo(end, { duration: dur, easing: ease, force: true }); }
+      else scrollTo({ top: end, behavior: 'smooth' });
     });
     $('#menuBtn').addEventListener('click', () => {
       const open = document.body.classList.toggle('menu-open');
@@ -831,6 +856,7 @@
     };
     const show = (DATA.loader || {}).show === true && !REDUCED && !PREVIEW && hasGsap && !sessionStorage.getItem('tt-seen');
     if (!show) { $('#loader').style.display = 'none'; reveal(true); return; }
+    $('#loader').style.display = 'block';
     try { sessionStorage.setItem('tt-seen', '1'); } catch { }
     if (lenis) lenis.stop();
     $('#loaderLine').textContent = (DATA.loader || {}).line || '';
@@ -870,7 +896,7 @@
       let rw = innerWidth; addEventListener('resize', () => { heroHeight(); if (!journey) return; journey.resize(); if (innerWidth !== rw) { rw = innerWidth; ScrollTrigger.refresh(); } });
       if (FINE) addEventListener('pointermove', e => { if (journey && scrollY < innerHeight * 8) journey.look(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); }, { passive: true });
       // the journey paints its words into textures, so repaint once the real fonts are in
-      const faces = ['400 100px "Instrument Serif"', 'italic 400 100px "Instrument Serif"', '400 100px "Space Grotesk"', '400 100px "JetBrains Mono"', '500 40px "JetBrains Mono"'];
+      const faces = ['400 100px "Cormorant"', 'italic 400 100px "Cormorant"', '400 100px "Instrument Serif"', 'italic 400 100px "Instrument Serif"', '400 100px "Space Grotesk"', '400 100px "JetBrains Mono"', '500 40px "JetBrains Mono"'];
       (document.fonts ? Promise.all(faces.map(f => document.fonts.load(f))).then(() => document.fonts.ready) : Promise.resolve()).then(() => { if (journey) journey.size(); ScrollTrigger.refresh(); });
       animate(); intro();
     } else {

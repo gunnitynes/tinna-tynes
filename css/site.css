@@ -7,7 +7,7 @@
   --dim: color-mix(in srgb, var(--paper) 46%, transparent);
   --faint: color-mix(in srgb, var(--paper) 12%, transparent);
   --rule: color-mix(in srgb, var(--paper) 14%, transparent);
-  --display: "Instrument Serif", "Times New Roman", serif;
+  --display: "Cormorant", "Instrument Serif", "Times New Roman", serif;   /* "Cormorant" holds only ð and Ð (see index.html) */
   --display-style: normal;
   --display-track: -0.02em;
   --sans: "Inter Tight", system-ui, sans-serif;
@@ -37,7 +37,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 :focus-visible { outline: 1px solid var(--accent); outline-offset: 4px; }
 
 /* ── loader ─────────────────────────────────────────── */
-#loader { position: fixed; inset: 0; z-index: 100; pointer-events: none; }
+#loader { position: fixed; inset: 0; z-index: 100; pointer-events: none; display: none; }   /* shown by the script only when the admin turns the count on */
 body.is-loading #loader { pointer-events: auto; }
 .curtain {
   position: absolute; top: 0; bottom: 0; width: 50.5%;
@@ -141,7 +141,7 @@ main { position: relative; z-index: 2; }
 .cue::after { content: ""; flex: 1; height: 1px; background: var(--rule); transform-origin: left; transform: scaleX(var(--rule-x, 1)); }
 .h2 { margin: 0; font: 400 clamp(54px, 9vw, 150px)/.86 var(--display); letter-spacing: var(--display-track); font-style: var(--display-style); }
 .h2 em { font-style: italic; color: var(--accent); }
-.line-mask { overflow: hidden; padding-bottom: .22em; margin-bottom: -.22em; }   /* room for descenders: g, j, þ */
+.line-mask { overflow: hidden; padding: .24em 0 .22em; margin: -.24em 0 -.22em; }   /* room for accents above (Á, Í) and descenders below (g, j, þ) */
 
 /* about */
 .about__lead { margin: clamp(28px, 4vw, 56px) 0 clamp(40px, 5vw, 80px); max-width: 22ch; font: 400 clamp(34px, 5.2vw, 88px)/1.02 var(--display); letter-spacing: -.015em; }
@@ -202,8 +202,8 @@ main { position: relative; z-index: 2; }
 .gal__count { font: 400 clamp(34px, 4vw, 60px)/1 var(--display); color: var(--dim); font-variant-numeric: tabular-nums; }
 .gal__count b { color: var(--paper); font-weight: 400; }
 .gal__track { display: flex; gap: clamp(16px, 2vw, 32px); padding: 0 var(--gut); width: max-content; will-change: transform; }
-.gal__item { margin: 0; flex: none; height: clamp(300px, 62vh, 680px); position: relative; }
-.gal__frame { height: 100%; overflow: hidden; background: var(--ink-2); }
+.gal__item { margin: 0; flex: none; height: clamp(300px, 62vh, 680px); position: relative; display: flex; flex-direction: column; }
+.gal__frame { flex: 1 1 auto; min-height: 0; height: 100%; overflow: hidden; background: var(--ink-2); }
 .gal__frame img { height: 100%; width: auto; max-width: none; transform: scale(1.12); will-change: transform; }
 @media (min-width: 861px) {
   .gal { min-height: 100svh; padding-top: 96px; padding-bottom: 32px; }
@@ -212,14 +212,14 @@ main { position: relative; z-index: 2; }
   .gal .h2 { font-size: clamp(48px, 7vw, 120px); }
   .gal__item { height: clamp(220px, calc(100svh - 96px - 32px - 60px - clamp(48px, 7vw, 120px) * .86 - 28px - 40px), 720px); cursor: zoom-in; }
 }
-.gal__item figcaption { display: flex; justify-content: space-between; gap: 16px; padding-top: 12px; color: var(--dim); max-width: 100%; }
+.gal__item figcaption { flex: none; display: flex; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; padding-top: 12px; color: var(--dim); width: 0; min-width: 100%; line-height: 1.5; }   /* width 0 + min-width 100%: as wide as the picture, wrapping, never widening it */
 .gal__item figcaption .n { color: var(--accent); }
 /* gallery — her own arrangement: x, y, w in percent of the board's width */
 .gal__board { padding: 0 var(--gut); }
 .gal__stage { position: relative; container-type: inline-size; }
 .gal__stage::before { content: ""; display: block; height: calc(var(--h) * 1cqw); }
 .gal__item--free { position: absolute; left: calc(var(--x) * 1cqw); top: calc(var(--y) * 1cqw); width: calc(var(--w) * 1cqw); height: auto; cursor: zoom-in; }
-.gal__item--free .gal__frame { height: auto; aspect-ratio: 1 / var(--r); }
+.gal__item--free .gal__frame { flex: none; height: auto; aspect-ratio: 1 / var(--r); }
 .gal__item--free .gal__frame img { width: 100%; height: 100%; object-fit: cover; transform: none; }
 
 /* quote */
@@ -275,12 +275,13 @@ main { position: relative; z-index: 2; }
   .gal__track { overflow-x: auto; width: auto; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   .gal__track::-webkit-scrollbar { display: none; }
   .gal__item { height: 58vh; scroll-snap-align: center; }
-  .gal__frame img { transform: none; }
+  .gal__frame img { transform: none; max-width: calc(100vw - 2 * var(--gut)); object-fit: cover; }   /* a landscape picture never runs off the phone, nor its name with it */
   .gal--free .gal__board { padding: 0; }
   .gal__stage { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 0 var(--gut); }
   .gal__stage::-webkit-scrollbar, .gal__stage::before { display: none; }
-  .gal__item--free { position: relative; left: auto; top: auto; width: auto; height: auto; flex: none; scroll-snap-align: center; }
-  .gal__item--free .gal__frame { height: 58vh; }
+  .gal__item--free { position: relative; left: auto; top: auto; width: auto; height: auto; max-width: calc(100vw - 2 * var(--gut)); flex: none; scroll-snap-align: center; }
+  .gal__item--free .gal__frame { height: calc(58vh - 40px); }
+  .gal__item:not(.gal__item--free) { height: calc(58vh + 40px); }
   .foot__row { flex-direction: column; gap: 14px; align-items: center; text-align: center; }
   .contact__arrow { font-size: 40px; }
 }
@@ -321,6 +322,8 @@ main { position: relative; z-index: 2; }
 .book__bar a:hover { color: var(--accent); }
 .book__frame { display: block; width: 100%; height: min(760px, 88svh); border: 0; background: #fff; }
 .book__go { margin-top: 8px; }
+
+.hero:not(.is-landed) .journey { cursor: pointer; }
 
 /* ── show night: a strip over the top of the page ── */
 .night { position: fixed; inset: 0 0 auto 0; z-index: 65; height: 34px; display: flex; align-items: center; overflow: hidden;
@@ -424,7 +427,7 @@ button.pill:hover { background: var(--paper); color: var(--ink); }
 .hero.is-landed { visibility: hidden; }
 .has-landing .sec--landing { margin-top: calc(-1 * var(--hero-h, 100svh)); }
 .has-landing .sec--landing:has(.land-head) { padding-top: 0; }
-.land-head { min-height: var(--hero-h, 100svh); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; margin-bottom: clamp(40px, 6vw, 96px); }
+.land-head { min-height: var(--hero-h, 100svh); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; margin-bottom: var(--land-pull, clamp(40px, 6vw, 96px)); }
 .land-head .cue { justify-content: center; margin-bottom: clamp(20px, 2.6vw, 36px); }
 .land-head .cue::after { content: none; }
 .land-head .h2 { margin-left: auto; margin-right: auto; }
