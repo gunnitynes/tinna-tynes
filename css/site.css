@@ -349,8 +349,8 @@ main { position: relative; z-index: 2; }
 
 /* sections: headings fly in from the right, so nothing may widen the page */
 #sections > .sec { overflow-x: clip; }
-/* no cue label on the first two sections */
-.sec--landing .cue, #work .cue { display: none; }
+/* no cue labels (Q1, Q2 …) on any section */
+#sections .cue { display: none; }
 .work__title > div, .work__title .word { display: inline-block; will-change: filter, transform; }
 
 /* ── landing: the journey hands over to the first section ── */
