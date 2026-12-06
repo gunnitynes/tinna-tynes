@@ -269,7 +269,7 @@
         <figcaption class="mono"><span><span class="n">${String(k + 1).padStart(2, '0')}</span> ${esc(i.caption || '')}</span><span>${esc(i.credit ? '© ' + i.credit : '')}</span></figcaption></figure>`).join('');
       return `<section class="sec gal" id="gallery" data-sec>
         ${cueHtml(g, 'Q3')}
-        <div class="gal__head"><h2 class="h2" data-split>${rich(g.heading || '')}</h2><div class="gal__count"><b id="galN">01</b> / ${String(items.length).padStart(2, '0')}</div></div>
+        <div class="gal__head"><h2 class="h2" data-split>${rich(g.heading || '')}</h2><div class="gal__side"><div class="gal__count"><b id="galN">01</b> / ${String(items.length).padStart(2, '0')}</div><div class="gal__nav"><button type="button" class="gal__prev" aria-label="Fyrri mynd">←</button><button type="button" class="gal__next" aria-label="Næsta mynd">→</button></div></div></div>
         <div class="gal__track" id="galTrack">${figs}</div>
       </section>`;
     },
@@ -325,7 +325,7 @@
         ${cueHtml(c, 'Q4')}
         ${c.text ? `<p class="contact__text" data-fade>${esc(c.text)}</p>` : ''}
         ${go ? `<a class="contact__link" href="${esc(go.href)}"${go.ext ? ' target="_blank" rel="noopener"' : ''}>
-            ${head}<span class="contact__arrow" aria-hidden="true">→</span>
+            ${head}<span class="contact__arrow" aria-hidden="true"><i>→</i></span>
             <span class="contact__addr mono">${esc(go.show)}</span>
           </a>` : head}
         ${pills ? `<div class="contact__row">${pills}</div>` : ''}
@@ -569,7 +569,7 @@
             <label class="cform__f"><span class="mono">Um hvað? <em>(valfrjálst)</em></span><textarea name="note" rows="3" maxlength="1500"></textarea></label>
             <label class="cform__hp" aria-hidden="true">Ekki fylla út <input name="website" tabindex="-1" autocomplete="off"></label>
             <div class="cform__row"><button class="hero__go" type="submit"><span>Bóka tímann</span><i>→</i></button><p class="cform__msg mono" role="status"></p></div>`
-            : `<p class="bk__hint">Veldu tíma${S.meet ? ' — boð með Google Meet-hlekk kemur í tölvupósti.' : '.'}</p>`}
+            : `<p class="bk__hint">Veldu tíma — staðfesting og fundarboð kemur í tölvupósti.</p>`}
           </form>
         </div>`;
       $$('.bk__day', box).forEach(b => b.onclick = () => { day = b.dataset.day; pick = null; draw(); });
@@ -698,7 +698,8 @@
 
       // headings fly in from the far right and come to rest only as they near the top of the screen
       $$('#sections .h2').filter(el => !el.closest('.sec--landing')).forEach(el => {
-        gsap.fromTo(el, { x: () => innerWidth * .8 }, { x: 0, ease: 'power1.out', scrollTrigger: { trigger: el, start: 'top 100%', end: 'top 14%', scrub: true, invalidateOnRefresh: true } });
+        const link = el.closest('.contact__link'), arrow = link && $('.contact__arrow', link);   // Hafðu samband: its arrow travels with it
+        gsap.fromTo(arrow ? [el, arrow] : el, { x: () => innerWidth * .8 }, { x: 0, ease: 'power1.out', scrollTrigger: { trigger: el, start: 'top 100%', end: 'top 14%', scrub: true, invalidateOnRefresh: true } });
       });
 
       // Verk: each title is pulled into focus, word by word, like a lens finding it
@@ -710,7 +711,11 @@
 
       // read-along text: words light up as the reader reaches them
       // words come forward out of the depth and light up as the reader reaches them
-      $$('[data-read]').forEach(el => gsap.fromTo($$('.word', el), { opacity: .12, z: -260, rotateX: 50, transformPerspective: 700 }, { opacity: 1, z: 0, rotateX: 0, stagger: .1, ease: 'none', scrollTrigger: { trigger: el, start: 'top 62%', end: 'bottom 28%', scrub: true } }));
+      // on a phone the text is only a few lines tall, so the same reading would be over in one flick:
+      // there the whole section is the trigger, and the words come in over most of a screen and a half of scrolling
+      const readIn = (el, st) => gsap.fromTo($$('.word', el), { opacity: .12, z: -260, rotateX: 50, transformPerspective: 700 }, { opacity: 1, z: 0, rotateX: 0, stagger: .1, ease: 'none', scrollTrigger: { scrub: true, ...st } });
+      mm.add('(min-width: 861px)', () => $$('[data-read]').forEach(el => readIn(el, { trigger: el, start: 'top 62%', end: 'bottom 28%' })));
+      mm.add('(max-width: 860px)', () => $$('[data-read]').forEach(el => { const sec = el.closest('.quote') || el; readIn(el, { trigger: sec, start: sec === el ? 'top 88%' : 'top 70%', end: sec === el ? 'bottom 30%' : 'bottom 75%' }); }));
 
       // reading progress, a hairline along the top
       gsap.fromTo('#progress', { scaleX: 0 }, { scaleX: 1, ease: 'none', scrollTrigger: { start: 0, end: 'max', scrub: true } });
@@ -746,28 +751,47 @@
         if (cue) gsap.to(cue, { opacity: 0, ease: 'none', scrollTrigger: { start: () => LAND_ST.end, end: () => LAND_ST.end + (landTop() - LAND_ST.end) * .6, scrub: true } });
       }
 
-      // gallery: pinned horizontal run on desktop, native swipe on phones
+      // gallery: a row of pictures you move sideways (swipe, trackpad, drag, or the arrows); the page scrolls on past it
       const track = $('#galTrack');
       if (track) {
-        const imgs = $$('[data-gal]', track);
+        const items = () => $$('.gal__item', track).filter(f => f.style.display !== 'none');
+        const pad = () => parseFloat(getComputedStyle(track).paddingLeft) || 0;
         const count = n => { const el = $('#galN'); if (el) el.textContent = String(n).padStart(2, '0'); };
-        mm.add('(min-width: 861px)', () => {
-          const dist = () => Math.max(0, track.scrollWidth - innerWidth);
-          const tw = gsap.to(track, {
-            x: () => -dist(), ease: 'none',
-            scrollTrigger: {
-              trigger: '#gallery', start: 'top top', end: () => '+=' + dist(), pin: true, scrub: 1, invalidateOnRefresh: true,
-              onUpdate: s => count(Math.min(imgs.length, 1 + Math.floor(s.progress * imgs.length * .999))),
-            },
+        const prev = $('.gal__prev'), next = $('.gal__next');
+        const on = () => {
+          const its = items(); if (!its.length) return;
+          const x = track.scrollLeft + pad(), end = track.scrollLeft >= track.scrollWidth - track.clientWidth - 4;
+          let best = 0; its.forEach((it, k) => { if (Math.abs(it.offsetLeft - x) < Math.abs(its[best].offsetLeft - x)) best = k; });
+          count(end ? its.length : best + 1);
+          if (prev) prev.disabled = track.scrollLeft < 4;
+          if (next) next.disabled = end;
+        };
+        track.addEventListener('scroll', on, { passive: true }); on();
+        const step = dir => {
+          const its = items(), p = pad(), x = track.scrollLeft + p;
+          const to = dir > 0 ? its.find(it => it.offsetLeft > x + 8) : dir < 0 ? [...its].reverse().find(it => it.offsetLeft < x - 8)
+            : its.reduce((m, it) => Math.abs(it.offsetLeft - x) < Math.abs(m.offsetLeft - x) ? it : m, its[0]);
+          track.scrollTo({ left: to ? to.offsetLeft - p : (dir > 0 ? track.scrollWidth : 0), behavior: 'smooth' });
+        };
+        if (prev) prev.onclick = () => step(-1);
+        if (next) next.onclick = () => step(1);
+        // with a mouse: drag the row; a plain click still opens the picture
+        if (FINE) {
+          let x0 = 0, s0 = 0, down = false, moved = false;
+          track.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button) return; down = true; moved = false; x0 = e.clientX; s0 = track.scrollLeft; });
+          addEventListener('pointermove', e => {
+            if (!down) return; const dx = e.clientX - x0;
+            if (!moved && Math.abs(dx) > 6) { moved = true; track.classList.add('is-drag'); }
+            if (moved) track.scrollLeft = s0 - dx;
           });
-          imgs.forEach(img => gsap.fromTo(img, { xPercent: -6 }, { xPercent: 6, ease: 'none', scrollTrigger: { trigger: img.closest('.gal__item'), containerAnimation: tw, start: 'left right', end: 'right left', scrub: true } }));
-        });
-        mm.add('(max-width: 860px)', () => {
-          const on = () => { const items = $$('.gal__item', track); const mid = track.scrollLeft + track.clientWidth / 2; let best = 0; items.forEach((it, k) => { if (Math.abs(it.offsetLeft + it.offsetWidth / 2 - mid) < Math.abs(items[best].offsetLeft + items[best].offsetWidth / 2 - mid)) best = k; }); count(best + 1); };
-          track.addEventListener('scroll', on, { passive: true });
-          return () => track.removeEventListener('scroll', on);
-        });
-        imgs.forEach(img => img.complete || img.addEventListener('load', () => ScrollTrigger.refresh(), { once: true }));
+          addEventListener('pointerup', () => {
+            if (!down) return; down = false; if (!moved) return;
+            track.classList.remove('is-drag'); step(0);
+            const stop = e => { e.stopPropagation(); e.preventDefault(); };
+            track.addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => track.removeEventListener('click', stop, true), 60);
+          });
+        }
+        $$('[data-gal]', track).forEach(img => img.complete || img.addEventListener('load', on, { once: true }));
       }
       // a picture that cannot be fetched (moved, trashed in her Drive) leaves no empty frame behind
       $$('[data-gal]').forEach(img => {
@@ -792,6 +816,13 @@
     });
     ScrollTrigger.sort();   // pins first, so every trigger below them is measured with their length in place
     ScrollTrigger.refresh();
+    // anything that grows or shrinks later (a picture, the calendar, a font) moves what comes after it:
+    // measure again, so the quote and the rest still start where they should (phones ignore resize refreshes)
+    if (window.ResizeObserver && !window.__ttRO) {
+      let hh = 0, t = 0;
+      window.__ttRO = new ResizeObserver(() => { const h = document.body.scrollHeight; if (Math.abs(h - hh) < 3) return; hh = h; clearTimeout(t); t = setTimeout(() => ScrollTrigger.refresh(), 250); });
+      window.__ttRO.observe(document.body);
+    }
   }
 
   // marquee runs forever, faster and in the scroll direction while scrolling
@@ -965,11 +996,11 @@
     new Promise(res => { const wait = () => (L.shown >= 100 ? res() : setTimeout(wait, 60)); wait(); }).then(() => {
       L.stop = true; out.textContent = '100';
       $('.loader__cue').innerHTML = '<b>Q1</b> — GO';
-      const tl = gsap.timeline({ delay: .35, onComplete: () => { $('#loader').style.display = 'none'; } });
-      tl.to('.loader__inner', { opacity: 0, duration: .5, ease: 'power2.in' })
-        .add(() => reveal(false), '-=.1')
-        .to('.curtain--l', { xPercent: -100, skewY: 4, duration: 1.6, ease: 'expo.inOut' }, '<')
-        .to('.curtain--r', { xPercent: 100, skewY: -4, duration: 1.6, ease: 'expo.inOut' }, '<');
+      // the count reaches 100, then the dark lifts off the page: a plain fade
+      const tl = gsap.timeline({ delay: .3, onComplete: () => { $('#loader').style.display = 'none'; } });
+      tl.to('.loader__inner', { opacity: 0, duration: .45, ease: 'power2.in' })
+        .add(() => reveal(false), '-=.05')
+        .to('#loader', { opacity: 0, duration: 1.2, ease: 'power2.inOut' }, '<');
     });
   }
 

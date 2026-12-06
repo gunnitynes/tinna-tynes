@@ -121,14 +121,14 @@ function build(root, o) {
     spots.push({ t: o.first, x: -.36 * A, y: .2 * A, d, h: 150, align: 'left' });
     spots.push({ t: o.last, x: .36 * A, y: -.24 * A, d: d + 40, h: 150, align: 'right', lean: true });
     stations = [{ c: 0, n: 0 }];
-    d += 720;
+    d += 1000;   // room after her name: the first word comes out of the dark slowly
     const W0 = root.clientWidth || innerWidth, H0 = root.clientHeight || innerHeight, asp = W0 / H0;
     const visH = 2 * READ * Math.tan(THREE.MathUtils.degToRad(fovOf(asp) / 2)), visW = visH * asp;
     const ends = new Set(); let k = 0;
     phrasesOf(o.words).forEach(ph => { k += ph.length; ends.add(k - 1); });   // the last word of each phrase
     o.words.forEach((w, i) => {
       const [side, y] = SPOTS[i % SPOTS.length];
-      spots.push({ t: w.t, lean: w.lean, x: side * 14, y: y * A, d, h: w.lean ? 94 : 76, align: side < 0 ? 'right' : 'left', word: true, visW });
+      spots.push({ t: w.t, lean: w.lean, x: side * 14, y: y * A, d, h: w.lean ? 94 : 76, align: side < 0 ? 'right' : 'left', word: true, visW, first: i === 0 });
       stations.push({ c: d - READ, end: ends.has(i) });
       d += GAP;
     });
@@ -203,7 +203,7 @@ function build(root, o) {
       const off = pad * h / cv.height;
       m.position.set(s.align === 'left' ? s.x + ww / 2 - off : s.align === 'right' ? s.x - ww / 2 + off : 0, s.y, -s.d);
       path.add(m);
-      const it = { m, d: s.d };
+      const it = { m, d: s.d, far: s.first ? [1350, 950] : [880, 470] };   // where a word starts to surface, and over how long
       if (!s.word) {
         // her name: the same letters in each other's colour, for the moment the walk is started
         const c2 = document.createElement('canvas'); c2.width = cv.width; c2.height = cv.height;
@@ -329,7 +329,7 @@ function build(root, o) {
       // fade out just before it reaches us, so nothing ever slices through the lens
       const near = clamp((dist - (it.gate ? 10 : 40)) / (it.gate ? 90 : 170));
       // words wait in the dark until they are next: a word only surfaces as the one before it is passing
-      const fr = clamp((880 - dist) / 470), far = it.gate ? 1 : fr * fr * (3 - 2 * fr);
+      const [f0, fl] = it.far || [880, 470], fr = clamp((f0 - dist) / fl), far = it.gate ? 1 : fr * fr * (3 - 2 * fr);
       const o = near * far;
       it.m.material.opacity = o;
       it.m.visible = o > .002;

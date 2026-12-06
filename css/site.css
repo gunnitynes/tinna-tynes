@@ -53,6 +53,7 @@ body.is-loading #loader { pointer-events: auto; }
 }
 .curtain--l { left: 0; transform-origin: 0 0; }
 .curtain--r { right: 0; transform-origin: 100% 0; }
+.curtain { display: none; }   /* no curtains now: the page fades in */
 .loader__inner {
   position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px;
   background: var(--ink); text-align: center;
@@ -162,7 +163,7 @@ main { position: relative; z-index: 2; }
 .work__head { display: flex; justify-content: space-between; align-items: end; gap: 32px; flex-wrap: wrap; margin-bottom: clamp(32px, 4vw, 64px); }
 .work__intro { max-width: 36ch; color: var(--dim); margin: 0; }
 /* the one line under Verk and Á döfinni: in the display face, with some weight to it */
-.work__intro--line { max-width: none; white-space: nowrap; margin: 0 0 .35em; font: italic 400 clamp(24px, 2.8vw, 46px)/1.1 var(--display); letter-spacing: -.005em; color: color-mix(in srgb, var(--paper) 90%, transparent); }
+.work__intro--line { max-width: none; white-space: nowrap; margin: 0 0 .35em; font: 400 clamp(24px, 2.8vw, 46px)/1.1 var(--display); letter-spacing: -.005em; color: color-mix(in srgb, var(--paper) 90%, transparent); }
 @media (max-width: 860px) { .work__intro--line { white-space: normal; text-wrap: balance; } }
 .work__list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
 .work__row { position: relative; border-bottom: 1px solid var(--rule); overflow: hidden; }
@@ -207,16 +208,24 @@ main { position: relative; z-index: 2; }
 .gal__head { display: flex; justify-content: space-between; align-items: end; gap: 24px; margin-bottom: clamp(36px, 5vw, 70px); }
 .gal__count { font: 400 clamp(34px, 4vw, 60px)/1 var(--display); color: var(--dim); font-variant-numeric: tabular-nums; }
 .gal__count b { color: var(--paper); font-weight: 400; }
-.gal__track { display: flex; gap: clamp(16px, 2vw, 32px); padding: 0 var(--gut); width: max-content; will-change: transform; }
+.gal__track { display: flex; gap: clamp(16px, 2vw, 32px); padding: 0 var(--gut); overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 var(--gut); scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+.gal__track::-webkit-scrollbar { display: none; }
+.gal__track .gal__item { scroll-snap-align: start; }
+.gal__track.is-drag { scroll-snap-type: none; cursor: grabbing; user-select: none; }
+.gal__track.is-drag * { pointer-events: none; }
+.gal__side { display: flex; align-items: end; gap: clamp(16px, 2vw, 28px); }
+.gal__nav { display: flex; gap: 10px; }
+.gal__nav button { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--rule); background: none; color: var(--paper); font: 300 22px/1 var(--sans); cursor: pointer; transition: background .3s, color .3s, border-color .3s, opacity .3s; }
+.gal__nav button:hover { background: var(--paper); color: var(--ink); border-color: var(--paper); }
+.gal__nav button:disabled { opacity: .25; pointer-events: none; }
 .gal__item { margin: 0; flex: none; height: clamp(300px, 62vh, 680px); position: relative; display: flex; flex-direction: column; }
 .gal__frame { flex: 1 1 auto; min-height: 0; height: 100%; overflow: hidden; background: var(--ink-2); }
-.gal__frame img { height: 100%; width: auto; max-width: none; aspect-ratio: auto 3 / 2;   /* keeps its shape before it has loaded */ transform: scale(1.12); will-change: transform; }
+.gal__frame img { height: 100%; width: auto; max-width: none; aspect-ratio: auto 3 / 2;   /* keeps its shape before it has loaded */ }
 @media (min-width: 861px) {
-  .gal { min-height: 100svh; padding-top: 96px; padding-bottom: 32px; }
   .gal .cue { margin-bottom: 24px; }
   .gal__head { margin-bottom: 28px; }
   .gal .h2 { font-size: clamp(48px, 7vw, 120px); }
-  .gal__item { height: clamp(220px, calc(100svh - 96px - 32px - 60px - clamp(48px, 7vw, 120px) * .86 - 28px - 40px), 720px); cursor: zoom-in; }
+  .gal__item { height: clamp(300px, 66vh, 700px); cursor: zoom-in; }
 }
 .gal__item figcaption { flex: none; display: flex; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; padding-top: 12px; color: var(--dim); width: 0; min-width: 100%; line-height: 1.5; }   /* width 0 + min-width 100%: as wide as the picture, wrapping, never widening it */
 .gal__item figcaption .n { color: var(--accent); }
@@ -236,8 +245,9 @@ main { position: relative; z-index: 2; }
 /* contact */
 .contact__link { display: inline-grid; grid-template-columns: auto auto; align-items: end; column-gap: clamp(16px, 2vw, 32px); position: relative; padding-bottom: 18px; }
 .contact__link .h2 { grid-column: 1; }
-.contact__arrow { grid-column: 2; font: 300 clamp(44px, 7vw, 120px)/.8 var(--sans); color: var(--accent); transform: rotate(-45deg); transition: transform .7s var(--ease); }
-.contact__link:hover .contact__arrow { transform: rotate(0); }
+.contact__arrow i { display: inline-block; font-style: normal; transform: rotate(-45deg); transition: transform .7s var(--ease); }   /* the turn is on the glyph, so the span can travel straight with the heading */
+.contact__arrow { grid-column: 2; font: 300 clamp(44px, 7vw, 120px)/.8 var(--sans); color: var(--accent); }
+.contact__link:hover .contact__arrow i { transform: rotate(0); }
 .contact__addr { grid-column: 1 / -1; margin-top: 18px; color: var(--dim); text-transform: none; letter-spacing: .06em; font-size: 13px; transition: color .3s; }
 .contact__link:hover .contact__addr { color: var(--paper); }
 .contact__link::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--accent); transform: scaleX(0); transform-origin: right; transition: transform .8s var(--ease); }
@@ -278,8 +288,7 @@ main { position: relative; z-index: 2; }
   .work__go { grid-row: 2; grid-column: 2; height: 46px; }
   .work__gocirc { width: 44px; height: 44px; }
   .work__golabel { max-width: 12ch; opacity: 1; padding-left: 18px; }
-  .gal__track { overflow-x: auto; width: auto; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-  .gal__track::-webkit-scrollbar { display: none; }
+  .gal__nav { display: none; }
   .gal__item { height: 58vh; scroll-snap-align: center; }
   .gal__frame img { transform: none; max-width: calc(100vw - 2 * var(--gut)); object-fit: cover; }   /* a landscape picture never runs off the phone, nor its name with it */
   .gal--free .gal__board { padding: 0; }
