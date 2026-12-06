@@ -888,6 +888,8 @@
       requestAnimationFrame(() => requestAnimationFrame(go));
     });
   }
+  // Um mig on the beat: its heading and line alone on the screen, the rest waits for scrolling
+  const beatY = () => Math.round(LAND_ST.start + (LAND_ST.end - LAND_ST.start) * (WRITE + .2));
   // does a trip from here to y pass through the opening's words?
   const throughWords = y => !!(journey && HERO_ST && LANDING && Math.min(scrollY, y) < HERO_ST.end - 2 && Math.abs(y - scrollY) > 40);
 
@@ -910,7 +912,7 @@
       document.body.classList.remove('menu-open'); $('#menuBtn').setAttribute('aria-expanded', 'false');
       // pictures loading on the way can push the target down, so aim again when we arrive
       const landed = el && el.classList && el.classList.contains('sec--landing') && LAND_ST;   // the first section: arrive with its line already written
-      const where = () => { if (!el) return 0; if (landed) return landTop() + 1; const box = el.parentElement.classList.contains('pin-spacer') ? el.parentElement : el; return Math.min(box.getBoundingClientRect().top + scrollY, document.documentElement.scrollHeight - innerHeight); };
+      const where = () => { if (!el) return 0; if (landed) return beatY(); const box = el.parentElement.classList.contains('pin-spacer') ? el.parentElement : el; return Math.min(box.getBoundingClientRect().top + scrollY, document.documentElement.scrollHeight - innerHeight); };
       let tries = 0;
       const go = dur => {
         if (!lenis) { scrollTo({ top: where(), behavior: 'smooth' }); return; }
@@ -925,7 +927,7 @@
     $('.hero').addEventListener('click', e => {
       if (e.target.closest('a, button') || !LANDING || JUMPING || !LAND_ST) return;
       // stop on the beat: Um mig with its line written, alone on the screen; scrolling brings the rest
-      const y = Math.round(LAND_ST.start + (LAND_ST.end - LAND_ST.start) * (WRITE + .2));
+      const y = beatY();
       if (scrollY > y - 40) return;
       if (journey) journey.flip(true);   // her name answers the click
       flyIn(y);
