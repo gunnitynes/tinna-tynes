@@ -362,6 +362,7 @@ function build(root, o) {
     snap() { size(true); },                      // the page changed: copy it again
     get screens() { return WT ? Math.max(4.5, WT[WT.length - 1] / UNITS) : 6; },   // the walk, in screens of scrolling
     flip(on) { on = !!on; if (on === flipped) return; flipped = on; for (const it of items) if (it.maps) { it.m.material.map = it.maps[on ? 1 : 0]; it.m.material.needsUpdate = true; } dirty = true; kick(); },
+    jump(p) { cur = target = clamp(p); apply(cur); renderer.render(scene, camera); const l = cur > .9995; if (l !== landed) { landed = l; o.onLand && o.onLand(l); } },   // be at p at once, no glide
     finish() { cur = target = 1; apply(1); renderer.render(scene, camera); if (!landed) { landed = true; o.onLand && o.onLand(true); } },   // scrolled past the end: be there at once
     destroy() { alive = false; cancelAnimationFrame(raf); disposables.forEach(d => d.dispose()); disposables = []; },
   };

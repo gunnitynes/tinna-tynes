@@ -340,13 +340,9 @@ main { position: relative; z-index: 2; }
 
 .hero:not(.is-landed) .journey { cursor: pointer; }
 /* the opening plays by itself: her name swaps colours, and a strip at the bottom fills as it goes */
-.walkbar { position: fixed; z-index: 80; left: var(--gut); right: var(--gut); bottom: calc(22px + var(--bar-gap) + env(safe-area-inset-bottom, 0px)); display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 0 0 12px; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); pointer-events: none; opacity: 0; transform: translateY(10px); transition: opacity .5s, transform .6s var(--ease); }
-.walkbar.on { opacity: 1; transform: none; }
-.walkbar__on { display: inline-flex; align-items: center; gap: 10px; color: var(--paper); }
-.walkbar__on i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); animation: blink 1.2s infinite; }
-.walkbar__fill { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: color-mix(in srgb, var(--paper) 14%, transparent); }
-.walkbar__fill::after { content: ""; position: absolute; inset: 0; background: var(--accent); transform-origin: 0 50%; transform: scaleX(var(--p, 0)); }
-body.is-walking .hero__foot { opacity: 0 !important; transition: opacity .3s; }
+/* the dim that covers a jump past the opening */
+.veil { position: fixed; inset: 0; z-index: 95; background: var(--ink); opacity: 0; pointer-events: none; transition: opacity .38s ease-in-out; }
+.veil.on { opacity: 1; pointer-events: auto; }
 
 /* ── show night: a strip over the top of the page ── */
 .night { position: fixed; inset: 0 0 auto 0; z-index: 65; height: 34px; display: flex; align-items: center; overflow: hidden;

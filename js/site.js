@@ -850,61 +850,28 @@
     }, { passive: true });
   }
 
-  /* a click on the opening plays it by itself: one long, steady glide along the same smooth path
-     that scrolling takes (so it eases a little at each word on its own), through the landing, until
-     the line under "Um mig" is written; it stops there, on the beat. Her name swaps its colours the
-     moment you click and the motion starts at once; a strip at the bottom shows how far it has come.
-     Any wheel, key or touch takes over. */
-  let WALK = 0, WALKING = false;
-  const beatAt = () => LAND_ST ? Math.round(LAND_ST.start + (LAND_ST.end - LAND_ST.start) * (WRITE + .16)) : HERO_ST ? Math.round(HERO_ST.end + 2) : 0;
-  // gathers speed over the first stretch, keeps an even pace, settles over the last
-  const trapezoid = (a, b) => { const v = 1 / (1 - a / 2 - b / 2); return t => (t < a ? v * t * t / (2 * a) : t < 1 - b ? v * (t - a / 2) : 1 - v * (1 - t) * (1 - t) / (2 * b)); };
-  function walkUi() {
-    let bar = $('.walkbar');
-    if (!bar) {
-      bar = document.createElement('div'); bar.className = 'walkbar mono'; bar.setAttribute('role', 'status');
-      bar.innerHTML = '<span class="walkbar__on"><i></i><b></b></span><span class="walkbar__stop">Skrunaðu til að stoppa</span><span class="walkbar__fill"></span>';
-      document.body.append(bar);
-    }
-    $('.walkbar__on b', bar).textContent = 'Gengið inn';
-    bar.style.setProperty('--p', 0);
-    requestAnimationFrame(() => bar.classList.add('on'));
-    return {
-      progress: p => bar.style.setProperty('--p', Math.max(0, Math.min(1, p)).toFixed(4)),
-      end: arrived => { if (arrived) $('.walkbar__on b', bar).textContent = 'Komin'; setTimeout(() => bar.classList.remove('on'), arrived ? 900 : 150); },
-    };
-  }
-  function walkIn() {
-    const goal = beatAt(), y0 = scrollY;
-    if (WALKING || !goal || y0 > goal - 40) return;
-    const id = ++WALK, ui = walkUi();
-    WALKING = true;
-    if (journey) journey.flip(true);
-    document.body.classList.add('is-walking');
-    let raf = 0, safety = 0;
-    const track = () => { ui.progress((scrollY - y0) / Math.max(1, goal - y0)); raf = requestAnimationFrame(track); };
-    const kinds = ['wheel', 'touchstart', 'keydown'];
-    const finish = arrived => {
-      if (!WALKING || id !== WALK) return;
-      WALKING = false; cancelAnimationFrame(raf); clearTimeout(safety);
-      if (arrived) ui.progress(1);
-      if (journey && HERO_ST && scrollY >= HERO_ST.end) journey.finish();
-      ui.end(arrived);
+  /* a click on her name (or a link whose way runs through the opening) does not play the words:
+     the page dims, jumps, and comes back up already there. The words are only for scrolling. */
+  let JUMPING = false;
+  function fadeJump(y, then) {
+    if (JUMPING) return; JUMPING = true;
+    let veil = $('.veil');
+    if (!veil) { veil = document.createElement('div'); veil.className = 'veil'; veil.setAttribute('aria-hidden', 'true'); document.body.append(veil); }
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    veil.classList.add('on');
+    wait(380).then(() => {
+      if (lenis) { lenis.start(); lenis.scrollTo(y, { immediate: true, force: true }); } else scrollTo(0, y);
+      if (journey && HERO_ST) { const p = Math.max(0, Math.min(1, (scrollY - HERO_ST.start) / Math.max(1, HERO_ST.end - HERO_ST.start))); journey.jump(p); }
+      ScrollTrigger.update();
+      return wait(520);   // the scrubbed pieces catch up behind the veil
+    }).then(() => {
+      if (lenis) lenis.scrollTo(y, { immediate: true, force: true });
       if (journey) journey.flip(false);
-      document.body.classList.remove('is-walking');
-      kinds.forEach(t => removeEventListener(t, interrupt, true));
-    };
-    const interrupt = () => finish(false);
-    setTimeout(() => { if (WALKING && id === WALK) kinds.forEach(t => addEventListener(t, interrupt, { capture: true, passive: true })); }, 300);
-    track();
-    const duration = Math.max(4, (goal - y0) / innerHeight * 2.7);
-    if (lenis) {
-      lenis.start();
-      lenis.scrollTo(goal, { duration, easing: trapezoid(Math.min(.15, 1.4 / duration), Math.min(.2, 2.4 / duration)), force: true, onComplete: () => finish(true) });
-    } else scrollTo({ top: goal, behavior: 'smooth' });
-    // never left hanging: if the scroll never reports back, close up anyway
-    safety = setTimeout(() => finish(Math.abs(scrollY - goal) < 40), (duration + 1.5) * 1000);
+      veil.classList.remove('on'); JUMPING = false; then && then();
+    });
   }
+  // does a trip from here to y pass through the opening's words?
+  const throughWords = y => !!(journey && HERO_ST && LANDING && Math.min(scrollY, y) < HERO_ST.end - 2 && Math.abs(y - scrollY) > 40);
 
   function links() {
     document.addEventListener('click', e => {
@@ -933,12 +900,16 @@
         lenis.scrollTo(where(), { duration: dur, force: true, onComplete: () => { if (Math.abs(where() - scrollY) > 4 && tries++ < 4) go(.7); } });
       };
       if (lenis && wasOpen) lenis.start();
-      go(landed && scrollY < LAND_ST.start ? 2.4 : 1.6);
+      if (throughWords(where())) { fadeJump(where()); return; }
+      go(1.6);
     });
-    // a click on the opening walks you in by itself, slowly, all the way to the first section's line
+    // a click on the opening takes you straight to Um mig, its line already written
     $('.hero').addEventListener('click', e => {
-      if (e.target.closest('a, button') || !LANDING || WALKING) return;
-      walkIn();
+      if (e.target.closest('a, button') || !LANDING || JUMPING || !LAND_ST) return;
+      const y = landTop() + 1;
+      if (scrollY > y - 40) return;
+      if (journey) journey.flip(true);   // her name answers the click
+      fadeJump(y);
     });
     $('#menuBtn').addEventListener('click', () => {
       const open = document.body.classList.toggle('menu-open');
