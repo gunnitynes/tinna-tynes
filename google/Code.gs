@@ -25,6 +25,15 @@
  *                      seats for a show that ended in the last day gets one thank-you email,
  *                      with a link to the show's programme and guestbook.
  *
+ *   POST {a:'notify'} → "Láttu mig vita": an email address on the mailing list (tab "Póstlisti").
+ *                      announceShows() then runs every morning (its trigger is made at the first sign-up)
+ *                      and tells the list about shows that are new in the calendar; every email has a
+ *                      leave-the-list link (GET ?a=unsub&k=…).
+ *   POST {a:'wait'}  → the waiting list for a full show (tab "Biðlisti"); she gets an email.
+ *   POST {a:'hit'}   → one visit: page, the site that sent them, phone/computer, language. No cookies,
+ *                      no address, nothing that names the visitor (tab "Heimsóknir").
+ *   GET  ?a=stats    → totals of the last 30 days for the admin (no single visit, no addresses).
+ *
  * Run `setupExtras` once to create the photo folder, the CV doc and a sample show (all samples,
  * named as such, for her to replace). Run `setupProgramme` once for the guestbook and the
  * morning thank-you emails.
@@ -58,6 +67,9 @@ const CONFIG = {
   site: 'https://tinnatynes.com',
   guestPerDay: 300,             // guestbook entries per day, all shows together
   thankHour: 11,                // the thank-you emails go out around this hour, the morning after
+  newsHour: 10,                 // new shows go out to the mailing list around this hour
+  notifyPerDay: 200,            // mailing-list sign-ups per day
+  hitsPerDay: 4000,             // visits counted per day (beyond that, the day is busy enough)
 };
 
 function setup() {
@@ -73,6 +85,8 @@ function doGet(e) {
   if (a === 'photos') { try { return json_(photos_()); } catch (err) { return json_({ ok: false, error: String(err.message || err) }); } }
   if (a === 'cv') { try { return json_(cv_()); } catch (err) { return json_({ ok: false, error: String(err.message || err) }); } }
   if (a === 'guestbook') { try { return json_(guestbook_(String(e.parameter.w || ''))); } catch (err) { return json_({ ok: false, error: String(err.message || err) }); } }
+  if (a === 'unsub') return unsubscribe_(e.parameter.k);
+  if (a === 'stats') { try { return json_(stats_()); } catch (err) { return json_({ ok: false, error: String(err.message || err) }); } }
   if (a === 'slots') { try { return json_(slots_(true)); } catch (err) { return json_({ ok: false, error: String(err.message || err) }); } }
   if (a !== 'events') return json_({ ok: false, error: 'unknown' });
 
@@ -111,6 +125,9 @@ function doPost(e) {
   try { d = JSON.parse(e.postData.contents || '{}'); } catch (err) { return json_({ ok: false, error: 'bad' }); }
   if (d.a === 'reserve') { try { return json_(reserve_(d)); } catch (err) { return json_({ ok: false, error: 'fail', detail: String(err.message || err) }); } }
   if (d.a === 'guest') { try { return json_(guest_(d)); } catch (err) { return json_({ ok: false, error: 'fail', detail: String(err.message || err) }); } }
+  if (d.a === 'hit') { try { return json_(hit_(d)); } catch (err) { return json_({ ok: false }); } }
+  if (d.a === 'notify') { try { return json_(notify_(d)); } catch (err) { return json_({ ok: false, error: 'fail', detail: String(err.message || err) }); } }
+  if (d.a === 'wait') { try { return json_(wait_(d)); } catch (err) { return json_({ ok: false, error: 'fail', detail: String(err.message || err) }); } }
   if (d.a === 'book') { try { return json_(book_(d)); } catch (err) { return json_({ ok: false, error: 'fail', detail: String(err.message || err) }); } }
 
   // bots: the hidden field is filled, or the form was sent faster than a human types
@@ -525,6 +542,188 @@ function setupProgramme() {
   }
   CacheService.getScriptCache().removeAll(['site', 'events']);
   Logger.log('Tilbúið. Gestabók: %s · þakkarpóstar á hverjum morgni kl. %s', sh.getParent().getUrl(), CONFIG.thankHour);
+}
+
+/* ---------- "Láttu mig vita": a mailing list for new shows ---------- */
+function listSheet_() {
+  const ss = sheet_().getParent();
+  let sh = ss.getSheetByName('Póstlisti');
+  if (!sh) {
+    sh = ss.insertSheet('Póstlisti');
+    sh.appendRow(['Hvenær', 'Netfang', 'Mál', 'Afskráð', 'Lykill']);
+    sh.setFrozenRows(1); sh.getRange('A1:E1').setFontWeight('bold');
+  }
+  return sh;
+}
+function notify_(d) {
+  if (d.website || (d.t && Number(d.t) < 2000)) return { ok: true };
+  const email = clean_(d.email, 160).toLowerCase(), lang = d.l === 'en' ? 'en' : 'is';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: 'missing' };
+  const props = PropertiesService.getScriptProperties(), cache = CacheService.getScriptCache();
+  const today = Utilities.formatDate(new Date(), 'GMT', 'yyyy-MM-dd');
+  const count = props.getProperty('nday') === today ? Number(props.getProperty('ncount') || 0) : 0;
+  if (count >= CONFIG.notifyPerDay) return { ok: false, error: 'busy' };
+  if (cache.get('nt:' + email)) return { ok: true, already: true };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sh = listSheet_(), rows = sh.getDataRange().getValues();
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][1]).toLowerCase() !== email) continue;
+      if (rows[i][3]) sh.getRange(i + 1, 4).setValue('');   // signed up again: back on the list
+      cache.put('nt:' + email, '1', 3600);
+      return { ok: true, already: true };
+    }
+    sh.appendRow([new Date(), email, lang, '', Utilities.getUuid()]);
+    props.setProperties({ nday: today, ncount: String(count + 1) });
+  } finally { lock.releaseLock(); }
+  cache.put('nt:' + email, '1', 3600);
+  ensureNews_();
+  return { ok: true };
+}
+// the morning job that tells the list about new shows; made the first time someone signs up
+function ensureNews_() {
+  try {
+    if (ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'announceShows')) return;
+    ScriptApp.newTrigger('announceShows').timeBased().everyDays(1).atHour(CONFIG.newsHour).inTimezone(CONFIG.tz).create();
+    announceShows(true);   // everything already in the calendar counts as told
+  } catch (err) { }
+}
+function unsubscribe_(k) {
+  k = String(k || '').replace(/[^\w-]/g, '').slice(0, 64);
+  let done = false;
+  if (k) {
+    const sh = listSheet_(), rows = sh.getDataRange().getValues();
+    for (let i = 1; i < rows.length; i++) if (String(rows[i][4]) === k) { sh.getRange(i + 1, 4).setValue(new Date()); done = true; }
+  }
+  const msg = done ? 'Þú ert farin(n) af póstlistanum. Takk fyrir að fylgjast með.<br><small>You are off the list. Thank you for following.</small>'
+                   : 'Fann ekki skráninguna — kannski ertu þegar farin(n) af listanum.<br><small>Not found — you may already be off the list.</small>';
+  return HtmlService.createHtmlOutput('<meta name="viewport" content="width=device-width,initial-scale=1"><div style="font:18px/1.5 Georgia,serif;max-width:32em;margin:18vh auto;padding:0 24px;color:#222">' + msg + '<p><a href="' + CONFIG.site + '" style="color:#c2410c">tinnatynes.com</a></p></div>').setTitle('Tinna Tynes');
+}
+// every morning: shows that are new in the calendar since yesterday go out to the list, one email per person
+function announceShows(silent) {
+  const props = PropertiesService.getScriptProperties();
+  let told = {}; try { told = JSON.parse(props.getProperty('told') || '{}'); } catch (err) { }
+  const now = new Date(), until = new Date(now.getTime() + CONFIG.daysAhead * 864e5);
+  const fresh = calendar_().getEvents(now, until).filter(ev => !told[showKey_(ev)] && !/prufusýning|\(dæmi\)/i.test(ev.getTitle()));
+  fresh.forEach(ev => { told[showKey_(ev)] = Date.now(); });
+  // forget shows that are long gone
+  Object.keys(told).forEach(k => { if (Date.now() - told[k] > 500 * 864e5) delete told[k]; });
+  props.setProperty('told', JSON.stringify(told));
+  if (silent === true || !fresh.length) return;
+  const sh = listSheet_(), rows = sh.getDataRange().getValues().slice(1).filter(r => !r[3] && /@/.test(String(r[1])));
+  const lines = fresh.map(ev => '· ' + ev.getTitle() + ' — ' + Utilities.formatDate(ev.getStartTime(), CONFIG.tz, 'd.M.yyyy') +
+    (ev.isAllDayEvent() ? '' : ' kl. ' + Utilities.formatDate(ev.getStartTime(), CONFIG.tz, 'HH:mm')) + (ev.getLocation() ? ', ' + ev.getLocation() : '')).join('\n');
+  let self = ''; try { self = ScriptApp.getService().getUrl() || ''; } catch (err) { }
+  let sent = 0;
+  for (const r of rows) {
+    if (MailApp.getRemainingDailyQuota() < 10) break;
+    const off = /\/exec$/.test(self) ? self + '?a=unsub&k=' + r[4] : '';
+    const en = String(r[2]) === 'en';
+    MailApp.sendEmail({
+      to: String(r[1]), name: 'Tinna Tynes',
+      subject: en ? 'New: ' + fresh[0].getTitle() : 'Nýtt: ' + fresh[0].getTitle(),
+      body: (en ? 'Hi,\n\nsomething new is coming up:\n\n' : 'Hæ,\n\nþað er eitthvað nýtt framundan:\n\n') + lines +
+        '\n\n' + CONFIG.site + '/#events\n\n' + (en ? 'See you there,\nTinna' : 'Sjáumst,\nTinna') +
+        (off ? '\n\n—\n' + (en ? 'You get this because you asked to hear about new shows on tinnatynes.com. Leave the list: ' : 'Þú færð þennan póst því þú skráðir þig á tinnatynes.com. Afskrá: ') + off : ''),
+    });
+    sent++;
+  }
+  Logger.log('Sagt frá %s nýjum sýningum, %s póstar.', fresh.length, sent);
+}
+
+/* ---------- waiting list for a full show ---------- */
+function waitSheet_() {
+  const ss = sheet_().getParent();
+  let sh = ss.getSheetByName('Biðlisti');
+  if (!sh) {
+    sh = ss.insertSheet('Biðlisti');
+    sh.appendRow(['Hvenær', 'Sýning', 'Dagsetning', 'Nafn', 'Netfang', 'Lykill']);
+    sh.setFrozenRows(1); sh.getRange('A1:F1').setFontWeight('bold');
+  }
+  return sh;
+}
+function wait_(d) {
+  if (d.website || (d.t && Number(d.t) < 2500)) return { ok: true };
+  const name = clean_(d.name, 120), email = clean_(d.email, 160), key = clean_(d.key, 200);
+  if (!name || !key || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: 'missing' };
+  const cache = CacheService.getScriptCache(), who = 'wait:' + email.toLowerCase() + ':' + key;
+  if (cache.get(who)) return { ok: false, error: 'already' };
+  const props = PropertiesService.getScriptProperties();
+  const today = Utilities.formatDate(new Date(), 'GMT', 'yyyy-MM-dd');
+  const count = props.getProperty('wday') === today ? Number(props.getProperty('wcount') || 0) : 0;
+  if (count >= CONFIG.reservationsPerDay) return { ok: false, error: 'busy' };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const now = new Date(), until = new Date(now.getTime() + CONFIG.daysAhead * 864e5);
+    const ev = calendar_().getEvents(now, until).filter(e => showKey_(e) === key)[0];
+    if (!ev) return { ok: false, error: 'gone' };
+    const sh = waitSheet_(), rows = sh.getDataRange().getValues().slice(1);
+    if (rows.some(r => String(r[5]) === key && String(r[4]).toLowerCase() === email.toLowerCase())) return { ok: false, error: 'already' };
+    const when = Utilities.formatDate(ev.getStartTime(), CONFIG.tz, 'd.M.yyyy') + ' kl. ' + Utilities.formatDate(ev.getStartTime(), CONFIG.tz, 'HH:mm');
+    sh.appendRow([new Date(), ev.getTitle(), when, name, email, key]);
+    props.setProperties({ wday: today, wcount: String(count + 1) });
+    cache.put(who, '1', 3600);
+    const n = rows.filter(r => String(r[5]) === key).length + 1;
+    MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), replyTo: email, name: 'Vefsíðan þín',
+      subject: 'Biðlisti: ' + ev.getTitle() + ' — ' + name,
+      body: name + ' <' + email + '> er kominn á biðlistann fyrir ' + ev.getTitle() + ', ' + when + '. ' + n + (n === 1 ? ' manneskja er' : ' manneskjur eru') + ' á biðlistanum.\n\nEf sæti losnar: svaraðu þessum pósti til að láta ' + name + ' vita.\nListinn er í skjalinu „' + CONFIG.sheetName + '“, flipanum Biðlisti.' });
+    return { ok: true, n };
+  } finally { lock.releaseLock(); }
+}
+
+/* ---------- visits: counted without cookies; only the page, the site that sent them, phone or computer, language ---------- */
+function hitSheet_() {
+  const ss = sheet_().getParent();
+  let sh = ss.getSheetByName('Heimsóknir');
+  if (!sh) {
+    sh = ss.insertSheet('Heimsóknir');
+    sh.appendRow(['Hvenær', 'Síða', 'Kom frá', 'Tæki', 'Mál']);
+    sh.setFrozenRows(1); sh.getRange('A1:E1').setFontWeight('bold');
+  }
+  return sh;
+}
+function hit_(d) {
+  const page = clean_(d.p, 80).replace(/[^\w\/\-]/g, '');
+  if (!page || page[0] !== '/') return { ok: false };
+  const ref = clean_(d.r, 80).toLowerCase().replace(/[^a-z0-9.\-]/g, '');
+  const props = PropertiesService.getScriptProperties();
+  const today = Utilities.formatDate(new Date(), 'GMT', 'yyyy-MM-dd');
+  const count = props.getProperty('hday') === today ? Number(props.getProperty('hcount') || 0) : 0;
+  if (count >= CONFIG.hitsPerDay) return { ok: true };
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return { ok: true };
+  try {
+    hitSheet_().appendRow([new Date(), page, ref, d.m === 's' ? 'sími' : 'tölva', d.l === 'en' ? 'en' : 'is']);
+    props.setProperties({ hday: today, hcount: String(count + 1) });
+  } finally { lock.releaseLock(); }
+  return { ok: true };
+}
+// the admin's numbers: the last 30 days, totals only (cached 10 min)
+function stats_() {
+  const cache = CacheService.getScriptCache(), hit = cache.get('stats');
+  if (hit) return JSON.parse(hit);
+  const since = Date.now() - 30 * 864e5, days = {}, pages = {}, refs = {}, dev = { 'sími': 0, 'tölva': 0 }, lang = { is: 0, en: 0 };
+  for (let i = 0; i < 30; i++) days[Utilities.formatDate(new Date(Date.now() - i * 864e5), CONFIG.tz, 'yyyy-MM-dd')] = 0;
+  const rows = hitSheet_().getDataRange().getValues().slice(1);
+  let total = 0;
+  rows.forEach(r => {
+    const t = r[0] instanceof Date ? r[0] : new Date(r[0]);
+    if (!(t.getTime() >= since)) return;
+    const day = Utilities.formatDate(t, CONFIG.tz, 'yyyy-MM-dd');
+    if (day in days) days[day]++;
+    total++;
+    const p = String(r[1] || '/'); pages[p] = (pages[p] || 0) + 1;
+    const f = String(r[2] || ''); if (f) refs[f] = (refs[f] || 0) + 1;
+    if (r[3] in dev) dev[r[3]]++;
+    if (r[4] in lang) lang[r[4]]++;
+  });
+  const top = o => Object.keys(o).map(k => [k, o[k]]).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const list = listSheet_().getDataRange().getValues().slice(1).filter(r => !r[3]).length;
+  const out = { ok: true, total, all: rows.length, days: Object.keys(days).sort().map(k => [k, days[k]]), pages: top(pages), refs: top(refs), dev, lang, list };
+  try { cache.put('stats', JSON.stringify(out), 600); } catch (err) { }
+  return out;
 }
 
 /* ---------- helpers ---------- */

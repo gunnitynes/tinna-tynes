@@ -41,6 +41,10 @@
       "show": true
     },
     {
+      "id": "reviews",
+      "show": true
+    },
+    {
       "id": "events",
       "show": true
     },
@@ -187,7 +191,8 @@
     "cue": "Q",
     "heading": "Á *döfinni*",
     "text": "Næstu sýningar og viðburðir.",
-    "empty": "Ekkert á dagskrá í augnablikinu, en það breytist."
+    "empty": "Ekkert á dagskrá í augnablikinu, en það breytist.",
+    "notify": true
   },
   "booking": {
     "cue": "Q",
@@ -211,5 +216,17 @@
     "notice": 24,
     "ahead": 28,
     "meet": true
+  },
+  "gift": {
+    "line": "Gleðileg jól, *Tinna*.",
+    "sub": "Þetta er síðan þín. Hún er tilbúin fyrir allt sem þú átt eftir að gera.",
+    "date": "24 · 12 · 2026",
+    "from": ""
+  },
+  "reviews": {
+    "cue": "",
+    "heading": "Umsagnir",
+    "intro": "",
+    "items": []
   }
 }

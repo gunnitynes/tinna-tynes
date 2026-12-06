@@ -6,9 +6,15 @@
 <title>Tinna Tynes</title>
 <meta name="description" content="Tinna Tynes — sviðshöfundur.">
 <meta name="robots" content="noindex">
-<meta property="og:title" content="Tinna Tynes">
+<meta property="og:title" content="Tinna Tynes — sviðshöfundur">
+<meta property="og:description" content="Tinna Tynes er sviðshöfundur sem skrifar, leikstýrir og býr til sviðsverk.">
 <meta property="og:type" content="website">
-<meta property="og:image" content="">
+<meta property="og:url" content="https://tinnatynes.com/">
+<meta property="og:image" content="https://tinnatynes.com/img/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Tinna Tynes — sviðshöfundur, Reykjavík">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0c0a09">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
@@ -29,6 +35,18 @@
 <body class="is-loading">
 
 <!-- Loader: house lights down, curtain up -->
+<!-- a Christmas greeting, only for the link tinnatynes.com/jol (?jol); the words come from data/site.json → gift -->
+<div class="gift" id="gift" role="dialog" aria-label="Kveðja">
+  <div class="gift__snow" aria-hidden="true"></div>
+  <div class="gift__in">
+    <p class="gift__date mono" id="giftDate">24 · 12 · 2026</p>
+    <h2 class="gift__line" id="giftLine">Gleðileg jól, <em>Tinna</em>.</h2>
+    <p class="gift__sub" id="giftSub">Þetta er síðan þín.</p>
+    <button class="hero__go gift__open" id="giftOpen" type="button"><span>Opna</span><i>→</i></button>
+    <p class="gift__from mono" id="giftFrom"></p>
+  </div>
+</div>
+<script>if (/[?&]jol(&|=|$)/.test(location.search) && !/[?&]preview/.test(location.search)) document.documentElement.classList.add('has-gift');</script>
 <div id="loader" aria-hidden="true">
   <div class="curtain curtain--l"></div>
   <div class="curtain curtain--r"></div>
@@ -79,7 +97,7 @@
     <div class="journey" id="journey" aria-hidden="true"></div>
     <div class="hero__foot">
       <div class="hero__meta mono"><span id="role"></span><span class="sep">/</span><span id="place"></span></div>
-      <span class="hero__hint mono" aria-hidden="true">Skrunaðu ↓ eða smelltu</span>
+      <span class="hero__mid"><span class="hero__hint mono" aria-hidden="true">Skrunaðu ↓ eða smelltu</span><button class="hero__skip mono" id="skip" type="button">Sleppa <i aria-hidden="true">↓</i></button></span>
       <a class="hero__go" href="#contact" data-link><span>Hafðu samband</span><i>→</i></a>
     </div>
   </section>
@@ -98,6 +116,7 @@
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/SplitText.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.3.15/dist/lenis.min.js"></script>
 <!-- modules run in order, after the page: the journey (three.js) first, then the site -->
+<script src="js/common.js"></script>
 <script src="js/collage.js"></script>
 <script type="module" src="js/journey.js"></script>
 <script type="module" src="js/site.js"></script>

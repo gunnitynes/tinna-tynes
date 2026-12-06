@@ -197,3 +197,31 @@ dialog h3 { font: 400 28px/1 var(--serif); margin: 0 0 14px; }
 .pg-pick__i { position: relative; aspect-ratio: 1; border-radius: 6px; background: #222 center / cover no-repeat; border: 2px solid transparent; opacity: .45; transition: opacity .2s, border-color .2s; }
 .pg-pick__i.on { opacity: 1; border-color: var(--accent, #ff5a36); }
 .pg-pick__i[data-n]:not([data-n=""])::after { content: attr(data-n); position: absolute; top: 3px; left: 3px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--accent, #ff5a36); color: #000; font: 600 11px/18px system-ui; text-align: center; }
+
+/* English editing mode */
+.seg[hidden] { display: none; }
+.en-tag { font-style: normal; font-family: var(--mono); font-size: 10px; letter-spacing: .08em; color: var(--accent); border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 6px; vertical-align: 1px; }
+.f--en input, .f--en textarea { border-color: color-mix(in srgb, var(--accent) 45%, var(--rule)); }
+
+/* Tölfræði */
+.stats__big { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 4px 0 18px; }
+.stats__big div { background: var(--s2); border: 1px solid var(--rule); border-radius: 12px; padding: 14px; }
+.stats__big b { display: block; font-size: 30px; font-weight: 500; line-height: 1; }
+.stats__big span { display: block; margin-top: 6px; font-size: 12px; color: var(--dim); }
+.stats__chart { display: flex; align-items: flex-end; gap: 3px; height: 120px; padding: 0 2px; border-bottom: 1px solid var(--rule); }
+.stats__chart i { flex: 1; background: var(--accent); border-radius: 3px 3px 0 0; opacity: .85; min-height: 2px; }
+.stats__chart i:hover { opacity: 1; }
+.stats__axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--dim); margin: 6px 0 18px; }
+.stats__rows div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--rule); font-size: 14px; }
+.stats__rows div:last-child { border-bottom: 0; }
+
+/* the guided tour */
+.tour { position: fixed; inset: 0; z-index: 200; }
+.tour__hole { position: fixed; border-radius: 12px; box-shadow: 0 0 0 9999px rgba(8,6,5,.72); outline: 2px solid var(--accent); transition: left .35s, top .35s, width .35s, height .35s; pointer-events: none; }
+.tour__card { position: fixed; width: min(340px, calc(100vw - 24px)); background: var(--s1); border: 1px solid var(--rule); border-radius: 16px; padding: 18px 18px 14px; box-shadow: 0 24px 60px rgba(0,0,0,.5); transition: left .35s, top .35s; }
+.tour__card h3 { font-family: var(--serif); font-weight: 400; font-size: 28px; margin: 2px 0 8px; line-height: 1.05; }
+.tour__card p { margin: 0 0 14px; line-height: 1.5; font-size: 14px; color: color-mix(in srgb, var(--paper) 82%, transparent); }
+.tour__card em { font-family: var(--serif); font-size: 1.1em; color: var(--paper); }
+.tour__card .tour__n { font-size: 11px; letter-spacing: .12em; color: var(--accent); margin: 0; }
+.tour__btns { display: flex; gap: 8px; align-items: center; }
+.tour__skip { background: none; border-color: transparent; color: var(--dim); }

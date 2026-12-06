@@ -18,11 +18,16 @@
   const at = s => Date.parse(String(s) + (/[zZ]|[+-]\d\d:?\d\d$/.test(String(s)) ? '' : 'Z'));   // Iceland: UTC
   const NU = (() => { const t = Q.get('nu') ? at(Q.get('nu')) : NaN; return isFinite(t) ? t - Date.now() : 0; })();
   const now = () => Date.now() + NU;
-  const DAYS = ['sunnudagur', 'mánudagur', 'þriðjudagur', 'miðvikudagur', 'fimmtudagur', 'föstudagur', 'laugardagur'];
-  const MONTHS = ['janúar', 'febrúar', 'mars', 'apríl', 'maí', 'júní', 'júlí', 'ágúst', 'september', 'október', 'nóvember', 'desember'];
-  const when = ms => { const d = new Date(ms); return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()}. ${MONTHS[d.getUTCMonth()]} · kl. ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
-  const seatsText = n => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'sæti laust' : 'sæti laus'}`;
+  const DAYS_IS = ['sunnudagur', 'mánudagur', 'þriðjudagur', 'miðvikudagur', 'fimmtudagur', 'föstudagur', 'laugardagur'];
+  const MONTHS_IS = ['janúar', 'febrúar', 'mars', 'apríl', 'maí', 'júní', 'júlí', 'ágúst', 'september', 'október', 'nóvember', 'desember'];
+  const DAYS_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const when = ms => { const d = new Date(ms), t = `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+    return LANG === 'en' ? `${DAYS_EN[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS_EN[d.getUTCMonth()]} · ${t}` : `${DAYS_IS[d.getUTCDay()]} ${d.getUTCDate()}. ${MONTHS_IS[d.getUTCMonth()]} · kl. ${t}`; };
+  const seatsText = n => LANG === 'en' ? `${n} seat${n === 1 ? '' : 's'} left` : `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'sæti laust' : 'sæti laus'}`;
   let DATA = null, WORK = null, SLUG = Q.get('v') || '', born = Date.now();
+  let LANG = 'is';
+  const T = (is, en) => (LANG === 'en' && en != null ? en : is);
 
   function theme(d) {
     const th = d.theme || {}, root = document.documentElement.style;
@@ -34,7 +39,12 @@
     $('meta[name=robots]').content = (d.meta || {}).indexable ? 'index,follow' : 'noindex';
   }
 
+  let FORCE_LANG = null;
   function render(d) {
+    LANG = FORCE_LANG || (window.TTC ? TTC.pickLang(d) : 'is');
+    if (window.TTC) d = TTC.localize(d, LANG);
+    document.documentElement.lang = LANG;
+    $('#homeFoot').textContent = T('← Á vefinn', '← To the site'); $('.pg-bar .mono').textContent = T('Leikskrá', 'Programme');
     DATA = d; theme(d);
     const h = d.hero || {}, name = `${h.first || ''} ${h.last || ''}`.trim() || 'Tinna Tynes';
     $('#home').textContent = name; $('#pgYear').textContent = `© ${new Date().getFullYear()} ${name}`;
@@ -42,42 +52,47 @@
     WORK = works.find(i => progSlug(i) === SLUG) || null;
     const pg = $('#pg');
     if (!WORK) {
-      document.title = `Leikskrár — ${name}`;
-      pg.innerHTML = `<section class="pg-cover pg-cover--list"><p class="mono pg-kicker">Leikskrár</p>
-        <h1 class="pg-title">${works.length ? 'Veldu <em>sýningu</em>' : 'Engin <em>leikskrá</em> hér'}</h1>
-        ${works.length ? `<ul class="pg-index">${works.filter(i => !i.hidden).map(i => `<li><a href="?v=${encodeURIComponent(progSlug(i))}"><span class="mono">${esc(i.year)}</span><b>${rich(i.title)}</b><i>→</i></a></li>`).join('')}</ul>` : `<p class="pg-lead"><a class="pg-link" href="../">Á vefinn →</a></p>`}</section>`;
+      document.title = `${T('Leikskrár', 'Programmes')} — ${name}`;
+      pg.innerHTML = `<section class="pg-cover pg-cover--list"><p class="mono pg-kicker">${T('Leikskrár', 'Programmes')}</p>
+        <h1 class="pg-title">${works.length ? T('Veldu <em>sýningu</em>', 'Choose a <em>show</em>') : T('Engin <em>leikskrá</em> hér', 'No <em>programme</em> here')}</h1>
+        ${works.length ? `<ul class="pg-index">${works.filter(i => !i.hidden).map(i => `<li><a href="?v=${encodeURIComponent(progSlug(i))}"><span class="mono">${esc(i.year)}</span><b>${rich(i.title)}</b><i>→</i></a></li>`).join('')}</ul>` : `<p class="pg-lead"><a class="pg-link" href="../">${T('Á vefinn', 'To the site')} →</a></p>`}</section>`;
       return;
     }
     const w = WORK, p = w.programme || {};
-    document.title = `${plain(w.title)} — Leikskrá — ${name}`;
-    $('meta[property="og:title"]').content = `${plain(w.title)} — leikskrá`;
+    document.title = `${plain(w.title)} — ${T('Leikskrá', 'Programme')} — ${name}`;
+    $('meta[property="og:title"]').content = `${plain(w.title)} — ${T('leikskrá', 'programme')}`;
+    if (window.TTC) TTC.count(scriptUrl(d), '/leikskra/' + SLUG);
     // pictures saved by the admin are paths from the site's root; this page lives one folder down
     const photos = (p.photos || []).filter(Boolean).map(s => /^(https?:|data:|\/)/.test(s) ? s : '../' + s);
     if (photos[0]) $('meta[property="og:image"]').content = new URL(photos[0], location.href).href;
     const credits = (p.credits || []).filter(c => c && (c.role || c.name));
+    const vid = w.video && window.TTC ? TTC.video(w.video) : null;
+    const revs = (((d.reviews || {}).items) || []).filter(r => r && String(r.quote || '').trim() && r.work && slug(r.work) === slug(w.title));
     pg.innerHTML = `
       <section class="pg-cover">
-        <p class="mono pg-kicker"><span>Leikskrá</span>${w.year ? `<span>${esc(w.year)}</span>` : ''}</p>
+        <p class="mono pg-kicker"><span>${T('Leikskrá', 'Programme')}</span>${w.year ? `<span>${esc(w.year)}</span>` : ''}</p>
         <h1 class="pg-title">${rich(w.title)}</h1>
         <p class="pg-sub">${[w.place].filter(Boolean).map(esc).join(' · ')}</p>
         <div class="pg-next" id="pgNext"></div>
-        <a class="pg-down mono" href="#texti">Lesa ↓</a>
+        <a class="pg-down mono" href="#texti">${T('Lesa', 'Read')} ↓</a>
       </section>
       ${p.text ? `<section class="pg-text" id="texti">${paras(p.text)}</section>` : '<span id="texti"></span>'}
+      ${vid ? `<section class="pg-video">${vid.file ? `<video src="${esc(vid.file)}" controls playsinline preload="metadata"></video>` : `<iframe src="${esc(vid.src)}" loading="lazy" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen title="${esc(plain(w.title))}"></iframe>`}</section>` : ''}
       ${photos.length ? `<section class="pg-photos">${photos.map((s, k) => `<figure class="pg-ph pg-ph--${k % 3}"><img src="${esc(s)}" alt="" loading="lazy"></figure>`).join('')}</section>` : ''}
-      ${credits.length ? `<section class="pg-credits"><h2 class="pg-h2">Aðstandendur</h2>
+      ${revs.length ? `<section class="pg-revs"><h2 class="pg-h2">${T('Umsagnir', 'Reviews')}</h2>${revs.map(r => `<figure class="pg-rev"><blockquote>${rich(r.quote)}</blockquote><figcaption class="mono">${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">— ${esc(r.source || '')} ↗</a>` : `— ${esc(r.source || '')}`}</figcaption></figure>`).join('')}</section>` : ''}
+      ${credits.length ? `<section class="pg-credits"><h2 class="pg-h2">${T('Aðstandendur', 'Credits')}</h2>
         <ol class="pg-roll">${credits.map(c => `<li><span class="mono">${esc(c.role)}</span><b>${esc(c.name)}</b></li>`).join('')}</ol></section>` : ''}
-      ${w.link ? `<p class="pg-more"><a class="pill" href="${esc(w.link)}" target="_blank" rel="noopener">Nánar um verkið ↗</a></p>` : ''}
+      ${w.link ? `<p class="pg-more"><a class="pill" href="${esc(w.link)}" target="_blank" rel="noopener">${T('Nánar um verkið', 'More about the work')} ↗</a></p>` : ''}
       ${scriptUrl(d) && p.guestbook !== false ? `<section class="pg-gb" id="gestabok">
-        <h2 class="pg-h2">Orð úr <em>salnum</em></h2>
-        <p class="pg-gb__intro">${esc(p.guestbookText || 'Hvað situr eftir? Orð, mynd í huganum, spurning — skildu það eftir hér.')}</p>
+        <h2 class="pg-h2">${T('Orð úr <em>salnum</em>', 'Words from the <em>audience</em>')}</h2>
+        <p class="pg-gb__intro">${esc(p.guestbookText || T('Hvað situr eftir? Orð, mynd í huganum, spurning — skildu það eftir hér.', 'What stays with you? A word, an image, a question — leave it here.'))}</p>
         <form class="pg-gb__form" id="gbForm" novalidate>
-          <label class="pg-gb__words"><span class="mono">Orðin þín</span><textarea name="words" rows="3" maxlength="400" required></textarea></label>
-          <label><span class="mono">Nafn <em>(má sleppa)</em></span><input name="name" maxlength="60" autocomplete="name"></label>
+          <label class="pg-gb__words"><span class="mono">${T('Orðin þín', 'Your words')}</span><textarea name="words" rows="3" maxlength="400" required></textarea></label>
+          <label><span class="mono">${T('Nafn', 'Name')} <em>(${T('má sleppa', 'optional')})</em></span><input name="name" maxlength="60" autocomplete="name"></label>
           <input name="website" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
-          <div class="pg-gb__row"><button class="pill" type="submit">Skilja eftir</button><p class="pg-gb__msg mono" aria-live="polite"></p></div>
+          <div class="pg-gb__row"><button class="pill" type="submit">${T('Skilja eftir', 'Leave it')}</button><p class="pg-gb__msg mono" aria-live="polite"></p></div>
         </form>
-        <div class="pg-wall" id="gbWall"><p class="mono pg-gb__wait">Sæki orðin…</p></div>
+        <div class="pg-wall" id="gbWall"><p class="mono pg-gb__wait">${T('Sæki orðin…', 'Loading…')}</p></div>
       </section>` : ''}`;
     reveal(); nextShow(); guestbook();
     if (location.hash) { const t = document.getElementById(location.hash.slice(1)); if (t) setTimeout(() => t.scrollIntoView(), 60); }
@@ -98,11 +113,11 @@
         .sort((a, b) => at(a.start) - at(b.start));
       if (!mine.length) return;
       const e = mine[0], live = at(e.start) <= now();
-      const left = e.seats > 0 ? (e.left > 0 ? seatsText(e.left) : 'Uppselt') : '';
-      box.innerHTML = `<span class="mono pg-next__k">${live ? '● Í gangi núna' : mine.length > 1 ? `Næsta sýning · ${mine.length} á dagskrá` : 'Næsta sýning'}</span>
+      const left = e.seats > 0 ? (e.left > 0 ? seatsText(e.left) : T('Uppselt', 'Sold out')) : '';
+      box.innerHTML = `<span class="mono pg-next__k">${live ? T('● Í gangi núna', '● On now') : mine.length > 1 ? T(`Næsta sýning · ${mine.length} á dagskrá`, `Next show · ${mine.length} scheduled`) : T('Næsta sýning', 'Next show')}</span>
         <span class="pg-next__when">${when(at(e.start))}</span>
         <span class="mono pg-next__meta">${[e.place, left].filter(Boolean).map(esc).join(' · ')}</span>
-        ${!live && e.seats > 0 && e.left > 0 ? `<a class="pill pg-next__go" href="../#events">Taka frá sæti →</a>` : ''}`;
+        ${!live && e.seats > 0 && e.left > 0 ? `<a class="pill pg-next__go" href="../#events">${T('Taka frá sæti', 'Reserve seats')} →</a>` : ''}`;
       box.classList.add('in');
     }).catch(() => { });
   }
@@ -111,7 +126,7 @@
   function guestbook() {
     const src = scriptUrl(DATA), wall = $('#gbWall'), f = $('#gbForm'); if (!src || !wall) return;
     const draw = list => {
-      if (!list.length) { wall.innerHTML = `<p class="pg-gb__none">Veggurinn er enn auður. Þín orð geta orðið þau fyrstu.</p>`; return; }
+      if (!list.length) { wall.innerHTML = `<p class="pg-gb__none">${T('Veggurinn er enn auður. Þín orð geta orðið þau fyrstu.', 'The wall is still empty. Your words could be the first.')}</p>`; return; }
       wall.innerHTML = list.map((e, k) => {
         const n = String(e.words).length, size = n < 40 ? 'xl' : n < 110 ? 'l' : n < 220 ? 'm' : 's';
         return `<figure class="gb gb--${size}${k < 3 ? ' gb--new' : ''}"><blockquote>${esc(e.words)}</blockquote>${e.name ? `<figcaption class="mono">${esc(e.name)}</figcaption>` : ''}</figure>`;
@@ -121,22 +136,22 @@
     };
     let entries = [];
     fetch(`${src}?a=guestbook&w=${encodeURIComponent(SLUG)}`).then(r => r.json()).then(j => { entries = j && j.ok ? j.entries : []; draw(entries); })
-      .catch(() => { wall.innerHTML = '<p class="mono pg-gb__wait">Gat ekki sótt orðin núna.</p>'; });
+      .catch(() => { wall.innerHTML = `<p class="mono pg-gb__wait">${T('Gat ekki sótt orðin núna.', 'Could not load the words right now.')}</p>`; });
     f.addEventListener('submit', async ev => {
       ev.preventDefault();
       const v = Object.fromEntries(new FormData(f)), msg = $('.pg-gb__msg', f), btn = $('button', f);
       const say = (t, c = '') => { msg.textContent = t; msg.className = 'pg-gb__msg mono ' + c; };
-      if (!v.words.trim()) return say('Skrifaðu eitthvað fyrst.', 'is-err');
-      if (PREVIEW) return say('Forskoðun: ekkert sent.', 'is-err');
+      if (!v.words.trim()) return say(T('Skrifaðu eitthvað fyrst.', 'Write something first.'), 'is-err');
+      if (PREVIEW) return say(T('Forskoðun: ekkert sent.', 'Preview: nothing sent.'), 'is-err');
       btn.disabled = true; say('Sendi…');
       try {
         const r = await fetch(src, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ a: 'guest', w: SLUG, words: v.words, name: v.name, website: v.website, t: Date.now() - born }) });
         const j = await r.json();
         if (!j.ok) throw new Error(j.error);
         entries = [{ words: v.words.trim(), name: v.name.trim() }, ...entries]; draw(entries);
-        f.reset(); say('Takk. Orðin þín eru komin á vegginn.', 'is-ok');
+        f.reset(); say(T('Takk. Orðin þín eru komin á vegginn.', 'Thank you. Your words are on the wall.'), 'is-ok');
         const first = $('.gb', wall); if (first) first.classList.add('gb--mine');
-      } catch (err) { say(err && err.message === 'busy' ? 'Mikið álag — reyndu aftur á eftir.' : 'Það tókst ekki að senda. Reyndu aftur.', 'is-err'); }
+      } catch (err) { say(err && err.message === 'busy' ? T('Mikið álag — reyndu aftur á eftir.', 'Busy right now — try again later.') : T('Það tókst ekki að senda. Reyndu aftur.', 'That did not go through. Try again.'), 'is-err'); }
       btn.disabled = false;
     });
   }
@@ -145,11 +160,12 @@
     addEventListener('message', e => {
       if (e.origin !== location.origin || !e.data || e.data.type !== 'tt:draft' || !e.data.data) return;
       if (e.data.v) SLUG = e.data.v;
+      FORCE_LANG = e.data.lang === 'en' ? 'en' : null;
       const y = scrollY; render(e.data.data); requestAnimationFrame(() => scrollTo(0, y));
     });
     parent.postMessage({ type: 'tt:ready' }, location.origin);
   } else {
     fetch('../data/site.json', { cache: 'no-store' }).then(r => r.json()).then(render)
-      .catch(() => { $('#pg').innerHTML = '<p class="pg-wait mono">Gat ekki opnað leikskrána.</p>'; });
+      .catch(() => { $('#pg').innerHTML = '<p class="pg-wait mono">Gat ekki opnað leikskrána. / Could not open the programme.</p>'; });
   }
 })();

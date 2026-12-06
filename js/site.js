@@ -14,8 +14,11 @@
   if (hasGsap) gsap.registerPlugin(ScrollTrigger, SplitText);
 
   let DATA = null, lenis = null, ctx = null, booted = false, journey = null, HERO_ST = null, LAND_ST = null;
+  // the site speaks Icelandic, or English when that is switched on and chosen (js/common.js)
+  let LANG = 'is';
+  const T = (is, en) => (LANG === 'en' && en != null ? en : is);
 
-  const NAMES = { about: 'about', work: 'work', gallery: 'gallery', events: 'events', booking: 'booking', quote: null, contact: 'contact' };
+  const NAMES = { about: 'about', work: 'work', reviews: 'reviews', gallery: 'gallery', events: 'events', booking: 'booking', quote: null, contact: 'contact' };
   const ICONS = {
     instagram: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r=".9" fill="currentColor" stroke="none"/></svg>',
     tiktok: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.6 3c.4 2.2 1.8 3.7 4 3.9v3.2a7 7 0 0 1-4-1.3v6.3a5.9 5.9 0 1 1-5.9-5.9h.6v3.3a2.7 2.7 0 1 0 2.1 2.6V3z"/></svg>',
@@ -66,8 +69,13 @@
     const t = slug(e.title);
     return ps.filter(p => t === p || t.startsWith(p + '-')).sort((a, b) => b.length - a.length)[0] || '';
   };
-  const MONTHS = ['jan', 'feb', 'mar', 'apr', 'maí', 'jún', 'júl', 'ágú', 'sep', 'okt', 'nóv', 'des'];
-  const DAYS = ['sun', 'mán', 'þri', 'mið', 'fim', 'fös', 'lau'];
+  const WORDS = {
+    is: { MONTHS: ['jan', 'feb', 'mar', 'apr', 'maí', 'jún', 'júl', 'ágú', 'sep', 'okt', 'nóv', 'des'], DAYS: ['sun', 'mán', 'þri', 'mið', 'fim', 'fös', 'lau'],
+      DAYS_LONG: ['sunnudagur', 'mánudagur', 'þriðjudagur', 'miðvikudagur', 'fimmtudagur', 'föstudagur', 'laugardagur'], MONTHS_LONG: ['janúar', 'febrúar', 'mars', 'apríl', 'maí', 'júní', 'júlí', 'ágúst', 'september', 'október', 'nóvember', 'desember'] },
+    en: { MONTHS: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], DAYS: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+      DAYS_LONG: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MONTHS_LONG: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] },
+  };
+  let { MONTHS, DAYS, DAYS_LONG, MONTHS_LONG } = WORDS.is;
 
   /* ── landing ──────────────────────────────────────────
      The journey ends on a copy of the first section's top (its cue and heading), drawn from
@@ -129,8 +137,13 @@
   }
 
   /* ── render ─────────────────────────────────────────── */
+  let FORCE_LANG = null;   // the admin's preview says which language it is editing
   function render(d) {
+    LANG = FORCE_LANG || (window.TTC ? TTC.pickLang(d) : 'is');
+    if (window.TTC) d = TTC.localize(d, LANG);
+    ({ MONTHS, DAYS, DAYS_LONG, MONTHS_LONG } = WORDS[LANG]);
     DATA = d;
+    staticWords(d);
     const th = d.theme || {};
     const root = document.documentElement.style;
     if (th.accent) root.setProperty('--accent', th.accent);
@@ -147,7 +160,7 @@
     $('meta[name=robots]').content = m.indexable ? 'index,follow' : 'noindex';
     $('meta[property="og:title"]').content = document.title;
     if (m.shareImage) $('meta[property="og:image"]').content = m.shareImage;
-    document.documentElement.lang = m.lang || 'is';
+    document.documentElement.lang = LANG === 'en' ? 'en' : (m.lang || 'is');
 
     const h = d.hero || {};
     const fullName = `${h.first || ''} ${h.last || ''}`.trim();
@@ -156,7 +169,7 @@
     $('#role').textContent = h.role || '';
     $('#place').textContent = h.place || '';
     $('.hero__meta .sep').style.display = h.role && h.place ? '' : 'none';
-    const tags = (h.marquee && h.marquee.length ? h.marquee : [h.role, 'Skrif', 'Leikstjórn', 'Búningar', 'Sviðslistir']).filter(Boolean);
+    const tags = (h.marquee && h.marquee.length ? h.marquee : [h.role, ...T(['Skrif', 'Leikstjórn', 'Búningar', 'Sviðslistir'], ['Writing', 'Directing', 'Costume', 'Theatre'])]).filter(Boolean);
     const run = tags.map(t => `<span>${esc(t)}</span>`).join('');
 
     // the opening journey is built from the same words
@@ -219,6 +232,27 @@
     $('#year').textContent = new Date().getFullYear();
   }
 
+  // words that live in index.html (the opening, the bar, the footer), and the switch between languages
+  function staticWords(d) {
+    const set = (sel, is, en, attr) => { const el = $(sel); if (!el) return; const v = T(is, en); attr ? el.setAttribute(attr, v) : (el.textContent = v); };
+    set('.hero__hint', 'Skrunaðu ↓ eða smelltu', 'Scroll ↓ or click');
+    const sk = $('#skip'); if (sk) sk.firstChild.data = T('Sleppa ', 'Skip ');
+    const go = $('.hero__foot .hero__go span'); if (go) go.textContent = String((d.contact || {}).heading || T('Hafðu samband', 'Get in touch')).replace(/\*/g, '');
+    set('.bar__mark', 'Efst á síðu', 'Top of page', 'aria-label');
+    set('#menuBtn', 'Valmynd', 'Menu', 'aria-label');
+    set('.foot__row a[href="#top"]', 'Upp ↑', 'Up ↑');
+    const on = !!(DATA.meta && DATA.meta.english) && !PREVIEW;
+    let sw = $('#langBtn');
+    if (on && !sw) { sw = document.createElement('a'); sw.id = 'langBtn'; sw.className = 'bar__lang mono'; $('.bar').insertBefore(sw, $('#menuBtn')); }
+    if (sw) {
+      sw.hidden = !on;
+      const other = LANG === 'en' ? 'is' : 'en';
+      sw.textContent = other === 'en' ? 'EN' : 'ÍS'; sw.href = '?lang=' + other; sw.setAttribute('hreflang', other);
+      sw.setAttribute('aria-label', other === 'en' ? 'English' : 'Íslenska');
+      sw.onclick = e => { e.preventDefault(); if (window.TTC) TTC.setLang(other); location.href = location.pathname + '?lang=' + other; };
+    }
+  }
+
   // words that light up as you read; *stars* become italic accent
   const readWords = t => { let on = false; return String(t).split(/\s+/).filter(Boolean).map(w => { const o = w.startsWith('*'), c = w.endsWith('*') && w.length > 1; if (o) on = true; const x = `<span class="word${on ? ' is-lean' : ''}">${esc(w.replace(/\*/g, ''))}</span>`; if (c) on = false; return x; }).join(' '); };
 
@@ -238,28 +272,31 @@
           <div class="about__body" data-fade>${paras(a.body)}</div>
           ${facts ? `<ul class="facts" data-stagger>${facts}</ul>` : ''}
         </div>
-        ${a.cv !== false && scriptUrl(DATA) ? `<div class="about__cv" data-fade><button type="button" class="pill cvbtn" data-cv><span>${esc(a.cvLabel || 'Ferilskrá')}</span><i class="mono">PDF ↓</i></button></div>` : ''}
+        ${(a.cv !== false && scriptUrl(DATA)) || a.kit !== false ? `<div class="about__cv" data-fade>${a.cv !== false && scriptUrl(DATA) ? `<button type="button" class="pill cvbtn" data-cv><span>${esc(a.cvLabel || T('Ferilskrá', 'CV'))}</span><i class="mono">PDF ↓</i></button>` : ''}${a.kit !== false ? `<a class="pill cvbtn" href="kynning/${LANG === 'en' ? '?lang=en' : ''}"><span>${esc(a.kitLabel || T('Kynning', 'Press kit'))}</span><i class="mono">A4 ↗</i></a>` : ''}</div>` : ''}
       </section>`;
     },
     work(w) {
       // what the link leads to, in a word
-      const goWord = u => /spotify|podcast|soundcloud|anchor\.fm|apple\.com\/.*podcast/i.test(u) ? 'Hlusta' : /youtu|vimeo|tiktok/i.test(u) ? 'Horfa' : /\.pdf($|\?)/i.test(u) ? 'Lesa' : /instagram/i.test(u) ? 'Myndir' : 'Skoða';
+      const goWord = u => /spotify|podcast|soundcloud|anchor\.fm|apple\.com\/.*podcast/i.test(u) ? T('Hlusta', 'Listen') : /youtu|vimeo|tiktok/i.test(u) ? T('Horfa', 'Watch') : /\.pdf($|\?)/i.test(u) ? T('Lesa', 'Read') : /instagram/i.test(u) ? T('Myndir', 'Photos') : T('Skoða', 'View');
       const items = (w.items || []).filter(i => i.title && !i.hidden);
       if (!items.length) return '';
+      // her showreel, if she has one: it plays right here
+      const reel = w.reel && window.TTC && TTC.video(w.reel) ? `<a class="pill work__reel" href="${esc(w.reel)}" data-video data-fade><span class="work__play" aria-hidden="true">▶</span> ${esc(w.reelLabel || T('Sýnishorn', 'Showreel'))}</a>` : '';
       const rows = items.map(i => {
-        const prog = i.programme && i.programme.on, href = prog ? progUrl(progSlug(i)) : i.link;
+        const prog = i.programme && i.programme.on, vid = !prog && i.video && window.TTC && TTC.video(i.video);
+        const href = prog ? progUrl(progSlug(i)) : vid ? i.video : i.link;
         const plainT = esc(String(i.title).replace(/\*/g, ''));
         const runOne = `<span>${plainT}</span><i>${esc(i.role || i.year || '')}</i>`;
         const inner = `<span class="work__year">${esc(i.year)}</span>
           <span class="work__title">${rich(i.title)}</span>
           <span class="work__meta"><span class="work__role">${esc(i.role)}</span><span class="work__place">${esc(i.place)}</span></span>
-          ${href ? `<span class="work__go" data-magnet><span class="work__golabel">${esc(prog ? 'Leikskrá' : goWord(i.link))}</span><span class="work__gocirc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></span></span>` : '<span></span>'}
+          ${href ? `<span class="work__go" data-magnet><span class="work__golabel">${esc(prog ? T('Leikskrá', 'Programme') : vid ? T('Horfa', 'Watch') : goWord(i.link))}</span><span class="work__gocirc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></span></span>` : '<span></span>'}
           <span class="work__run" aria-hidden="true"><span class="work__runin">${runOne.repeat(6)}</span></span>`;
-        return `<li class="work__row">${href ? `<a href="${esc(href)}"${prog ? '' : ' target="_blank" rel="noopener"'}>${inner}</a>` : `<div>${inner}</div>`}</li>`;
+        return `<li class="work__row">${href ? `<a href="${esc(href)}"${prog ? '' : vid ? ' data-video' : ' target="_blank" rel="noopener"'}>${inner}</a>` : `<div>${inner}</div>`}</li>`;
       }).join('');
       return `<section class="sec" id="work" data-sec>
         ${cueHtml(w, 'Q2')}
-        <div class="work__head"><h2 class="h2" data-split>${rich(w.heading || '')}</h2>${w.intro ? `<p class="work__intro work__intro--line" data-fade>${esc(w.intro)}</p>` : ''}</div>
+        <div class="work__head"><h2 class="h2" data-split>${rich(w.heading || '')}</h2>${w.intro || reel ? `<div class="work__side">${w.intro ? `<p class="work__intro work__intro--line" data-fade>${esc(w.intro)}</p>` : ''}${reel}</div>` : ''}</div>
         <ul class="work__list" data-stagger>${rows}</ul>
       </section>`;
     },
@@ -289,8 +326,22 @@
         <figcaption class="mono"><span><span class="n">${String(k + 1).padStart(2, '0')}</span> ${esc(i.caption || '')}</span><span>${esc(i.credit ? '© ' + i.credit : '')}</span></figcaption></figure>`).join('');
       return `<section class="sec gal" id="gallery" data-sec>
         ${cueHtml(g, 'Q3')}
-        <div class="gal__head"><h2 class="h2" data-split>${rich(g.heading || '')}</h2><div class="gal__side"><div class="gal__count"><b id="galN">01</b> / ${String(items.length).padStart(2, '0')}</div><div class="gal__nav"><button type="button" class="gal__prev" aria-label="Fyrri mynd">←</button><button type="button" class="gal__next" aria-label="Næsta mynd">→</button></div></div></div>
+        <div class="gal__head"><h2 class="h2" data-split>${rich(g.heading || '')}</h2><div class="gal__side"><div class="gal__count"><b id="galN">01</b> / ${String(items.length).padStart(2, '0')}</div><div class="gal__nav"><button type="button" class="gal__prev" aria-label="${T('Fyrri mynd', 'Previous')}">←</button><button type="button" class="gal__next" aria-label="${T('Næsta mynd', 'Next')}">→</button></div></div></div>
         <div class="gal__track" id="galTrack">${figs}</div>
+      </section>`;
+    },
+    reviews(r) {
+      const items = (r.items || []).filter(x => x && String(x.quote || '').trim());
+      if (!items.length) return '';
+      return `<section class="sec rev" id="reviews" data-sec>
+        ${cueHtml(r, 'Q')}
+        <div class="work__head"><h2 class="h2" data-split>${rich(r.heading || '')}</h2>${r.intro ? `<p class="work__intro work__intro--line" data-fade>${esc(r.intro)}</p>` : ''}</div>
+        <ul class="rev__list">${items.map((x, k) => {
+          const who = esc(x.source || ''), work = x.work ? `<span class="rev__work"> · ${esc(String(x.work).replace(/\*/g, ''))}</span>` : '';
+          return `<li class="rev__item${k % 2 ? ' rev__item--r' : ''}${String(x.quote).length < 90 ? ' rev__item--big' : ''}" data-fade>
+            <blockquote class="rev__q"><span class="rev__mark" aria-hidden="true">“</span>${rich(x.quote)}</blockquote>
+            <p class="rev__by mono">${x.link ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">— ${who} ↗</a>` : `— ${who}`}${work}</p></li>`;
+        }).join('')}</ul>
       </section>`;
     },
     events(ev, d) {
@@ -299,7 +350,14 @@
       return `<section class="sec" id="events" data-sec>
         ${cueHtml(ev, 'Q')}
         <div class="work__head"><h2 class="h2" data-split>${rich(ev.heading || '')}</h2>${ev.text ? `<p class="work__intro work__intro--line" data-fade>${esc(ev.text)}</p>` : ''}</div>
-        <ol class="ev" id="evList" data-src="${esc(url)}" data-empty="${esc(ev.empty || '')}"><li class="ev__wait mono">Sæki dagskrá…</li></ol>
+        <ol class="ev" id="evList" data-src="${esc(url)}" data-empty="${esc(ev.empty || '')}"><li class="ev__wait mono">${T('Sæki dagskrá…', 'Loading…')}</li></ol>
+        ${ev.notify !== false ? `<form class="notify" id="notify" novalidate data-fade>
+          <p class="notify__t">${rich(ev.notifyText || T('Viltu vita þegar *næsta sýning* kemur á dagskrá?', 'Want to know when the *next show* is announced?'))}</p>
+          <div class="notify__row"><input name="email" type="email" required maxlength="160" autocomplete="email" placeholder="${T('netfangið þitt', 'your email')}" aria-label="${T('Netfang', 'Email')}">
+          <input name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <button class="pill notify__go" type="submit">${T('Láttu mig vita', 'Keep me posted')}</button></div>
+          <p class="notify__msg mono" role="status"></p>
+        </form>` : ''}
       </section>`;
     },
     booking(b, d) {
@@ -309,9 +367,9 @@
       return `<section class="sec" id="booking" data-sec>
         ${cueHtml(b, 'Q')}
         <div class="work__head"><h2 class="h2" data-split>${rich(b.heading || '')}</h2>${b.text ? `<p class="work__intro" data-fade>${esc(b.text)}</p>` : ''}</div>
-        ${own ? `<div class="bk" id="bk" data-src="${esc(script)}" data-alt="${esc(url)}" data-fade><p class="bk__wait mono">Sæki lausa tíma…</p></div>` : embed ? `<div class="book" data-fade><div class="book__bar mono"><span><i></i> Beint í dagatalið mitt</span><a href="${esc(url)}" target="_blank" rel="noopener">Opna í nýjum glugga ↗</a></div>
-          <iframe class="book__frame" data-src="${esc(embed)}" title="${esc(String(b.heading || 'Bókun').replace(/\*/g, ''))}" loading="lazy"></iframe></div>`
-        : `<a class="hero__go book__go" href="${esc(url)}" target="_blank" rel="noopener"><span>${esc(b.button || 'Bóka tíma')}</span><i>→</i></a>`}
+        ${own ? `<div class="bk" id="bk" data-src="${esc(script)}" data-alt="${esc(url)}" data-fade><p class="bk__wait mono">${T('Sæki lausa tíma…', 'Loading times…')}</p></div>` : embed ? `<div class="book" data-fade><div class="book__bar mono"><span><i></i> ${T('Beint í dagatalið mitt', 'Straight into my calendar')}</span><a href="${esc(url)}" target="_blank" rel="noopener">${T('Opna í nýjum glugga', 'Open in a new window')} ↗</a></div>
+          <iframe class="book__frame" data-src="${esc(embed)}" title="${esc(String(b.heading || T('Bókun', 'Booking')).replace(/\*/g, ''))}" loading="lazy"></iframe></div>`
+        : `<a class="hero__go book__go" href="${esc(url)}" target="_blank" rel="noopener"><span>${esc(b.button || T('Bóka tíma', 'Book a time'))}</span><i>→</i></a>`}
       </section>`;
     },
     quote(q) {
@@ -324,7 +382,7 @@
     contact(c) {
       const links = (c.links || []).filter(l => l.label && usableUrl(l.url));
       const pills = [
-        c.email ? `<button class="pill" data-copy="${esc(c.email)}">${ICONS.mail} Afrita netfang</button>` : '',
+        c.email ? `<button class="pill" data-copy="${esc(c.email)}">${ICONS.mail} ${T('Afrita netfang', 'Copy email')}</button>` : '',
         c.phone ? `<a class="pill" href="tel:${esc(c.phone.replace(/\s/g, ''))}">${ICONS.phone} ${esc(c.phone)}</a>` : '',
         ...links.map(l => `<a class="pill" href="${esc(l.url)}" target="_blank" rel="noopener">${iconFor(l.label, l.url)} ${esc(l.label)}</a>`),
       ].join('');
@@ -334,12 +392,12 @@
       const head = `<h2 class="h2" data-split>${rich(c.heading || '')}</h2>`;
       const formOn = c.form !== false && scriptUrl(DATA);
       const form = formOn ? `<form class="cform" id="cform" data-fade novalidate>
-          <label class="cform__f"><span class="mono">Nafn</span><input name="name" required autocomplete="name" maxlength="120"></label>
-          <label class="cform__f"><span class="mono">Netfang</span><input name="email" type="email" required autocomplete="email" maxlength="160"></label>
-          <label class="cform__f cform__wide"><span class="mono">Efni <em>(valfrjálst)</em></span><input name="subject" maxlength="160"></label>
-          <label class="cform__f cform__wide"><span class="mono">Skilaboð</span><textarea name="message" rows="5" required maxlength="5000"></textarea></label>
-          <label class="cform__hp" aria-hidden="true">Ekki fylla út <input name="website" tabindex="-1" autocomplete="off"></label>
-          <div class="cform__row cform__wide"><button class="hero__go" type="submit"><span>Senda</span><i>→</i></button><p class="cform__msg mono" role="status"></p></div>
+          <label class="cform__f"><span class="mono">${T('Nafn', 'Name')}</span><input name="name" required autocomplete="name" maxlength="120"></label>
+          <label class="cform__f"><span class="mono">${T('Netfang', 'Email')}</span><input name="email" type="email" required autocomplete="email" maxlength="160"></label>
+          <label class="cform__f cform__wide"><span class="mono">${T('Efni', 'Subject')} <em>(${T('valfrjálst', 'optional')})</em></span><input name="subject" maxlength="160"></label>
+          <label class="cform__f cform__wide"><span class="mono">${T('Skilaboð', 'Message')}</span><textarea name="message" rows="5" required maxlength="5000"></textarea></label>
+          <label class="cform__hp" aria-hidden="true">${T('Ekki fylla út', 'Leave empty')} <input name="website" tabindex="-1" autocomplete="off"></label>
+          <div class="cform__row cform__wide"><button class="hero__go" type="submit"><span>${T('Senda', 'Send')}</span><i>→</i></button><p class="cform__msg mono" role="status"></p></div>
         </form>` : '';
       return `<section class="sec contact" id="contact" data-sec>
         ${cueHtml(c, 'Q4')}
@@ -362,25 +420,34 @@
     getEvents(src).then(all => {
       const evs = all && all.filter(e => at(e.end) > now());
       if (!document.body.contains(list)) return;
-      if (!evs) { list.innerHTML = `<li class="ev__wait mono">Gat ekki sótt dagskrána núna.</li>`; return; }
-      if (!evs.length) { list.innerHTML = `<li class="ev__none">${esc(list.dataset.empty || 'Ekkert á dagskrá í augnablikinu.')}</li>`; return; }
+      if (!evs) { list.innerHTML = `<li class="ev__wait mono">${T('Gat ekki sótt dagskrána núna.', 'Could not load the programme right now.')}</li>`; return; }
+      if (!evs.length) { list.innerHTML = `<li class="ev__none">${esc(list.dataset.empty || T('Ekkert á dagskrá í augnablikinu.', 'Nothing scheduled right now.'))}</li>`; return; }
       list.innerHTML = evs.map(e => {
-        const s = new Date(e.start), t = e.allDay ? '' : `kl. ${String(s.getHours()).padStart(2, '0')}:${String(s.getMinutes()).padStart(2, '0')}`;
+        const s = new Date(e.start), t = e.allDay ? '' : `${T('kl.', 'at')} ${String(s.getHours()).padStart(2, '0')}:${String(s.getMinutes()).padStart(2, '0')}`;
         return `<li class="ev__row">
           <span class="ev__date">${tonightWord(e)}<b>${s.getDate()}</b><span class="mono">${MONTHS[s.getMonth()]} ${s.getFullYear() !== new Date().getFullYear() ? s.getFullYear() : ''}</span></span>
-          <span class="ev__main"><span class="ev__title">${esc(e.title)}</span><span class="ev__meta mono">${[DAYS[s.getDay()], t, e.place].filter(Boolean).map(esc).join('  ·  ')}</span>${e.note ? `<span class="ev__note">${esc(e.note)}</span>` : ''}</span>
-          <span class="ev__act">${e.seats > 0 ? `<span class="ev__left mono${e.left > 0 ? '' : ' is-full'}">${e.left > 0 ? seatsText(e.left) : 'Uppselt'}</span>${e.left > 0 ? `<button type="button" class="pill ev__res" data-res="${esc(e.key)}">Taka frá sæti</button>` : ''}` : ''}${progOf(DATA, e) ? `<a class="pill ev__go" href="${esc(progUrl(progOf(DATA, e)))}">Leikskrá</a>` : ''}${e.link ? `<a class="pill ev__go" href="${esc(e.link)}" target="_blank" rel="noopener">Nánar ↗</a>` : ''}</span>
+          <span class="ev__main"><span class="ev__title">${esc(e.title)}</span><span class="ev__meta mono">${[DAYS[s.getDay()], t, e.place].filter(Boolean).map(esc).join('  ·  ')}</span>${e.note ? `<span class="ev__note">${esc(e.note)}</span>` : ''}
+            <span class="ev__tools mono"><button type="button" data-ics="${esc(e.key)}">${T('+ Í dagatalið', '+ Add to calendar')}</button><button type="button" data-share="${esc(e.key)}">${T('Deila', 'Share')} ↗</button></span></span>
+          <span class="ev__act">${e.seats > 0 ? `<span class="ev__left mono${e.left > 0 ? '' : ' is-full'}">${e.left > 0 ? seatsText(e.left) : T('Uppselt', 'Sold out')}</span>${e.left > 0 ? `<button type="button" class="pill ev__res" data-res="${esc(e.key)}">${T('Taka frá sæti', 'Reserve seats')}</button>` : `<button type="button" class="pill ev__res ev__wl" data-res="${esc(e.key)}">${T('Biðlisti', 'Waiting list')}</button>`}` : ''}${progOf(DATA, e) ? `<a class="pill ev__go" href="${esc(progUrl(progOf(DATA, e)))}">${T('Leikskrá', 'Programme')}</a>` : ''}${e.link ? `<a class="pill ev__go" href="${esc(e.link)}" target="_blank" rel="noopener">${T('Nánar', 'More')} ↗</a>` : ''}</span>
           ${e.seats > 0 && e.left > 0 ? `<form class="res" data-key="${esc(e.key)}" hidden novalidate>
-            <label><span class="mono">Nafn</span><input name="name" autocomplete="name" required maxlength="80"></label>
-            <label><span class="mono">Netfang</span><input name="email" type="email" autocomplete="email" required maxlength="120"></label>
-            <label class="res__n"><span class="mono">Fjöldi</span><select name="count">${Array.from({ length: Math.min(6, e.left) }, (_, n) => `<option>${n + 1}</option>`).join('')}</select></label>
+            <label><span class="mono">${T('Nafn', 'Name')}</span><input name="name" autocomplete="name" required maxlength="80"></label>
+            <label><span class="mono">${T('Netfang', 'Email')}</span><input name="email" type="email" autocomplete="email" required maxlength="120"></label>
+            <label class="res__n"><span class="mono">${T('Fjöldi', 'Seats')}</span><select name="count">${Array.from({ length: Math.min(6, e.left) }, (_, n) => `<option>${n + 1}</option>`).join('')}</select></label>
             <input name="website" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
-            <button class="pill res__go" type="submit">Staðfesta</button>
-            <p class="res__msg mono" aria-live="polite">Staðfesting kemur í tölvupósti.</p>
+            <button class="pill res__go" type="submit">${T('Staðfesta', 'Confirm')}</button>
+            <p class="res__msg mono" aria-live="polite">${T('Staðfesting kemur í tölvupósti.', 'A confirmation comes by email.')}</p>
+          </form>` : e.seats > 0 ? `<form class="res res--wait" data-key="${esc(e.key)}" data-wait hidden novalidate>
+            <p class="res__lead">${T('Uppselt — en sæti losna stundum. Skráðu þig og ég læt þig vita.', 'Sold out — but seats do come free. Leave your name and I will let you know.')}</p>
+            <label><span class="mono">${T('Nafn', 'Name')}</span><input name="name" autocomplete="name" required maxlength="80"></label>
+            <label><span class="mono">${T('Netfang', 'Email')}</span><input name="email" type="email" autocomplete="email" required maxlength="120"></label>
+            <input name="website" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
+            <button class="pill res__go" type="submit">${T('Skrá mig', 'Add me')}</button>
+            <p class="res__msg mono" aria-live="polite"></p>
           </form>` : ''}
         </li>`;
       }).join('');
-      reserve(list, src);
+      list._evs = evs;
+      reserve(list, src); showTools(list);
       if (hasGsap) { gsap.from($$('.ev__row', list), { rotateX: -80, opacity: 0, transformPerspective: 900, transformOrigin: '50% 0%', duration: 1.1, ease: 'expo.out', stagger: .08 }); ScrollTrigger.refresh(); }
     });
   }
@@ -406,7 +473,7 @@
   const hhmm = ms => { const d = new Date(ms); return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
   function tonightWord(e) {
     const n = NIGHT && NIGHT.e.key === e.key && NIGHT.e.start === e.start ? NIGHT.mode : '';
-    return n === 'soon' ? '<i class="ev__now mono">Í kvöld</i>' : n === 'live' ? '<i class="ev__now mono is-live">Í gangi</i>' : '';
+    return n === 'soon' ? `<i class="ev__now mono">${T('Í kvöld', 'Tonight')}</i>` : n === 'live' ? `<i class="ev__now mono is-live">${T('Í gangi', 'On now')}</i>` : '';
   }
   function showNight() {
     const src = scriptUrl(DATA || {});
@@ -430,24 +497,24 @@
     if (!n) { if (strip) strip.remove(); return; }
     if (!strip) { strip = document.createElement('div'); strip.id = 'night'; strip.className = 'night mono'; document.body.prepend(strip); }
     const e = n.e, t = now(), prog = progOf(DATA, e);
-    const left = e.seats > 0 ? (e.left > 0 ? seatsText(e.left) : 'Uppselt') : '';
+    const left = e.seats > 0 ? (e.left > 0 ? seatsText(e.left) : T('Uppselt', 'Sold out')) : '';
     const mins = Math.round((at(e.start) - t) / 6e4);
-    const until = mins <= 0 ? 'Byrjar núna' : mins < 60 ? `Eftir ${mins} mín` : mins < 180 ? `Eftir ${Math.floor(mins / 60)} klst ${mins % 60} mín` : '';
+    const until = mins <= 0 ? T('Byrjar núna', 'Starting now') : mins < 60 ? T(`Eftir ${mins} mín`, `In ${mins} min`) : mins < 180 ? T(`Eftir ${Math.floor(mins / 60)} klst ${mins % 60} mín`, `In ${Math.floor(mins / 60)} h ${mins % 60} min`) : '';
     let html;
     if (n.mode === 'soon') {
-      html = `<span class="night__dot"></span><b>Í kvöld</b><span>${esc(String(e.title).replace(/\*/g, ''))}</span><span>kl. ${hhmm(at(e.start))}</span>${e.place ? `<span class="night__place">${esc(e.place)}</span>` : ''}${until ? `<span class="night__until">${until}</span>` : ''}${left ? `<span class="night__left">${left}</span>` : ''}
-        <a class="night__go" href="${e.seats > 0 && e.left > 0 ? '#events' : prog ? esc(progUrl(prog)) : '#events'}" ${e.seats > 0 && e.left > 0 || !prog ? 'data-link' : ''}>${e.seats > 0 && e.left > 0 ? 'Taka frá sæti' : prog ? 'Leikskrá' : 'Nánar'} →</a>`;
+      html = `<span class="night__dot"></span><b>${T('Í kvöld', 'Tonight')}</b><span>${esc(String(e.title).replace(/\*/g, ''))}</span><span>${T('kl.', 'at')} ${hhmm(at(e.start))}</span>${e.place ? `<span class="night__place">${esc(e.place)}</span>` : ''}${until ? `<span class="night__until">${until}</span>` : ''}${left ? `<span class="night__left">${left}</span>` : ''}
+        <a class="night__go" href="${e.seats > 0 && e.left > 0 ? '#events' : prog ? esc(progUrl(prog)) : '#events'}" ${e.seats > 0 && e.left > 0 || !prog ? 'data-link' : ''}>${e.seats > 0 && e.left > 0 ? T('Taka frá sæti', 'Reserve seats') : prog ? T('Leikskrá', 'Programme') : T('Nánar', 'More')} →</a>`;
     } else if (n.mode === 'live') {
-      html = `<span class="night__dot"></span><b>Sýning í gangi</b><span>${esc(String(e.title).replace(/\*/g, ''))}</span><span class="night__place">til kl. ${hhmm(at(e.end))}</span>${prog ? `<a class="night__go" href="${esc(progUrl(prog))}">Leikskrá →</a>` : ''}`;
+      html = `<span class="night__dot"></span><b>${T('Sýning í gangi', 'Show in progress')}</b><span>${esc(String(e.title).replace(/\*/g, ''))}</span><span class="night__place">${T('til kl.', 'until')} ${hhmm(at(e.end))}</span>${prog ? `<a class="night__go" href="${esc(progUrl(prog))}">${T('Leikskrá', 'Programme')} →</a>` : ''}`;
     } else {
-      html = `<span class="night__star">✦</span><b>Takk fyrir komuna</b><span>${esc(String(e.title).replace(/\*/g, ''))}</span>${prog ? `<a class="night__go" href="${esc(progUrl(prog, '#gestabok'))}">Skildu eftir orð í gestabókinni →</a>` : ''}`;
+      html = `<span class="night__star">✦</span><b>${T('Takk fyrir komuna', 'Thank you for coming')}</b><span>${esc(String(e.title).replace(/\*/g, ''))}</span>${prog ? `<a class="night__go" href="${esc(progUrl(prog, '#gestabok'))}">${T('Skildu eftir orð í gestabókinni', 'Leave a word in the guestbook')} →</a>` : ''}`;
     }
     strip.dataset.mode = n.mode;
     if (strip._h !== html) { strip.innerHTML = `<div class="night__in">${html}</div>`; strip._h = html; }
     if (was !== n.mode) { const list = $('#evList'); if (list && list.dataset.src) loadEvents(); }
   }
 
-  const seatsText = n => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'sæti laust' : 'sæti laus'}`;
+  const seatsText = n => LANG === 'en' ? `${n} seat${n === 1 ? '' : 's'} left` : `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'sæti laust' : 'sæti laus'}`;
   // seats for a show: the button opens a short form under the row; her script counts the seats
   function reserve(list, src) {
     const born = Date.now();
@@ -462,24 +529,110 @@
       e.preventDefault();
       const v = Object.fromEntries(new FormData(f)), msg = $('.res__msg', f), go = $('.res__go', f);
       const say = (t, c = '') => { msg.textContent = t; msg.className = 'res__msg mono ' + c; };
-      if (!v.name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) return say('Vantar nafn og netfang.', 'is-err');
-      go.disabled = true; say('Tek frá…');
+      if (!v.name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) return say(T('Vantar nafn og netfang.', 'Please add your name and email.'), 'is-err');
+      if (f.hasAttribute('data-wait')) {
+        go.disabled = true; say(T('Skrái…', 'Adding…'));
+        try {
+          const j = await fetch(src, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ a: 'wait', key: f.dataset.key, ...v, t: Date.now() - born }) }).then(r => r.json());
+          if (j.ok) { f.innerHTML = `<p class="res__done">${T(`Takk, ${esc(v.name.trim().split(/\s+/)[0])}. Þú ert á biðlistanum — ég læt þig vita ef sæti losnar.`, `Thank you, ${esc(v.name.trim().split(/\s+/)[0])}. You are on the waiting list — I will let you know if a seat comes free.`)}</p>`; return; }
+          say(j.error === 'already' ? T('Þú ert þegar á biðlistanum.', 'You are already on the list.') : j.error === 'busy' ? T('Mikið álag — reyndu aftur á eftir.', 'Busy right now — try again later.') : T('Það tókst ekki. Reyndu aftur.', 'That did not work. Try again.'), 'is-err');
+        } catch { say(T('Það tókst ekki að ná sambandi. Reyndu aftur.', 'Could not connect. Try again.'), 'is-err'); }
+        go.disabled = false; return;
+      }
+      go.disabled = true; say(T('Tek frá…', 'Reserving…'));
       try {
         const r = await fetch(src, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ a: 'reserve', key: f.dataset.key, ...v, count: +v.count, t: Date.now() - born }) });
         const j = await r.json();
         const row = f.closest('.ev__row'), left = $('.ev__left', row);
-        if (left && j.left != null) { left.textContent = j.left > 0 ? seatsText(j.left) : 'Uppselt'; left.classList.toggle('is-full', !(j.left > 0)); }
+        if (left && j.left != null) { left.textContent = j.left > 0 ? seatsText(j.left) : T('Uppselt', 'Sold out'); left.classList.toggle('is-full', !(j.left > 0)); }
         if (j.ok) {
-          f.innerHTML = `<p class="res__done">Takk, ${esc(v.name.trim().split(/\s+/)[0])}. ${+v.count === 1 ? 'Sætið er frátekið' : `${+v.count} sæti eru frátekin`} — staðfesting er á leiðinni í póstinn þinn.</p>`;
+          const fn = esc(v.name.trim().split(/\s+/)[0]);
+          f.innerHTML = `<p class="res__done">${T(`Takk, ${fn}. ${+v.count === 1 ? 'Sætið er frátekið' : `${+v.count} sæti eru frátekin`} — staðfesting er á leiðinni í póstinn þinn.`, `Thank you, ${fn}. ${+v.count === 1 ? 'Your seat is reserved' : `${+v.count} seats are reserved`} — a confirmation is on its way to your inbox.`)}</p>`;
           if (!(j.left > 0)) { const b = $('.ev__res', row); b && b.remove(); }
           delete EVENTS[src];
           return;
         }
-        const why = { full: j.left > 0 ? `Því miður eru bara ${seatsText(j.left)}.` : 'Því miður er orðið uppselt.', already: 'Þú átt þegar frátekin sæti á þessa sýningu.', gone: 'Þessi sýning er ekki lengur á dagskrá.', closed: 'Það er ekki lengur hægt að taka frá sæti á þessa sýningu.', busy: 'Mikið álag í augnablikinu — reyndu aftur eftir smástund.', wait: 'Bíddu aðeins og reyndu aftur.' }[j.error];
-        say(why || 'Það tókst ekki. Reyndu aftur eða sendu mér línu.', 'is-err');
-      } catch { say('Það tókst ekki að ná sambandi. Reyndu aftur.', 'is-err'); }
+        const why = { full: j.left > 0 ? T(`Því miður eru bara ${seatsText(j.left)}.`, `Sorry, only ${seatsText(j.left)}.`) : T('Því miður er orðið uppselt.', 'Sorry, it has sold out.'), already: T('Þú átt þegar frátekin sæti á þessa sýningu.', 'You already have seats for this show.'), gone: T('Þessi sýning er ekki lengur á dagskrá.', 'This show is no longer scheduled.'), closed: T('Það er ekki lengur hægt að taka frá sæti á þessa sýningu.', 'Seats can no longer be reserved for this show.'), busy: T('Mikið álag í augnablikinu — reyndu aftur eftir smástund.', 'Busy right now — try again in a moment.'), wait: T('Bíddu aðeins og reyndu aftur.', 'Wait a moment and try again.') }[j.error];
+        say(why || T('Það tókst ekki. Reyndu aftur eða sendu mér línu.', 'That did not work. Try again or send me a line.'), 'is-err');
+      } catch { say(T('Það tókst ekki að ná sambandi. Reyndu aftur.', 'Could not connect. Try again.'), 'is-err'); }
       go.disabled = false;
     }));
+  }
+
+  // a show into your own calendar (an .ics file: phones open it in the calendar), or passed on
+  const plainT = s => String(s || '').replace(/\*/g, '');
+  function icsFor(e) {
+    const z = s => new Date(at(s)).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+    const d8 = s => String(s).slice(0, 10).replace(/-/g, '');
+    const q = s => String(s || '').replace(/([,;\\])/g, '\\$1').replace(/\r?\n/g, '\\n');
+    const site = location.origin + location.pathname.replace(/[^/]*$/, '');
+    return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//tinnatynes.com//sýningar//IS', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
+      `UID:${String(e.key).replace(/[^\w-]/g, '')}@tinnatynes.com`, `DTSTAMP:${z(new Date().toISOString())}`,
+      e.allDay ? `DTSTART;VALUE=DATE:${d8(e.start)}` : `DTSTART:${z(e.start)}`, e.allDay ? `DTEND;VALUE=DATE:${d8(e.end)}` : `DTEND:${z(e.end)}`,
+      `SUMMARY:${q(plainT(e.title))}`, e.place ? `LOCATION:${q(e.place)}` : '', `URL:${site}`, `DESCRIPTION:${q((e.note ? e.note + '\n\n' : '') + site)}`,
+      'END:VEVENT', 'END:VCALENDAR'].filter(Boolean).join('\r\n') + '\r\n';
+  }
+  function say(msg) {
+    let t = $('.copied'); if (!t) { t = document.createElement('div'); t.className = 'copied mono'; document.body.appendChild(t); }
+    t.textContent = msg; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 2000);
+  }
+  function showTools(list) {
+    if (list._tools) return; list._tools = true;
+    list.addEventListener('click', e => {
+      const b = e.target.closest('[data-ics], [data-share]'); if (!b) return;
+      const ev = (list._evs || []).find(x => x.key === (b.dataset.ics || b.dataset.share)); if (!ev) return;
+      if (b.dataset.ics) {
+        const url = URL.createObjectURL(new Blob([icsFor(ev)], { type: 'text/calendar;charset=utf-8' }));
+        const a = document.createElement('a'); a.href = url; a.download = (slug(ev.title) || 'syning') + '.ics';
+        document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+        return;
+      }
+      const s = new Date(ev.start), when = `${s.getDate()}. ${MONTHS[s.getMonth()]}${ev.allDay ? '' : ` ${T('kl.', 'at')} ${String(s.getHours()).padStart(2, '0')}:${String(s.getMinutes()).padStart(2, '0')}`}`;
+      const url = location.origin + location.pathname + '#events', text = `${plainT(ev.title)} — ${when}${ev.place ? ', ' + ev.place : ''}`;
+      if (navigator.share) navigator.share({ title: plainT(ev.title), text, url }).catch(() => { });
+      else if (navigator.clipboard) navigator.clipboard.writeText(`${text}\n${url}`).then(() => say(T('Hlekkur afritaður', 'Link copied')));
+    });
+  }
+
+  // "keep me posted": an email address into her list (the tab "Póstlisti" in her sheet)
+  function notifyForm() {
+    const f = $('#notify'); if (!f) return;
+    const born = Date.now(), msg = $('.notify__msg', f), btn = $('button', f);
+    f.addEventListener('submit', async e => {
+      e.preventDefault();
+      const v = Object.fromEntries(new FormData(f));
+      const tell = (t, c = '') => { msg.textContent = t; msg.className = 'notify__msg mono ' + c; };
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) return tell(T('Vantar netfang.', 'Please add your email.'), 'is-err');
+      if (PREVIEW) return tell(T('Forskoðun: ekkert sent.', 'Preview: nothing sent.'), 'is-err');
+      btn.disabled = true; tell(T('Skrái…', 'Adding…'));
+      try {
+        const j = await fetch(scriptUrl(DATA), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ a: 'notify', email: v.email, website: v.website, l: LANG, t: Date.now() - born }) }).then(r => r.json());
+        if (!j.ok) throw new Error(j.error);
+        f.reset(); tell(T('Takk! Þú heyrir frá mér þegar eitthvað er á döfinni.', 'Thank you! You will hear from me when something is coming up.'), 'is-ok');
+      } catch (err) { tell(err && err.message === 'busy' ? T('Mikið álag — reyndu aftur á eftir.', 'Busy right now — try again later.') : T('Það tókst ekki. Reyndu aftur.', 'That did not work. Try again.'), 'is-err'); }
+      btn.disabled = false;
+    });
+  }
+
+  // videos (her showreel, a work's trailer) play over the page
+  function videoBox() {
+    const box = document.createElement('div');
+    box.className = 'vb'; box.innerHTML = `<div class="vb__frame"></div><button class="vb__x mono" type="button">${T('Loka', 'Close')} ✕</button>`;
+    document.body.append(box);
+    const frame = $('.vb__frame', box);
+    const close = () => { box.classList.remove('on'); setTimeout(() => { frame.innerHTML = ''; }, 400); lenis && lenis.start(); };
+    document.addEventListener('click', e => {
+      const a = e.target.closest('[data-video]');
+      if (a) {
+        const v = window.TTC && TTC.video(a.getAttribute('href')); if (!v) return;
+        e.preventDefault();
+        frame.innerHTML = v.file ? `<video src="${esc(v.file)}" controls autoplay playsinline></video>` : `<iframe src="${esc(v.src)}&autoplay=1" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen title="${T('Myndband', 'Video')}"></iframe>`;
+        box.classList.add('on'); lenis && lenis.stop();
+        return;
+      }
+      if (box.classList.contains('on') && (e.target === box || e.target.closest('.vb__x'))) close();
+    });
+    addEventListener('keydown', e => { if (e.key === 'Escape' && box.classList.contains('on')) close(); });
   }
 
   // the CV: her script turns the current version of her Google Doc into a PDF
@@ -487,7 +640,7 @@
     $$('[data-cv]').forEach(b => b.addEventListener('click', async () => {
       if (b.classList.contains('is-busy')) return;
       const label = $('i', b), was = label.textContent;
-      b.classList.add('is-busy'); label.textContent = 'Sæki…';
+      b.classList.add('is-busy'); label.textContent = T('Sæki…', 'Loading…');
       try {
         const j = await (await fetch(scriptUrl(DATA) + '?a=cv')).json();
         if (!j.ok) throw 0;
@@ -497,7 +650,7 @@
         const a = document.createElement('a'); a.href = url; a.download = j.name || 'Tinna-Tynes-ferilskra.pdf';
         document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
         label.textContent = was;
-      } catch { label.textContent = 'Tókst ekki'; setTimeout(() => { label.textContent = was; }, 2600); }
+      } catch { label.textContent = T('Tókst ekki', 'Failed'); setTimeout(() => { label.textContent = was; }, 2600); }
       b.classList.remove('is-busy');
     }));
   }
@@ -516,8 +669,6 @@
   /* the booking calendar: her open times (from her script, which reads her Google Calendar),
      a strip of days, the times of the chosen day, and a short form. Iceland is UTC all year,
      so every date and time here is read in UTC. */
-  const DAYS_LONG = ['sunnudagur', 'mánudagur', 'þriðjudagur', 'miðvikudagur', 'fimmtudagur', 'föstudagur', 'laugardagur'];
-  const MONTHS_LONG = ['janúar', 'febrúar', 'mars', 'apríl', 'maí', 'júní', 'júlí', 'ágúst', 'september', 'október', 'nóvember', 'desember'];
   const hm = d => `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
   const dayKey = d => d.toISOString().slice(0, 10);
   const plural = (n, one, many) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? one : many}`;
@@ -526,7 +677,7 @@
     const src = box.dataset.src, alt = box.dataset.alt;
     let S = null, day = null, pick = null, born = Date.now(), STRIP_X = 0;
     const fail = () => {
-      box.innerHTML = `<div class="bk__empty"><p>Bókunardagatalið svarar ekki í augnablikinu.</p>${alt ? `<a class="hero__go" href="${esc(alt)}" target="_blank" rel="noopener"><span>Bóka á bókunarsíðu Google</span><i>→</i></a>` : `<a class="hero__go" href="#contact" data-link><span>Sendu mér línu</span><i>→</i></a>`}</div>`;
+      box.innerHTML = `<div class="bk__empty"><p>${T('Bókunardagatalið svarar ekki í augnablikinu.', 'The booking calendar is not answering right now.')}</p>${alt ? `<a class="hero__go" href="${esc(alt)}" target="_blank" rel="noopener"><span>${T('Bóka á bókunarsíðu Google', 'Book on Google’s booking page')}</span><i>→</i></a>` : `<a class="hero__go" href="#contact" data-link><span>${T('Sendu mér línu', 'Send me a line')}</span><i>→</i></a>`}</div>`;
     };
     const load = () => fetch(src + '?a=slots').then(r => r.json()).then(j => { if (!j || !j.ok) throw 0; S = j; draw(); }).catch(fail);
     function draw() {
@@ -534,36 +685,36 @@
       S.slots.forEach(x => { const d = new Date(x); (by[dayKey(d)] = by[dayKey(d)] || []).push(d); });
       const keys = Object.keys(by).sort();
       if (!S.on || !keys.length) {
-        box.innerHTML = `<div class="bk__empty"><p>Engir lausir tímar næstu vikurnar.</p><a class="hero__go" href="#contact" data-link><span>Sendu mér frekar línu</span><i>→</i></a></div>`;
+        box.innerHTML = `<div class="bk__empty"><p>${T('Engir lausir tímar næstu vikurnar.', 'No open times in the coming weeks.')}</p><a class="hero__go" href="#contact" data-link><span>${T('Sendu mér frekar línu', 'Send me a line instead')}</span><i>→</i></a></div>`;
         return;
       }
       if (!day || !by[day]) day = keys[0];
       let month = -1;
       const strip = keys.map(k => {
         const d = new Date(k + 'T00:00:00Z'), n = by[k].length, m = d.getUTCMonth();
-        const label = m !== month ? `<button type="button" class="bk__mo mono" data-mo aria-haspopup="true" title="Velja mánuð">${MONTHS_LONG[m]}</button>` : ''; month = m;
+        const label = m !== month ? `<button type="button" class="bk__mo mono" data-mo aria-haspopup="true" title="${T('Velja mánuð', 'Choose a month')}">${MONTHS_LONG[m]}</button>` : ''; month = m;
         return `${label}<button type="button" class="bk__day${k === day ? ' is-on' : ''}" data-day="${k}" aria-pressed="${k === day}">
-          <span class="mono">${DAYS[d.getUTCDay()]}</span><b>${d.getUTCDate()}</b><em class="mono">${plural(n, 'tími', 'tímar')}</em></button>`;
+          <span class="mono">${DAYS[d.getUTCDay()]}</span><b>${d.getUTCDate()}</b><em class="mono">${(LANG === 'en' ? `${n} time${n === 1 ? '' : 's'}` : plural(n, 'tími', 'tímar'))}</em></button>`;
       }).join('');
       const d0 = new Date(day + 'T00:00:00Z');
       const times = by[day].map(t => { const v = t.toISOString(); return `<button type="button" class="bk__t${v === pick ? ' is-on' : ''}" data-t="${v}">${hm(t)}</button>`; }).join('');
       const p = pick && new Date(pick), pe = p && new Date(p.getTime() + S.minutes * 6e4);
       box.innerHTML = `
-        <div class="bk__top mono"><span><i></i>Beint í dagatalið mitt</span><span>${S.minutes} mín${S.meet ? ' · Google Meet' : ''} · íslenskur tími</span></div>
-        <div class="bk__strip" role="group" aria-label="Dagar">${strip}</div>
+        <div class="bk__top mono"><span><i></i>${T('Beint í dagatalið mitt', 'Straight into my calendar')}</span><span>${S.minutes} ${T('mín', 'min')}${S.meet ? ' · Google Meet' : ''} · ${T('íslenskur tími', 'Iceland time')}</span></div>
+        <div class="bk__strip" role="group" aria-label="${T('Dagar', 'Days')}">${strip}</div>
         <div class="bk__body">
           <div class="bk__when">
-            <h3 class="bk__h">${DAYS_LONG[d0.getUTCDay()]} <em>${d0.getUTCDate()}. <button type="button" class="bk__hmo" data-mo aria-haspopup="true" title="Velja mánuð">${MONTHS_LONG[d0.getUTCMonth()]}<i aria-hidden="true">▾</i></button></em></h3>
-            <div class="bk__times" role="group" aria-label="Tímar">${times}</div>
+            <h3 class="bk__h">${DAYS_LONG[d0.getUTCDay()]} <em>${d0.getUTCDate()}${T('.', '')} <button type="button" class="bk__hmo" data-mo aria-haspopup="true" title="${T('Velja mánuð', 'Choose a month')}">${MONTHS_LONG[d0.getUTCMonth()]}<i aria-hidden="true">▾</i></button></em></h3>
+            <div class="bk__times" role="group" aria-label="${T('Tímar', 'Times')}">${times}</div>
           </div>
           <form class="bk__form${p ? ' is-open' : ''}" novalidate>
-            ${p ? `<p class="bk__sel"><span class="mono">Valinn tími</span><b>${DAYS[p.getUTCDay()]} ${p.getUTCDate()}. ${MONTHS[p.getUTCMonth()]} · ${hm(p)}–${hm(pe)}</b></p>
-            <label class="cform__f"><span class="mono">Nafn</span><input name="name" required autocomplete="name" maxlength="120"></label>
-            <label class="cform__f"><span class="mono">Netfang</span><input name="email" type="email" required autocomplete="email" maxlength="160"></label>
-            <label class="cform__f"><span class="mono">Um hvað? <em>(valfrjálst)</em></span><textarea name="note" rows="3" maxlength="1500"></textarea></label>
-            <label class="cform__hp" aria-hidden="true">Ekki fylla út <input name="website" tabindex="-1" autocomplete="off"></label>
-            <div class="cform__row"><button class="hero__go" type="submit"><span>Bóka tímann</span><i>→</i></button><p class="cform__msg mono" role="status"></p></div>`
-            : `<p class="bk__hint">Veldu tíma — staðfesting og fundarboð kemur í tölvupósti.</p>`}
+            ${p ? `<p class="bk__sel"><span class="mono">${T('Valinn tími', 'Your time')}</span><b>${DAYS[p.getUTCDay()]} ${p.getUTCDate()}${T('.', '')} ${MONTHS[p.getUTCMonth()]} · ${hm(p)}–${hm(pe)}</b></p>
+            <label class="cform__f"><span class="mono">${T('Nafn', 'Name')}</span><input name="name" required autocomplete="name" maxlength="120"></label>
+            <label class="cform__f"><span class="mono">${T('Netfang', 'Email')}</span><input name="email" type="email" required autocomplete="email" maxlength="160"></label>
+            <label class="cform__f"><span class="mono">${T('Um hvað?', 'What about?')} <em>(${T('valfrjálst', 'optional')})</em></span><textarea name="note" rows="3" maxlength="1500"></textarea></label>
+            <label class="cform__hp" aria-hidden="true">${T('Ekki fylla út', 'Leave empty')} <input name="website" tabindex="-1" autocomplete="off"></label>
+            <div class="cform__row"><button class="hero__go" type="submit"><span>${T('Bóka tímann', 'Book this time')}</span><i>→</i></button><p class="cform__msg mono" role="status"></p></div>`
+            : `<p class="bk__hint">${T('Veldu tíma — staðfesting og fundarboð kemur í tölvupósti.', 'Pick a time — a confirmation and invitation come by email.')}</p>`}
           </form>
         </div>`;
       $$('.bk__day', box).forEach(b => b.onclick = () => { day = b.dataset.day; pick = null; draw(); });
@@ -579,7 +730,7 @@
         pop.className = 'bk__months'; pop.setAttribute('role', 'menu');
         pop.innerHTML = months.map(ym => {
           const [y, mo] = ym.split('-').map(Number), n = keys.filter(k => k.startsWith(ym)).reduce((a, k) => a + by[k].length, 0);
-          return `<button type="button" role="menuitem" class="${ym === cur ? 'is-on' : ''}" data-ym="${ym}"><b>${MONTHS_LONG[mo - 1]}</b><span class="mono">${y !== new Date().getUTCFullYear() ? y + ' · ' : ''}${plural(n, 'tími', 'tímar')}</span></button>`;
+          return `<button type="button" role="menuitem" class="${ym === cur ? 'is-on' : ''}" data-ym="${ym}"><b>${MONTHS_LONG[mo - 1]}</b><span class="mono">${y !== new Date().getUTCFullYear() ? y + ' · ' : ''}${(LANG === 'en' ? `${n} time${n === 1 ? '' : 's'}` : plural(n, 'tími', 'tímar'))}</span></button>`;
         }).join('');
         pop.style.left = Math.max(0, Math.min(r.left - br.left, br.width - 260)) + 'px';
         pop.style.top = (r.bottom - br.top + 8) + 'px';
@@ -599,23 +750,23 @@
       if (p) f.addEventListener('submit', async e => {
         e.preventDefault();
         const v = Object.fromEntries(new FormData(f)), msg = $('.cform__msg', f), btn = $('button[type=submit]', f);
-        if (!v.name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) { msg.textContent = 'Vantar nafn og netfang.'; msg.className = 'cform__msg mono is-err'; return; }
-        btn.disabled = true; msg.textContent = 'Bóka…'; msg.className = 'cform__msg mono';
+        if (!v.name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) { msg.textContent = T('Vantar nafn og netfang.', 'Please add your name and email.'); msg.className = 'cform__msg mono is-err'; return; }
+        btn.disabled = true; msg.textContent = T('Bóka…', 'Booking…'); msg.className = 'cform__msg mono';
         try {
           const j = await fetch(src, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ a: 'book', start: pick, ...v, t: Date.now() - born }) }).then(r => r.json());
           if (!j.ok) throw new Error(j.error || 'fail');
           const first = v.name.trim().split(/\s+/)[0];
-          box.innerHTML = `<div class="bk__done"><span class="mono">Bókað</span><h3 class="bk__h">Takk, <em>${esc(first)}</em>.</h3>
-            <p>Við sjáumst ${DAYS_LONG[p.getUTCDay()]} ${p.getUTCDate()}. ${MONTHS_LONG[p.getUTCMonth()]} kl. ${hm(p)}. Boð${j.meet ? ' með Google Meet-hlekk' : ''} er á leiðinni í <b>${esc(v.email)}</b>.</p>
-            <button type="button" class="pill bk__again">Bóka annan tíma</button></div>`;
+          box.innerHTML = `<div class="bk__done"><span class="mono">${T('Bókað', 'Booked')}</span><h3 class="bk__h">${T('Takk', 'Thank you')}, <em>${esc(first)}</em>.</h3>
+            <p>${T(`Við sjáumst ${DAYS_LONG[p.getUTCDay()]} ${p.getUTCDate()}. ${MONTHS_LONG[p.getUTCMonth()]} kl. ${hm(p)}. Boð${j.meet ? ' með Google Meet-hlekk' : ''} er á leiðinni í`, `See you on ${DAYS_LONG[p.getUTCDay()]} ${p.getUTCDate()} ${MONTHS_LONG[p.getUTCMonth()]} at ${hm(p)}. An invitation${j.meet ? ' with a Google Meet link' : ''} is on its way to`)} <b>${esc(v.email)}</b>.</p>
+            <button type="button" class="pill bk__again">${T('Bóka annan tíma', 'Book another time')}</button></div>`;
           const done = $('.bk__done', box), to = done.getBoundingClientRect().top + scrollY;   // its top at the top of the screen: nothing above shows
           if (lenis) lenis.scrollTo(to, { duration: 1.4, easing: t => 1 - Math.pow(1 - t, 3), force: true }); else scrollTo({ top: to, behavior: 'smooth' });
           if (window.ScrollTrigger) ScrollTrigger.refresh();
-          $('.bk__again', box).onclick = () => { pick = null; S = null; box.innerHTML = '<p class="bk__wait mono">Sæki lausa tíma…</p>'; load(); };
+          $('.bk__again', box).onclick = () => { pick = null; S = null; box.innerHTML = `<p class="bk__wait mono">${T('Sæki lausa tíma…', 'Loading times…')}</p>`; load(); };
         } catch (err) {
           const m = err.message;
-          if (m === 'taken') { pick = null; msg.textContent = ''; await load(); const fm = $('.bk__hint', box); if (fm) fm.textContent = 'Einhver var rétt í þessu að taka þennan tíma. Veldu annan.'; return; }
-          msg.innerHTML = m === 'wait' ? 'Þú varst að bóka. Bíddu í nokkrar mínútur.' : m === 'busy' ? 'Of margar bókanir í dag. Reyndu aftur á morgun.' : `Það tókst ekki að bóka.${(DATA.contact || {}).email ? ` Sendu frekar póst á <a href="mailto:${esc(DATA.contact.email)}">${esc(DATA.contact.email)}</a>.` : ''}`;
+          if (m === 'taken') { pick = null; msg.textContent = ''; await load(); const fm = $('.bk__hint', box); if (fm) fm.textContent = T('Einhver var rétt í þessu að taka þennan tíma. Veldu annan.', 'Someone just took that time. Please pick another.'); return; }
+          msg.innerHTML = m === 'wait' ? T('Þú varst að bóka. Bíddu í nokkrar mínútur.', 'You just booked. Wait a few minutes.') : m === 'busy' ? T('Of margar bókanir í dag. Reyndu aftur á morgun.', 'Too many bookings today. Try again tomorrow.') : `${T('Það tókst ekki að bóka.', 'The booking did not go through.')}${(DATA.contact || {}).email ? ` ${T('Sendu frekar póst á', 'Email me instead at')} <a href="mailto:${esc(DATA.contact.email)}">${esc(DATA.contact.email)}</a>.` : ''}`;
           msg.className = 'cform__msg mono is-err'; btn.disabled = false;
         }
       });
@@ -641,16 +792,16 @@
     f.addEventListener('submit', async e => {
       e.preventDefault();
       const v = Object.fromEntries(new FormData(f));
-      if (!v.name.trim() || !v.message.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) { msg.textContent = 'Vantar nafn, netfang og skilaboð.'; msg.className = 'cform__msg mono is-err'; return; }
-      btn.disabled = true; msg.textContent = 'Sendi…'; msg.className = 'cform__msg mono';
+      if (!v.name.trim() || !v.message.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) { msg.textContent = T('Vantar nafn, netfang og skilaboð.', 'Please add your name, email and a message.'); msg.className = 'cform__msg mono is-err'; return; }
+      btn.disabled = true; msg.textContent = T('Sendi…', 'Sending…'); msg.className = 'cform__msg mono';
       try {
         const r = await fetch(scriptUrl(DATA), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...v, t: Date.now() - born }) });
         const j = await r.json();
         if (!j.ok) throw new Error(j.error);
-        f.reset(); msg.textContent = 'Takk! Skilaboðin eru komin til mín.'; msg.className = 'cform__msg mono is-ok';
+        f.reset(); msg.textContent = T('Takk! Skilaboðin eru komin til mín.', 'Thank you! Your message has reached me.'); msg.className = 'cform__msg mono is-ok';
       } catch (err) {
         const wait = err && err.message === 'wait';
-        msg.innerHTML = wait ? 'Bíddu aðeins áður en þú sendir aftur.' : `Það tókst ekki að senda.${c.email ? ` Sendu frekar póst á <a href="mailto:${esc(c.email)}">${esc(c.email)}</a>.` : ''}`;
+        msg.innerHTML = wait ? T('Bíddu aðeins áður en þú sendir aftur.', 'Wait a moment before sending again.') : `${T('Það tókst ekki að senda.', 'The message did not go through.')}${c.email ? ` ${T('Sendu frekar póst á', 'Email me instead at')} <a href="mailto:${esc(c.email)}">${esc(c.email)}</a>.` : ''}`;
         msg.className = 'cform__msg mono is-err';
       }
       btn.disabled = false;
@@ -893,7 +1044,7 @@
       if (cp) {
         navigator.clipboard && navigator.clipboard.writeText(cp.dataset.copy);
         let t = $('.copied'); if (!t) { t = document.createElement('div'); t.className = 'copied mono'; document.body.appendChild(t); }
-        t.textContent = 'Netfang afritað'; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 1800);
+        t.textContent = T('Netfang afritað', 'Email copied'); t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 1800);
         return;
       }
       const a = e.target.closest('a[data-link]');
@@ -926,6 +1077,9 @@
       if (journey) journey.flip(true);   // her name answers the click
       flyIn(y);
     });
+    // "Sleppa": past the opening at once, to Um mig with its line written
+    const skip = $('#skip');
+    if (skip) skip.addEventListener('click', e => { e.stopPropagation(); if (!LANDING || !LAND_ST || JUMPING) return; fadeJump(beatY()); });
     $('#menuBtn').addEventListener('click', () => {
       const open = document.body.classList.toggle('menu-open');
       $('#menuBtn').setAttribute('aria-expanded', String(open));
@@ -936,7 +1090,7 @@
   // gallery lightbox: click a picture, arrows/swipe to step, Esc or click to close
   function lightbox() {
     const box = document.createElement('div');
-    box.className = 'lb'; box.innerHTML = '<img alt=""><div class="lb__cap mono"></div><button class="lb__x mono" aria-label="Loka">Loka ✕</button><button class="lb__p" aria-label="Fyrri">←</button><button class="lb__n" aria-label="Næsta">→</button>';
+    box.className = 'lb'; box.innerHTML = `<img alt=""><div class="lb__cap mono"></div><button class="lb__x mono" aria-label="${T('Loka', 'Close')}">${T('Loka', 'Close')} ✕</button><button class="lb__p" aria-label="${T('Fyrri', 'Previous')}">←</button><button class="lb__n" aria-label="${T('Næsta', 'Next')}">→</button>`;
     document.body.appendChild(box);
     let k = 0, items = [];
     const show = i => {
@@ -962,6 +1116,29 @@
   }
 
   // intro: the house goes dark, the count rises, the curtain parts and the name arrives
+  /* the Christmas greeting (tinnatynes.com/jol): it covers everything, its words arrive one by
+     one, and "Opna" lets the evening begin: the count, the lights, the page */
+  function gift() {
+    const el = $('#gift');
+    if (!document.documentElement.classList.contains('has-gift') || !el) return Promise.resolve();
+    const g = (DATA && DATA.gift) || {};
+    if (g.line) $('#giftLine').innerHTML = rich(g.line);
+    if (g.sub != null) $('#giftSub').textContent = g.sub;
+    if (g.date != null) $('#giftDate').textContent = g.date;
+    $('#giftFrom').textContent = g.from || '';
+    // the line arrives word by word
+    const line = $('#giftLine'); let k = 0;
+    const wrap = n => { if (n.nodeType === 3) { const f = document.createDocumentFragment(); n.data.split(/(\s+)/).forEach(t => { if (!t) return; if (/^\s+$/.test(t)) return f.append(t); const s = document.createElement('span'); s.className = 'w'; s.style.animationDelay = (.9 + k++ * .22) + 's'; s.textContent = t; f.append(s); }); n.replaceWith(f); } else [...n.childNodes].forEach(wrap); };
+    [...line.childNodes].forEach(wrap);
+    const snow = $('.gift__snow', el);
+    if (snow && !snow.children.length) snow.innerHTML = Array.from({ length: 26 }, () => `<i style="left:${(Math.random() * 100).toFixed(1)}%;font-size:${(6 + Math.random() * 10).toFixed(0)}px;animation-duration:${(9 + Math.random() * 14).toFixed(1)}s;animation-delay:-${(Math.random() * 20).toFixed(1)}s;--dx:${(Math.random() * 120 - 60).toFixed(0)}px">✦</i>`).join('');
+    return new Promise(res => {
+      const go = () => { el.classList.add('is-out'); setTimeout(() => { el.remove(); document.documentElement.classList.remove('has-gift'); }, 1200); res(); };
+      $('#giftOpen').addEventListener('click', go, { once: true });
+      $('#giftOpen').focus({ preventScroll: true });
+    });
+  }
+
   function intro() {
     const body = document.body;
     const reveal = (fast) => {
@@ -975,11 +1152,11 @@
     // the count has been running since the first paint (index.html); it opens when it reaches 100
     const L = window.TT_LOAD;
     const show = L && (DATA.loader || {}).show !== false && !REDUCED && !PREVIEW && hasGsap;
-    if (!show) { if (L) L.stop = true; $('#loader').style.display = 'none'; document.documentElement.classList.remove('has-loader'); reveal(true); return; }
+    if (!show) { if (L) L.stop = true; $('#loader').style.display = 'none'; document.documentElement.classList.remove('has-loader'); if (lenis) lenis.stop(); gift().then(() => { if (lenis) lenis.start(); reveal(true); }); return; }
     if (lenis) lenis.stop();
     $('#loaderLine').textContent = (DATA.loader || {}).line || '';
     const out = $('#count');
-    new Promise(res => { const wait = () => (L.shown >= 100 ? res() : setTimeout(wait, 60)); wait(); }).then(() => {
+    gift().then(() => new Promise(res => { const wait = () => (L.shown >= 100 ? res() : setTimeout(wait, 60)); wait(); })).then(() => {
       L.stop = true; out.textContent = '100';
       $('.loader__cue').innerHTML = '<b>Q1</b> — GO';
       // the count reaches 100, then the dark lifts off the page: a plain fade
@@ -996,12 +1173,12 @@
   function boot(d) {
     if (ctx) { ctx.revert(); ctx = null; }
     render(d);
-    loadEvents(); lazyFrames(); contactForm(); booking(); cvButton(); showNight();
+    loadEvents(); lazyFrames(); contactForm(); booking(); cvButton(); showNight(); notifyForm();
     if (!booted) {
       booted = true;
       smooth(); magnets(); links();
       // whenever the scroll comes to rest past the opening, the opening has landed (even if frames were skipped on the way)
-      ScrollTrigger.addEventListener('scrollEnd', () => { if (journey && HERO_ST && scrollY >= HERO_ST.end) journey.finish(); }); lightbox(); marquee();
+      ScrollTrigger.addEventListener('scrollEnd', () => { if (journey && HERO_ST && scrollY >= HERO_ST.end) journey.finish(); }); lightbox(); videoBox(); marquee();
       // rebuild the corridor when the width changes (phones change height while scrolling; ignore that)
       let rw = innerWidth; addEventListener('resize', () => { heroHeight(); if (!journey) return; journey.resize(); if (innerWidth !== rw) { rw = innerWidth; ScrollTrigger.refresh(); } });
       if (FINE) addEventListener('pointermove', e => { if (journey && scrollY < innerHeight * 8) journey.look(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); }, { passive: true });
@@ -1009,6 +1186,8 @@
       const faces = [...((DATA.theme || {}).type === 'grotesk' ? ['400 100px "Space Grotesk"'] : []),'400 100px "Cormorant"', 'italic 400 100px "Cormorant"', '400 100px "Instrument Serif"', 'italic 400 100px "Instrument Serif"', '400 100px "JetBrains Mono"', '500 40px "JetBrains Mono"'];
       (document.fonts ? Promise.all(faces.map(f => document.fonts.load(f, 'Ððabc'))).then(() => document.fonts.ready) : Promise.resolve()).then(() => { if (journey) journey.size(); ScrollTrigger.refresh(); loaded('type', 10); });
       animate(); loaded('scene', 17); intro();
+      // one visit, counted by her own script: no cookies, nothing that names the visitor
+      if (!PREVIEW && window.TTC) TTC.count(scriptUrl(DATA), document.documentElement.classList.contains('has-gift') ? '/jol' : '/');
       // once the opening is up and the browser is idle: keep the heavy parts for the next visit (sw.js)
       if (!PREVIEW && 'serviceWorker' in navigator && location.protocol === 'https:') idle(() => navigator.serviceWorker.register('sw.js').catch(() => { }), 3000);
     } else {
@@ -1023,6 +1202,7 @@
     addEventListener('message', e => {
       if (e.origin !== location.origin || !e.data || e.data.type !== "tt:draft" || !e.data.data) return;
       const y = scrollY, focus = e.data.focus;
+      FORCE_LANG = e.data.lang === 'en' ? 'en' : null;
       (window.TT_DRIVE || Promise.resolve(null)).then(j => {
       const dd = mergeDrive(e.data.data, j && j.photos);
       boot(dd);

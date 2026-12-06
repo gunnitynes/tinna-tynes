@@ -121,22 +121,36 @@
     clearTimeout(previewTimer);
     previewTimer = setTimeout(() => {
       if (!DRAFT || !frame().contentWindow) return;
-      frame().contentWindow.postMessage({ type: 'tt:draft', data: previewData(), focus: pendingFocus, v: PROG_V }, location.origin);
+      frame().contentWindow.postMessage({ type: 'tt:draft', data: previewData(), focus: pendingFocus, v: PROG_V, lang: (typeof EDIT_LANG !== 'undefined' && EDIT_LANG === 'en' && english()) ? 'en' : 'is' }, location.origin);
       pendingFocus = null;
     }, focus ? 0 : 140);
   }
   addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.type === 'tt:ready') { previewReady = true; sendPreview(TABS_BY[TAB] && TABS_BY[TAB].focus); } });
 
   /* ── field builders ────────────────────────────────── */
+  // English mode: words are written into "x_en" beside "x"; links, e-mails and numbers stay shared
+  let EDIT_LANG = 'is';
+  const english = () => !!(DRAFT && DRAFT.meta && DRAFT.meta.english);
+  const inEn = o => EDIT_LANG === 'en' && english() && !o.type && !o.shared;
+  const enTag = () => h('em', { class: 'en-tag' }, 'EN');
   function text(path, label, o = {}) {
-    const inp = h('input', { type: o.type || 'text', value: get(path) ?? '', placeholder: o.placeholder || '', spellcheck: o.type ? 'false' : 'true' });
-    inp.addEventListener('input', () => set(path, inp.value, o));
-    return h('label', { class: 'f' + (o.big ? ' f--big' : '') }, h('span', {}, label, o.note ? h('small', {}, o.note) : null), inp, o.hint ? h('p', { class: 'hint', style: { margin: '2px 0 0' } }, o.hint) : null);
+    const en = inEn(o), p = en ? path + '_en' : path;
+    const inp = h('input', { type: o.type || 'text', value: get(p) ?? '', placeholder: en ? (get(path) || '') : (o.placeholder || ''), spellcheck: o.type ? 'false' : 'true', lang: en ? 'en' : 'is' });
+    inp.addEventListener('input', () => set(p, inp.value, o));
+    return h('label', { class: 'f' + (o.big ? ' f--big' : '') + (en ? ' f--en' : '') }, h('span', {}, label, en ? enTag() : null, o.note ? h('small', {}, o.note) : null), inp, o.hint ? h('p', { class: 'hint', style: { margin: '2px 0 0' } }, o.hint) : null);
   }
   function area(path, label, o = {}) {
-    const ta = h('textarea', { rows: o.rows || 4, placeholder: o.placeholder || '' }); ta.value = get(path) ?? '';
-    ta.addEventListener('input', () => set(path, ta.value));
-    return h('label', { class: 'f' }, h('span', {}, label, o.note ? h('small', {}, o.note) : null), ta, o.hint ? h('p', { class: 'hint', style: { margin: '2px 0 0' } }, o.hint) : null);
+    const en = inEn(o), p = en ? path + '_en' : path;
+    const ta = h('textarea', { rows: o.rows || 4, placeholder: en ? (get(path) || '') : (o.placeholder || ''), lang: en ? 'en' : 'is' }); ta.value = get(p) ?? '';
+    ta.addEventListener('input', () => set(p, ta.value));
+    return h('label', { class: 'f' + (en ? ' f--en' : '') }, h('span', {}, label, en ? enTag() : null, o.note ? h('small', {}, o.note) : null), ta, o.hint ? h('p', { class: 'hint', style: { margin: '2px 0 0' } }, o.hint) : null);
+  }
+  function langSeg() {
+    const seg = $('#lang'); if (!seg) return;
+    seg.hidden = !english();
+    if (!english() && EDIT_LANG === 'en') EDIT_LANG = 'is';
+    $$('button', seg).forEach(b => b.classList.toggle('on', b.dataset.l === EDIT_LANG));
+    document.body.classList.toggle('edit-en', EDIT_LANG === 'en');
   }
   function toggle(path, label, o = {}) {
     const cb = h('input', { type: 'checkbox' }); cb.checked = o.invert ? get(path) === false : get(path) !== false;
@@ -227,6 +241,8 @@
         text('hero.place', 'Staður', { placeholder: 'Reykjavík' }),
         area('hero.line', 'Línan þín (birtist orð fyrir orð)', { rows: 3, hint: 'Hvert orð hangir eitt og sér á leiðinni, til skiptis vinstra og hægra megin. Settu *stjörnur* utan um orð til að lita það og stækka. 8–16 orð er fallegast; fleiri orð = lengra ferðalag.' })),
       group('Orðin í veggjunum og borðanum', marqueeField()),
+      group('Jólakveðjan', h('p', { class: 'hint', style: { margin: '0 0 10px' } }, 'Sést bara á slóðinni tinnatynes.com/jol, áður en síðan opnast. *Stjörnur* lita orð.'),
+        text('gift.date', 'Dagsetning', { placeholder: '24 · 12 · 2026' }), text('gift.line', 'Kveðjan', { big: true }), area('gift.sub', 'Undir', { rows: 2 }), text('gift.from', 'Frá', { placeholder: 't.d. Gunnar' })),
       group('Opnunin', toggle('loader.show', 'Sýna talninguna áður en síðan opnast', { hint: 'Talning upp í 100 sem fylgir því sem síðan er búin að hlaða, svo fer tjaldið frá. Slökktu ef þú vilt að síðan opnist beint.' }), text('loader.line', 'Texti meðan talið er')),
     ],
     about: () => [
@@ -239,15 +255,19 @@
       })),
       group('Ferilskrá',
         toggle('about.cv', 'Sýna „Ferilskrá“-hnapp', { hint: 'Hnappurinn sækir nýjustu útgáfuna af Google-skjalinu „Ferilskrá — Tinna Tynes“ í Drive-inu þínu sem PDF. Breyttu skjalinu og síðan er alltaf með nýjustu útgáfuna. Þarf Google-tenginguna.' }),
-        text('about.cvLabel', 'Texti á hnappi', { placeholder: 'Ferilskrá' })),
+        text('about.cvLabel', 'Texti á hnappi', { placeholder: 'Ferilskrá' }),
+        toggle('about.kit', 'Sýna „Kynning“-hnapp', { hint: 'Opnar kynningarblað (A4) sem er sett saman úr síðunni sjálfri: nafn, um mig, verk, umsagnir, myndir og samband. Þar er hnappur til að vista það sem PDF og senda með umsóknum.' }),
+        text('about.kitLabel', 'Texti á hnappi', { placeholder: 'Kynning' })),
     ],
     work: () => [
       h('h2', {}, 'Verk'), h('p', { class: 'lede' }, 'Sýningar og verkefni, eins og leikskrá. Þegar músin fer yfir línu rennur heiti verksins yfir hana.'),
       group('Fyrirsögn', text('work.cue', 'Merki'), text('work.heading', 'Fyrirsögn'), area('work.intro', 'Stuttur inngangur', { rows: 2 })),
+      group('Sýnishorn (showreel)', text('work.reel', 'Hlekkur á myndband', { type: 'url', placeholder: 'https://youtu.be/… eða https://vimeo.com/…', hint: 'YouTube eða Vimeo. Þá birtist hnappur við Verk og myndbandið spilast beint á síðunni.' }), text('work.reelLabel', 'Texti á hnappi', { placeholder: 'Sýnishorn' })),
       group('Listinn', list('work.items', {
         title: i => i.title, sub: i => [i.year, i.role].filter(Boolean).join(' · '),
         blank: () => ({ year: String(new Date().getFullYear()), title: '', role: '', place: '', link: '' }), addLabel: 'Bæta við verki',
         fields: (p, item, redraw) => [text(p + '.title', 'Heiti verks'), text(p + '.year', 'Ár'), text(p + '.role', 'Hlutverk þitt'), text(p + '.place', 'Staður / leikhús'), text(p + '.link', 'Hlekkur (valfrjálst)', { type: 'url', placeholder: 'https://' }),
+          text(p + '.video', 'Myndband (valfrjálst)', { type: 'url', placeholder: 'https://youtu.be/…', hint: 'YouTube eða Vimeo: „Horfa“ spilar það beint á síðunni (og í leikskránni ef hún er á).' }),
           flag(p + '.hidden', 'Fela í Verk-listanum', { hint: 'Verkið sést þá ekki í listanum, en leikskráin þess virkar áfram (t.d. fyrir sýningu sem er ekki komin upp).' }),
           ...programmeFields(p, redraw)],
       })),
@@ -257,6 +277,17 @@
       group('Fyrirsögn', text('gallery.cue', 'Merki'), text('gallery.heading', 'Fyrirsögn')),
       driveGroup(),
       galleryGrid(),
+    ],
+    reviews: () => [
+      h('h2', {}, 'Umsagnir'), h('p', { class: 'lede' }, 'Það sem hefur verið skrifað um verkin þín: gagnrýni, umsagnir, orð frá fólki. Kaflinn birtist þegar fyrsta umsögnin er komin inn. Stutt umsögn verður stærri.'),
+      group('Fyrirsögn', text('reviews.cue', 'Merki'), text('reviews.heading', 'Fyrirsögn'), area('reviews.intro', 'Stuttur inngangur (valfrjálst)', { rows: 2 })),
+      group('Umsagnirnar', list('reviews.items', {
+        title: r => (r.quote || '').replace(/\*/g, '').slice(0, 60), sub: r => [r.source, r.work].filter(Boolean).join(' · '),
+        blank: () => ({ quote: '', source: '', work: '', link: '' }), addLabel: 'Bæta við umsögn',
+        fields: p => [area(p + '.quote', 'Umsögnin', { rows: 3, hint: '*Stjörnur* lita orð.' }), text(p + '.source', 'Hver / hvar', { placeholder: 'Morgunblaðið — Jón Jónsson' }),
+          choice(p + '.work', 'Um verkið', [['', '— ekkert sérstakt —'], ...((get('work.items') || []).filter(i => i.title).map(i => [String(i.title).replace(/\*/g, ''), String(i.title).replace(/\*/g, '')]))], { hint: 'Umsögnin birtist líka í leikskrá verksins.' }),
+          text(p + '.link', 'Hlekkur á greinina (valfrjálst)', { type: 'url', placeholder: 'https://' })],
+      })),
     ],
     quote: () => [
       h('h2', {}, 'Tilvitnun'), h('p', { class: 'lede' }, 'Stór setning sem lýsist upp orð fyrir orð þegar skrunað er.'),
@@ -274,6 +305,7 @@
         })),
     ],
     google: () => googlePanel(),
+    stats: () => statsPanel(),
     order: () => [
       h('h2', {}, 'Röð kafla'), h('p', { class: 'lede' }, 'Dragðu kaflana í þá röð sem þú vilt. Slökktu á kafla til að fela hann.'),
       orderList(),
@@ -287,7 +319,11 @@
     meta: () => [
       h('h2', {}, 'Leit & deiling'), h('p', { class: 'lede' }, 'Hvernig síðan birtist í Google og þegar henni er deilt.'),
       group('Texti', text('meta.title', 'Titill síðunnar'), area('meta.description', 'Lýsing', { rows: 3 })),
-      group('Deilimynd', image('meta.shareImage', 'Mynd sem sést þegar hlekknum er deilt')),
+      group('Deilimynd', h('p', { class: 'hint', style: { margin: '0 0 10px' } }, 'Þessi mynd sést þegar hlekknum er deilt (Messenger, Facebook, iMessage, Slack).'), h('img', { src: '../img/share.png', alt: '', style: { width: '100%', borderRadius: '8px', display: 'block' } })),
+      group('Enska',
+        h('p', { class: 'hint', style: { margin: '0 0 10px' } }, 'Þegar kveikt er á þessu birtist ÍS | EN efst í stjórnborðinu. Veldu EN og skrifaðu enskan texta í sömu reiti. Þar sem enginn enskur texti er, sést íslenski textinn. Gestir fá EN-hnapp efst á síðunni.'),
+        flag('meta.english', 'Síðan er líka á ensku', { onchange: () => { langSeg(); renderPanel(); sendPreview(); } }),
+        h('p', { class: 'hint', style: { margin: '8px 0 0' } }, 'Tölvupóstar til gesta (staðfestingar, þakkir) eru áfram á íslensku.')),
       group('Sýnileiki', toggle('meta.indexable', 'Leyfa leitarvélum að finna síðuna', { hint: 'Slökkt þangað til þú ert tilbúin. Síðan er samt opin öllum sem hafa hlekkinn.' })),
     ],
     history: () => [h('h2', {}, 'Saga'), h('p', { class: 'lede' }, 'Allar útgáfur sem hafa verið birtar. Þú getur alltaf farið til baka.'), historyList()],
@@ -368,7 +404,10 @@
       group('3 · Á döfinni — sýningarnar úr dagatalinu',
         h('p', { class: 'hint', style: { margin: '0 0 12px' } }, 'Settu sýningar og viðburði í dagatalið „Sýningar“ í Google Calendar (í tölvunni eða símanum). Heiti, tími og staður birtast á síðunni innan 5 mínútna. Settu hlekk (t.d. á miða) í lýsinguna og hann verður „Nánar“-hnappur. Liðnir viðburðir hverfa sjálfir.'),
         h('p', { class: 'hint', style: { margin: '0 0 12px' } }, 'Sætapantanir: skrifaðu línuna „Sæti: 40“ (eða hvaða fjölda sem er) í lýsingu viðburðarins. Þá birtist „Taka frá sæti“ á síðunni og hve mörg sæti eru laus. Hver gestur getur tekið frá 1–6 sæti; þú færð póst við hverja pöntun, gesturinn fær staðfestingu, og allar pantanir safnast í flipann „Sætapantanir“ í skjalinu „Vefsíða — skilaboð“. Þegar sætin klárast stendur „Uppselt“. Línan sjálf sést ekki á síðunni.'),
-        text('events.heading', 'Fyrirsögn'), area('events.text', 'Texti', { rows: 2 }), text('events.empty', 'Texti þegar ekkert er á dagskrá')),
+        text('events.heading', 'Fyrirsögn'), area('events.text', 'Texti', { rows: 2 }), text('events.empty', 'Texti þegar ekkert er á dagskrá'),
+        h('p', { class: 'hint', style: { margin: '6px 0 12px' } }, 'Við hverja sýningu eru hnapparnir „+ Í dagatalið“ og „Deila“. Þegar uppselt er geta gestir skráð sig á biðlista: þú færð póst, og nöfnin safnast í flipann „Biðlisti“.'),
+        toggle('events.notify', '„Láttu mig vita“ — fólk skilur eftir netfang', { hint: 'Netföngin safnast í flipann „Póstlisti“ í skjalinu „Vefsíða — skilaboð“. Þegar ný sýning kemur: afritaðu netföngin í BCC og sendu einn póst.' }),
+        text('events.notifyText', 'Textinn við reitinn', { placeholder: 'Viltu vita þegar *næsta sýning* kemur á dagskrá?' })),
 
       group('4 · Skilaboðaform',
         toggle('contact.form', 'Sýna skilaboðaform í Samband', { hint: 'Virkar þegar skref 2 er komið. Skilaboðin koma í Gmail (svaraðu beint til að svara sendandanum) og safnast í skjalið „Vefsíða — skilaboð“.' })),
@@ -391,9 +430,10 @@
 
   // marquee is stored as an array; edited as one word per line
   function marqueeField() {
-    const ta = h('textarea', { rows: 5 }); ta.value = (get('hero.marquee') || []).join('\n');
-    ta.addEventListener('input', () => set('hero.marquee', ta.value.split('\n').map(s => s.trim()).filter(Boolean)));
-    return h('label', { class: 'f' }, h('span', {}, 'Orð í borðanum'), ta, h('p', { class: 'hint', style: { margin: '2px 0 0' } }, 'Eitt orð eða orðasamband í hverja línu.'));
+    const en = inEn({}), p = en ? 'hero.marquee_en' : 'hero.marquee';
+    const ta = h('textarea', { rows: 5, placeholder: en ? (get('hero.marquee') || []).join('\n') : '' }); ta.value = (get(p) || []).join('\n');
+    ta.addEventListener('input', () => set(p, ta.value.split('\n').map(s => s.trim()).filter(Boolean)));
+    return h('label', { class: 'f' + (en ? ' f--en' : '') }, h('span', {}, 'Orð í borðanum', en ? enTag() : null), ta, h('p', { class: 'hint', style: { margin: '2px 0 0' } }, 'Eitt orð eða orðasamband í hverja línu.'));
   }
 
   function typeChoices() {
@@ -406,11 +446,20 @@
   }
 
   function orderList() {
-    const NAMES = { about: 'Um mig', work: 'Verk', events: 'Á döfinni', gallery: 'Myndir', booking: 'Bókanir', quote: 'Tilvitnun', contact: 'Samband' };
+    const NAMES = { about: 'Um mig', work: 'Verk', reviews: 'Umsagnir', events: 'Á döfinni', gallery: 'Myndir', booking: 'Bókanir', quote: 'Tilvitnun', contact: 'Samband' };
     return list('sections', {
       title: s => NAMES[s.id] || s.id, sub: s => s.show === false ? 'falið' : '', blank: null,
       fields: p => [toggle(p + '.show', 'Sýna þennan kafla')],
     });
+  }
+
+  // a drop-down
+  function choice(path, label, options, o = {}) {
+    const cur = get(path) ?? '';
+    const sel = h('select', {}, ...options.map(([v, l]) => { const op = h('option', { value: v }, l); if (v === cur) op.selected = true; return op; }));
+    if (cur && !options.some(([v]) => v === cur)) sel.prepend(h('option', { value: cur, selected: true }, cur));
+    sel.addEventListener('change', () => set(path, sel.value, { instant: true }));
+    return h('label', { class: 'f' }, h('span', {}, label), sel, o.hint ? h('p', { class: 'hint', style: { margin: '2px 0 0' } }, o.hint) : null);
   }
 
   // a checkbox that is on only when the value is true (missing = off)
@@ -663,6 +712,8 @@
         h('button', { class: 'btn btn--accent', onclick: async () => { store.set(LS.token, tIn.value.trim()); try { await check(); toast('Lykillinn virkar.'); LIB = null; await reload(); } catch (e) { toast(e.message, true); } } }, 'Vista lykil'),
         token() ? h('button', { class: 'btn btn--danger', onclick: () => { store.del(LS.token); location.reload(); } }, 'Skrá út') : null)));
     if (token()) out.push(passwordGroup());
+    out.push(group('Hringferð', h('p', { class: 'hint', style: { margin: '0 0 12px' } }, 'Stutt kynning á stjórnborðinu, sú sama og birtist í fyrsta skiptið.'),
+      h('button', { class: 'btn', onclick: () => tour() }, 'Sýna hringferðina aftur')));
     out.push(group('Drög', h('p', { class: 'hint', style: { margin: '0 0 12px' } }, 'Óbirtar breytingar geymast í þessum vafra þar til þú birtir þær.'),
       h('button', { class: 'btn btn--danger', disabled: !dirty() || null, onclick: async () => { if (!confirm('Henda öllum óbirtum breytingum?')) return; store.del(LS.draft); store.del(LS.base); PENDING.clear(); await idb.clear(); await reload(); toast('Drögum hent.'); } }, 'Henda óbirtum breytingum')));
     const o = h('input', { type: 'text', value: R.owner }), rp = h('input', { type: 'text', value: R.repo }), br = h('input', { type: 'text', value: R.branch });
@@ -672,12 +723,104 @@
     return out;
   }
 
+  /* ── visits: totals from her own script, no cookies, nothing about anyone ── */
+  function statsPanel() {
+    const out = [h('h2', {}, 'Tölfræði'), h('p', { class: 'lede' }, 'Hve margir koma á síðuna, síðustu 30 daga. Talið án vafrakaka: bara síðan, hvaðan fólk kom, sími eða tölva og tungumál. Ekkert sem segir hver kom.')];
+    const url = ((DRAFT.google || {}).script || '').trim();
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) { out.push(h('p', { class: 'warn' }, 'Google-tengingin þarf að vera komin inn (flipinn Google) til að telja heimsóknir.')); return out; }
+    const box = h('div', { class: 'stats' }, h('p', { class: 'hint' }, 'Sæki tölurnar…'));
+    out.push(box);
+    fetch(url + '?a=stats').then(r => r.json()).then(j => {
+      box.innerHTML = '';
+      if (!j || !j.ok) throw new Error((j && j.error) || 'tókst ekki');
+      const max = Math.max(1, ...j.days.map(d => d[1]));
+      const fmt = s => { const [, m, d] = s.split('-'); return +d + '.' + +m + '.'; };
+      const week = j.days.slice(-7).reduce((a, d) => a + d[1], 0);
+      box.append(
+        h('div', { class: 'stats__big' },
+          h('div', {}, h('b', {}, String(j.total)), h('span', {}, 'heimsóknir · 30 dagar')),
+          h('div', {}, h('b', {}, String(week)), h('span', {}, 'síðustu 7 daga')),
+          h('div', {}, h('b', {}, String(j.list || 0)), h('span', {}, 'á póstlistanum'))),
+        h('div', { class: 'stats__chart', role: 'img', 'aria-label': 'Heimsóknir á dag síðustu 30 daga' },
+          j.days.map(([d, n]) => h('i', { style: { height: Math.max(2, n / max * 100) + '%' }, title: fmt(d) + ' — ' + n }))),
+        h('div', { class: 'stats__axis mono' }, h('span', {}, fmt(j.days[0][0])), h('span', {}, 'í dag')));
+      const table = (title, rows, name) => rows.length ? group(title, h('div', { class: 'stats__rows' }, rows.map(([k, n]) => h('div', {}, h('span', {}, name ? name(k) : k), h('b', { class: 'mono' }, String(n)))))) : null;
+      const pageName = p => p === '/' ? 'Forsíðan' : p === '/jol' ? 'Jólakveðjan' : p.indexOf('/leikskra/') === 0 ? 'Leikskrá · ' + p.slice(10) : p === '/kynning' ? 'Kynning (PDF)' : p;
+      [table('Síður', j.pages, pageName), table('Komu frá', j.refs),
+       group('Tæki & mál', h('div', { class: 'stats__rows' },
+         h('div', {}, h('span', {}, 'Sími'), h('b', { class: 'mono' }, String(j.dev['sími'] || 0))), h('div', {}, h('span', {}, 'Tölva'), h('b', { class: 'mono' }, String(j.dev['tölva'] || 0))),
+         h('div', {}, h('span', {}, 'Á íslensku'), h('b', { class: 'mono' }, String(j.lang.is || 0))), h('div', {}, h('span', {}, 'Á ensku'), h('b', { class: 'mono' }, String(j.lang.en || 0)))))]
+        .forEach(g => g && box.append(g));
+      box.append(h('p', { class: 'hint' }, 'Tölurnar uppfærast á 10 mínútna fresti. Hver heimsókn er líka lína í skjalinu „Vefsíða — skilaboð“, flipanum Heimsóknir.'));
+    }).catch(e => { box.innerHTML = ''; box.append(h('p', { class: 'warn' }, 'Gat ekki sótt tölurnar: ' + e.message + '. Ef Google-tengingin var uppfærð nýlega þarf að gefa út nýja útgáfu (Deploy → Manage deployments → New version).')); });
+    const cb = h('input', { type: 'checkbox' }); cb.checked = localStorage.getItem('tt.nocount') === '1';
+    cb.addEventListener('change', () => { cb.checked ? localStorage.setItem('tt.nocount', '1') : localStorage.setItem('tt.nocount', '0'); toast(cb.checked ? 'Þessi vafri er ekki talinn.' : 'Þessi vafri er talinn aftur.'); });
+    out.push(group('Þínar heimsóknir', h('label', { class: 'toggle' }, h('span', {}, 'Ekki telja heimsóknir úr þessum vafra', h('div', { class: 'hint', style: { margin: '2px 0 0' } }, 'Kveikt sjálfkrafa þegar þú skráir þig inn hér. Gerðu þetta líka í símanum þínum: opnaðu stjórnborðið þar einu sinni.')), cb, h('i'))));
+    return out;
+  }
+
+  /* ── the guided tour: runs once, the first time she comes in; again from Aðgangur ── */
+  const TOUR = [
+    { t: 'Velkomin, Tinna', b: 'Þetta er stjórnborðið þitt. Hér breytir þú öllu á síðunni sjálf: textum, verkum, myndum, litum. Stutt hringferð, um það bil mínúta.' },
+    { el: '#tabs', t: 'Kaflarnir', b: 'Hver flipi er einn hluti síðunnar, í sömu röð og á síðunni. Neðst eru stillingar: röð kafla, útlit, saga.' },
+    { el: '#panel', tab: 'hero', t: 'Hér skrifar þú', b: 'Breyttu texta og hann breytist strax í forskoðuninni. Settu *stjörnur* utan um orð til að skáletra þau.' },
+    { el: '#previewWrap', t: 'Forskoðun', b: 'Svona lítur síðan út með breytingunum þínum, áður en nokkur annar sér þær. Hún fylgir flipanum sem þú ert á.' },
+    { el: '#device', t: 'Tölva eða sími', b: 'Flestir koma í síma. Kíktu reglulega á hvernig síðan lítur út þar.' },
+    { el: '#tabs', tab: 'work', t: 'Verk', b: 'Hvert verk getur fengið sína eigin leikskrá með QR-kóða fyrir salinn, myndband og gestabók. Settu líka inn sýnishorn (showreel) ef þú átt.' },
+    { el: '#tabs', tab: 'gallery', t: 'Myndir', b: 'Settu myndir í möppuna „Vefsíða — myndir“ í Google Drive og þær birtast á síðunni. Nafn skrárinnar verður myndatextinn.' },
+    { el: '#tabs', tab: 'reviews', t: 'Umsagnir', b: 'Þegar einhver skrifar eða segir eitthvað fallegt um verkin þín, settu bestu setninguna hér. Hún birtist líka í leikskrá verksins.' },
+    { el: '#tabs', tab: 'google', t: 'Google', b: 'Sýningar koma úr dagatalinu „Sýningar“. Bókanir, sætapantanir, biðlisti, póstlisti og skilaboð fara öll í Google-ið þitt.' },
+    { el: '#tabs', tab: 'stats', t: 'Tölfræði', b: 'Hve margir koma á síðuna og hvaðan, án vafrakaka. Þínar eigin heimsóknir eru ekki taldar.' },
+    { el: '#publish', t: 'Birta', b: 'Ekkert fer á netið fyrr en þú ýtir hér. Þangað til eru breytingarnar drög í þessum vafra. Undir „Saga“ getur þú alltaf farið til baka.' },
+    { t: 'Góða skemmtun', b: 'Þú getur farið aftur í þessa hringferð undir „Aðgangur“. Síðan er þín.' },
+  ];
+  function tour() {
+    let i = 0;
+    const veil = h('div', { class: 'tour' }), hole = h('div', { class: 'tour__hole' }), card = h('div', { class: 'tour__card', role: 'dialog', 'aria-live': 'polite' });
+    veil.append(hole, card); document.body.append(veil);
+    const end = () => { veil.remove(); removeEventListener('resize', draw); removeEventListener('keydown', key); try { localStorage.setItem('tt.tour', '1'); } catch (e) { } };
+    const visible = s => { if (!s.el) return true; const el = $(s.el); if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).display !== 'none'; };
+    function go(n) {
+      const dir = n >= i ? 1 : -1; i = n;
+      while (TOUR[i] && !visible(TOUR[i]) && i > 0 && i < TOUR.length - 1) i += dir;
+      const s = TOUR[i];
+      if (s.tab && TABS_BY[s.tab]) { TAB = s.tab; store.set(LS.tab, TAB); renderTabs(); renderPanel(); if (TABS_BY[s.tab].focus) sendPreview(TABS_BY[s.tab].focus); }
+      card.innerHTML = '';
+      card.append(
+        h('p', { class: 'tour__n mono' }, (i + 1) + ' / ' + TOUR.length),
+        h('h3', {}, s.t), h('p', { html: s.b.replace(/\*([^*]+)\*/g, '<em>$1</em>') }),
+        h('div', { class: 'tour__btns' },
+          i < TOUR.length - 1 ? h('button', { class: 'btn btn--small tour__skip', onclick: end }, 'Sleppa') : h('span'),
+          h('span', { style: { flex: 1 } }),
+          i > 0 ? h('button', { class: 'btn btn--small', onclick: () => go(i - 1) }, '←') : null,
+          h('button', { class: 'btn btn--small btn--accent', onclick: () => i < TOUR.length - 1 ? go(i + 1) : end() }, i < TOUR.length - 1 ? 'Áfram →' : 'Byrja')));
+      draw();
+      card.querySelector('.btn--accent').focus();
+    }
+    function draw() {
+      const s = TOUR[i];
+      const target = s.el === '#tabs' && s.tab ? $$('#tabs button').find(b => b.classList.contains('on')) : s.el ? $(s.el) : null;
+      if (!target) { hole.style.cssText = 'left:50%;top:42%;width:0;height:0'; card.style.cssText = 'left:50%;top:50%;transform:translate(-50%,-50%)'; return; }
+      const r = target.getBoundingClientRect(), pad = 6;
+      hole.style.cssText = `left:${r.left - pad}px;top:${r.top - pad}px;width:${r.width + pad * 2}px;height:${r.height + pad * 2}px`;
+      const W = Math.min(340, innerWidth - 24), cw = card.offsetWidth || W, ch = card.offsetHeight || 200;
+      let x, y;
+      if (r.right + 18 + cw < innerWidth) { x = r.right + 18; y = Math.min(Math.max(12, r.top), innerHeight - ch - 12); }
+      else if (r.left - 18 - cw > 0) { x = r.left - 18 - cw; y = Math.min(Math.max(12, r.top), innerHeight - ch - 12); }
+      else { x = Math.min(Math.max(12, r.left), innerWidth - cw - 12); y = r.bottom + 14 + ch < innerHeight ? r.bottom + 14 : Math.max(12, r.top - ch - 14); }
+      card.style.cssText = `left:${x}px;top:${y}px`;
+    }
+    const key = e => { if (e.key === 'Escape') end(); else if (e.key === 'ArrowRight') TOUR[i + 1] ? go(i + 1) : end(); else if (e.key === 'ArrowLeft' && i > 0) go(i - 1); };
+    addEventListener('resize', draw); addEventListener('keydown', key);
+    go(0); requestAnimationFrame(draw);
+  }
+
   /* ── tabs ──────────────────────────────────────────── */
   const TABS = [
-    { id: 'hero', label: 'Forsíða', focus: 'hero' }, { id: 'about', label: 'Um mig', focus: 'about' }, { id: 'work', label: 'Verk', focus: 'work' },
+    { id: 'hero', label: 'Forsíða', focus: 'hero' }, { id: 'about', label: 'Um mig', focus: 'about' }, { id: 'work', label: 'Verk', focus: 'work' }, { id: 'reviews', label: 'Umsagnir', focus: 'reviews' },
     { id: 'gallery', label: 'Myndir', focus: 'gallery' }, { id: 'quote', label: 'Tilvitnun', focus: 'quote' }, { id: 'contact', label: 'Samband', focus: 'contact' },
     { id: 'google', label: 'Google', focus: 'booking' },
-    null, { id: 'order', label: 'Röð kafla' }, { id: 'look', label: 'Útlit' }, { id: 'meta', label: 'Leit & deiling' }, { id: 'history', label: 'Saga' }, { id: 'account', label: 'Aðgangur' },
+    null, { id: 'order', label: 'Röð kafla' }, { id: 'look', label: 'Útlit' }, { id: 'meta', label: 'Leit & deiling' }, { id: 'stats', label: 'Tölfræði' }, { id: 'history', label: 'Saga' }, { id: 'account', label: 'Aðgangur' },
   ];
   const TABS_BY = Object.fromEntries(TABS.filter(Boolean).map(t => [t.id, t]));
   function renderTabs() {
@@ -692,7 +835,7 @@
     const p = $('#panel'); const y = p.scrollTop;
     p.innerHTML = '';
     p.append(...(PANELS[TAB] || PANELS.hero)().flat());
-    p.scrollTop = y;
+    p.scrollTop = y; langSeg();
   }
 
   /* ── GitHub ────────────────────────────────────────── */
@@ -822,9 +965,10 @@
     d.google = d.google || { script: '' };
     d.events = d.events || { heading: 'Á *döfinni*', text: '', empty: 'Ekkert á dagskrá í augnablikinu.' };
     d.booking = { heading: 'Bókaðu *tíma*', text: '', url: '', button: 'Bóka tíma', own: true, title: 'Spjall', minutes: 30, days: [1, 2, 3, 4, 5], from: '10:00', to: '16:00', gap: 15, notice: 24, ahead: 28, meet: true, ...(d.booking || {}) };
-    const ids = ['about', 'work', 'events', 'gallery', 'booking', 'quote', 'contact'];
+    d.reviews = d.reviews || { cue: '', heading: 'Umsagnir', intro: '', items: [] };
+    const ids = ['about', 'work', 'reviews', 'events', 'gallery', 'booking', 'quote', 'contact'];
     d.sections = (d.sections || []).filter(s => ids.includes(s.id));
-    ids.forEach(id => { if (!d.sections.some(s => s.id === id)) d.sections.push({ id, show: true }); });
+    ids.forEach((id, k) => { if (d.sections.some(s => s.id === id)) return; const before = ids[k - 1], at = d.sections.findIndex(s => s.id === before); d.sections.splice(at < 0 ? d.sections.length : at + 1, 0, { id, show: true }); });
     return d;
   }
   async function reload() {
@@ -855,7 +999,9 @@
 
   async function enter() {
     $('#gate').hidden = true; $('#app').hidden = false;
+    try { if (localStorage.getItem('tt.nocount') !== '0') localStorage.setItem('tt.nocount', '1'); } catch (e) { }
     try { await reload(); } catch (e) { toast(e.message, true); if (token()) { store.del(LS.token); return showGate(e.message); } }
+    try { if (!localStorage.getItem('tt.tour')) setTimeout(tour, 700); } catch (e) { }
   }
   function showGate(err) {
     $('#app').hidden = true; $('#gate').hidden = false; $('#gateErr').textContent = err || '';
@@ -893,6 +1039,7 @@
     e.preventDefault(); e.shiftKey ? redo() : undo();
   });
   addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); if (dirty()) publish(); } });
+  $$('#lang button').forEach(b => b.onclick = () => { EDIT_LANG = b.dataset.l; langSeg(); renderPanel(); sendPreview(); });
   $$('#device button').forEach(b => b.onclick = () => { $$('#device button').forEach(x => x.classList.toggle('on', x === b)); $('#previewWrap').classList.toggle('phone', b.dataset.d === 'phone'); });
   // small screens: a button to flip to the preview
   const pv = h('button', { class: 'btn', id: 'pvBtn', onclick: () => { const on = $('#app').classList.toggle('show-preview'); pv.textContent = on ? 'Til baka' : 'Forskoða'; } }, 'Forskoða');
