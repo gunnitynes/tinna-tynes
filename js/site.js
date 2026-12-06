@@ -35,6 +35,23 @@
   const bookingUrl = d => { const u = ((d.booking || {}).url || '').trim(); return /^https:\/\/(calendar\.google\.com\/calendar\/appointments\/|calendar\.app\.google\/)/.test(u) ? u : ''; };
   const bookingEmbed = u => /^https:\/\/calendar\.google\.com\/calendar\/appointments\//.test(u) ? u + (u.includes('?') ? (/[?&]gv=true/.test(u) ? '' : '&gv=true') : '?gv=true') : '';
   const EVENTS = {};   // script url → promise of events (fetched once per page)
+  const getEvents = src => (EVENTS[src] = EVENTS[src] || fetch(src + '?a=events').then(r => r.json()).then(j => (j && j.ok ? j.events : Promise.reject(j))).catch(() => null));
+  // her calendar speaks Iceland time, which is UTC all year
+  const at = s => Date.parse(String(s) + (/[zZ]|[+-]\d\d:?\d\d$/.test(String(s)) ? '' : 'Z'));
+  // ?nu=2026-12-27T19:30 pretends it is that moment (to see show night before it happens)
+  const NU = (() => { const q = new URLSearchParams(location.search).get('nu'); const t = q ? at(q) : NaN; return isFinite(t) ? t - Date.now() : 0; })();
+  const now = () => Date.now() + NU;
+  // the same slug as her script: lower case, Icelandic letters spelled out
+  const SLUG_MAP = { 'þ': 'th', 'æ': 'ae', 'ð': 'd', 'ö': 'o', 'á': 'a', 'é': 'e', 'í': 'i', 'ó': 'o', 'ú': 'u', 'ý': 'y' };
+  const slug = s => String(s || '').toLowerCase().replace(/\*/g, '').replace(/[þæðöáéíóúý]/g, c => SLUG_MAP[c]).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+  const progSlug = i => (i.programme && i.programme.slug) || slug(i.title);
+  const progUrl = (s, hash = '') => `leikskra/?v=${encodeURIComponent(s)}${hash}`;
+  const progOf = (d, e) => {
+    const ps = (((d || {}).work || {}).items || []).filter(i => i && i.title && i.programme && i.programme.on).map(progSlug);
+    if (e.prog && ps.includes(e.prog)) return e.prog;
+    const t = slug(e.title);
+    return ps.filter(p => t === p || t.startsWith(p + '-')).sort((a, b) => b.length - a.length)[0] || '';
+  };
   const MONTHS = ['jan', 'feb', 'mar', 'apr', 'maí', 'jún', 'júl', 'ágú', 'sep', 'okt', 'nóv', 'des'];
   const DAYS = ['sun', 'mán', 'þri', 'mið', 'fim', 'fös', 'lau'];
 
@@ -190,17 +207,18 @@
     work(w) {
       // what the link leads to, in a word
       const goWord = u => /spotify|podcast|soundcloud|anchor\.fm|apple\.com\/.*podcast/i.test(u) ? 'Hlusta' : /youtu|vimeo|tiktok/i.test(u) ? 'Horfa' : /\.pdf($|\?)/i.test(u) ? 'Lesa' : /instagram/i.test(u) ? 'Myndir' : 'Skoða';
-      const items = (w.items || []).filter(i => i.title);
+      const items = (w.items || []).filter(i => i.title && !i.hidden);
       if (!items.length) return '';
       const rows = items.map(i => {
+        const prog = i.programme && i.programme.on, href = prog ? progUrl(progSlug(i)) : i.link;
         const plainT = esc(String(i.title).replace(/\*/g, ''));
         const runOne = `<span>${plainT}</span><i>${esc(i.role || i.year || '')}</i>`;
         const inner = `<span class="work__year">${esc(i.year)}</span>
           <span class="work__title">${rich(i.title)}</span>
           <span class="work__meta"><span class="work__role">${esc(i.role)}</span><span class="work__place">${esc(i.place)}</span></span>
-          ${i.link ? `<span class="work__go" data-magnet><span class="work__golabel">${esc(goWord(i.link))}</span><span class="work__gocirc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></span></span>` : '<span></span>'}
+          ${href ? `<span class="work__go" data-magnet><span class="work__golabel">${esc(prog ? 'Leikskrá' : goWord(i.link))}</span><span class="work__gocirc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></span></span>` : '<span></span>'}
           <span class="work__run" aria-hidden="true"><span class="work__runin">${runOne.repeat(6)}</span></span>`;
-        return `<li class="work__row">${i.link ? `<a href="${esc(i.link)}" target="_blank" rel="noopener">${inner}</a>` : `<div>${inner}</div>`}</li>`;
+        return `<li class="work__row">${href ? `<a href="${esc(href)}"${prog ? '' : ' target="_blank" rel="noopener"'}>${inner}</a>` : `<div>${inner}</div>`}</li>`;
       }).join('');
       return `<section class="sec" id="work" data-sec>
         ${cueHtml(w, 'Q2')}
@@ -297,17 +315,17 @@
   function loadEvents() {
     const list = $('#evList'); if (!list) return;
     const src = list.dataset.src;
-    EVENTS[src] = EVENTS[src] || fetch(src + '?a=events').then(r => r.json()).then(j => (j && j.ok ? j.events : Promise.reject(j))).catch(() => null);
-    EVENTS[src].then(evs => {
+    getEvents(src).then(all => {
+      const evs = all && all.filter(e => at(e.end) > now());
       if (!document.body.contains(list)) return;
       if (!evs) { list.innerHTML = `<li class="ev__wait mono">Gat ekki sótt dagskrána núna.</li>`; return; }
       if (!evs.length) { list.innerHTML = `<li class="ev__none">${esc(list.dataset.empty || 'Ekkert á dagskrá í augnablikinu.')}</li>`; return; }
       list.innerHTML = evs.map(e => {
         const s = new Date(e.start), t = e.allDay ? '' : `kl. ${String(s.getHours()).padStart(2, '0')}:${String(s.getMinutes()).padStart(2, '0')}`;
         return `<li class="ev__row">
-          <span class="ev__date"><b>${s.getDate()}</b><span class="mono">${MONTHS[s.getMonth()]} ${s.getFullYear() !== new Date().getFullYear() ? s.getFullYear() : ''}</span></span>
+          <span class="ev__date">${tonightWord(e)}<b>${s.getDate()}</b><span class="mono">${MONTHS[s.getMonth()]} ${s.getFullYear() !== new Date().getFullYear() ? s.getFullYear() : ''}</span></span>
           <span class="ev__main"><span class="ev__title">${esc(e.title)}</span><span class="ev__meta mono">${[DAYS[s.getDay()], t, e.place].filter(Boolean).map(esc).join('  ·  ')}</span>${e.note ? `<span class="ev__note">${esc(e.note)}</span>` : ''}</span>
-          <span class="ev__act">${e.seats > 0 ? `<span class="ev__left mono${e.left > 0 ? '' : ' is-full'}">${e.left > 0 ? seatsText(e.left) : 'Uppselt'}</span>${e.left > 0 ? `<button type="button" class="pill ev__res" data-res="${esc(e.key)}">Taka frá sæti</button>` : ''}` : ''}${e.link ? `<a class="pill ev__go" href="${esc(e.link)}" target="_blank" rel="noopener">Nánar ↗</a>` : ''}</span>
+          <span class="ev__act">${e.seats > 0 ? `<span class="ev__left mono${e.left > 0 ? '' : ' is-full'}">${e.left > 0 ? seatsText(e.left) : 'Uppselt'}</span>${e.left > 0 ? `<button type="button" class="pill ev__res" data-res="${esc(e.key)}">Taka frá sæti</button>` : ''}` : ''}${progOf(DATA, e) ? `<a class="pill ev__go" href="${esc(progUrl(progOf(DATA, e)))}">Leikskrá</a>` : ''}${e.link ? `<a class="pill ev__go" href="${esc(e.link)}" target="_blank" rel="noopener">Nánar ↗</a>` : ''}</span>
           ${e.seats > 0 && e.left > 0 ? `<form class="res" data-key="${esc(e.key)}" hidden novalidate>
             <label><span class="mono">Nafn</span><input name="name" autocomplete="name" required maxlength="80"></label>
             <label><span class="mono">Netfang</span><input name="email" type="email" autocomplete="email" required maxlength="120"></label>
@@ -323,11 +341,73 @@
     });
   }
 
+  /* ── show night ──────────────────────────────────────
+     On the day of a show the site knows it. Before the show a strip at the top says tonight,
+     where, and how many seats are left, and the light at the end of the corridor burns hotter
+     as curtain time comes. During the show the site goes quiet. After it, until noon the next
+     day, it says thank you and points to the show's guestbook. */
+  let NIGHT = null, QUIET = false, nightTimer = 0;
+  function nightOf(evs, t) {
+    const shows = (evs || []).filter(e => !e.allDay && isFinite(at(e.start)) && isFinite(at(e.end)));
+    const live = shows.find(e => at(e.start) <= t && t < at(e.end));
+    if (live) return { mode: 'live', e: live };
+    const day = new Date(t).toISOString().slice(0, 10);
+    const soon = shows.filter(e => at(e.start) > t && new Date(at(e.start)).toISOString().slice(0, 10) === day).sort((a, b) => at(a.start) - at(b.start))[0];
+    if (soon) return { mode: 'soon', e: soon };
+    const noonAfter = e => { const d = new Date(at(e.end)); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1, 12); };
+    const after = shows.filter(e => at(e.end) <= t && t < noonAfter(e)).sort((a, b) => at(b.end) - at(a.end))[0];
+    if (after) return { mode: 'after', e: after };
+    return null;
+  }
+  const hhmm = ms => { const d = new Date(ms); return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
+  function tonightWord(e) {
+    const n = NIGHT && NIGHT.e.key === e.key && NIGHT.e.start === e.start ? NIGHT.mode : '';
+    return n === 'soon' ? '<i class="ev__now mono">Í kvöld</i>' : n === 'live' ? '<i class="ev__now mono is-live">Í gangi</i>' : '';
+  }
+  function showNight() {
+    const src = scriptUrl(DATA || {});
+    clearInterval(nightTimer);
+    if (!src || (DATA.events || {}).night === false) return paintNight(null);
+    getEvents(src).then(evs => {
+      const tick = () => paintNight(nightOf(evs, now()));
+      tick(); nightTimer = setInterval(tick, 20000);
+    });
+  }
+  function paintNight(n) {
+    const was = NIGHT && NIGHT.mode; NIGHT = n;
+    let strip = $('#night');
+    document.body.classList.toggle('has-night', !!n);
+    document.body.classList.toggle('is-live', !!n && n.mode === 'live');
+    QUIET = !!n && n.mode === 'live';
+    if (journey && journey.heat) {
+      const t = now(), h = !n ? 0 : n.mode === 'live' ? 1 : n.mode === 'after' ? .25 : Math.max(.15, 1 - (at(n.e.start) - t) / (8 * 36e5));
+      journey.heat(h);
+    }
+    if (!n) { if (strip) strip.remove(); return; }
+    if (!strip) { strip = document.createElement('div'); strip.id = 'night'; strip.className = 'night mono'; document.body.prepend(strip); }
+    const e = n.e, t = now(), prog = progOf(DATA, e);
+    const left = e.seats > 0 ? (e.left > 0 ? seatsText(e.left) : 'Uppselt') : '';
+    const mins = Math.round((at(e.start) - t) / 6e4);
+    const until = mins <= 0 ? 'Byrjar núna' : mins < 60 ? `Eftir ${mins} mín` : mins < 180 ? `Eftir ${Math.floor(mins / 60)} klst ${mins % 60} mín` : '';
+    let html;
+    if (n.mode === 'soon') {
+      html = `<span class="night__dot"></span><b>Í kvöld</b><span>${esc(String(e.title).replace(/\*/g, ''))}</span><span>kl. ${hhmm(at(e.start))}</span>${e.place ? `<span class="night__place">${esc(e.place)}</span>` : ''}${until ? `<span class="night__until">${until}</span>` : ''}${left ? `<span class="night__left">${left}</span>` : ''}
+        <a class="night__go" href="${e.seats > 0 && e.left > 0 ? '#events' : prog ? esc(progUrl(prog)) : '#events'}" ${e.seats > 0 && e.left > 0 || !prog ? 'data-link' : ''}>${e.seats > 0 && e.left > 0 ? 'Taka frá sæti' : prog ? 'Leikskrá' : 'Nánar'} →</a>`;
+    } else if (n.mode === 'live') {
+      html = `<span class="night__dot"></span><b>Sýning í gangi</b><span>${esc(String(e.title).replace(/\*/g, ''))}</span><span class="night__place">til kl. ${hhmm(at(e.end))}</span>${prog ? `<a class="night__go" href="${esc(progUrl(prog))}">Leikskrá →</a>` : ''}`;
+    } else {
+      html = `<span class="night__star">✦</span><b>Takk fyrir komuna</b><span>${esc(String(e.title).replace(/\*/g, ''))}</span>${prog ? `<a class="night__go" href="${esc(progUrl(prog, '#gestabok'))}">Skildu eftir orð í gestabókinni →</a>` : ''}`;
+    }
+    strip.dataset.mode = n.mode;
+    if (strip._h !== html) { strip.innerHTML = `<div class="night__in">${html}</div>`; strip._h = html; }
+    if (was !== n.mode) { const list = $('#evList'); if (list && list.dataset.src) loadEvents(); }
+  }
+
   const seatsText = n => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'sæti laust' : 'sæti laus'}`;
   // seats for a show: the button opens a short form under the row; her script counts the seats
   function reserve(list, src) {
     const born = Date.now();
-    list.addEventListener('click', e => {
+    if (!list._res) list._res = true, list.addEventListener('click', e => {
       const b = e.target.closest('[data-res]'); if (!b) return;
       const f = $(`.res[data-key="${CSS.escape(b.dataset.res)}"]`, list); if (!f) return;
       f.hidden = !f.hidden; b.classList.toggle('is-on', !f.hidden);
@@ -657,7 +737,7 @@
     gsap.ticker.add((t, dt) => {
       const v = lenis ? lenis.velocity : 0;
       if (Math.abs(v) > .3) dir = v > 0 ? -1 : 1;
-      x += dir * (0.045 + Math.min(Math.abs(v) * .02, .5)) * dt;
+      x += dir * (0.045 + Math.min(Math.abs(v) * .02, .5)) * dt * (QUIET ? .15 : 1);
       const half = tr.scrollWidth / 2;
       if (half > 0) { if (x <= -half) x += half; if (x > 0) x -= half; }
       tr.style.transform = `translate3d(${x}px,0,0)`;
@@ -782,7 +862,7 @@
   function boot(d) {
     if (ctx) { ctx.revert(); ctx = null; }
     render(d);
-    loadEvents(); lazyFrames(); contactForm(); booking(); cvButton();
+    loadEvents(); lazyFrames(); contactForm(); booking(); cvButton(); showNight();
     if (!booted) {
       booted = true;
       smooth(); magnets(); links(); lightbox(); marquee();

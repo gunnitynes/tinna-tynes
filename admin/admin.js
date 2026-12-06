@@ -116,11 +116,12 @@
     return JSON.parse(s);
   }
   function sendPreview(focus) {
+    if (focus && PROG_V && focus !== 'work') { PROG_V = null; previewReady = false; frame().src = '../?preview'; }
     if (focus) pendingFocus = focus;
     clearTimeout(previewTimer);
     previewTimer = setTimeout(() => {
       if (!DRAFT || !frame().contentWindow) return;
-      frame().contentWindow.postMessage({ type: 'tt:draft', data: previewData(), focus: pendingFocus }, location.origin);
+      frame().contentWindow.postMessage({ type: 'tt:draft', data: previewData(), focus: pendingFocus, v: PROG_V }, location.origin);
       pendingFocus = null;
     }, focus ? 0 : 140);
   }
@@ -246,7 +247,9 @@
       group('Listinn', list('work.items', {
         title: i => i.title, sub: i => [i.year, i.role].filter(Boolean).join(' · '),
         blank: () => ({ year: String(new Date().getFullYear()), title: '', role: '', place: '', link: '' }), addLabel: 'Bæta við verki',
-        fields: p => [text(p + '.title', 'Heiti verks'), text(p + '.year', 'Ár'), text(p + '.role', 'Hlutverk þitt'), text(p + '.place', 'Staður / leikhús'), text(p + '.link', 'Hlekkur (valfrjálst)', { type: 'url', placeholder: 'https://' })],
+        fields: (p, item, redraw) => [text(p + '.title', 'Heiti verks'), text(p + '.year', 'Ár'), text(p + '.role', 'Hlutverk þitt'), text(p + '.place', 'Staður / leikhús'), text(p + '.link', 'Hlekkur (valfrjálst)', { type: 'url', placeholder: 'https://' }),
+          flag(p + '.hidden', 'Fela í Verk-listanum', { hint: 'Verkið sést þá ekki í listanum, en leikskráin þess virkar áfram (t.d. fyrir sýningu sem er ekki komin upp).' }),
+          ...programmeFields(p, redraw)],
       })),
     ],
     gallery: () => [
@@ -408,6 +411,81 @@
       title: s => NAMES[s.id] || s.id, sub: s => s.show === false ? 'falið' : '', blank: null,
       fields: p => [toggle(p + '.show', 'Sýna þennan kafla')],
     });
+  }
+
+  // a checkbox that is on only when the value is true (missing = off)
+  function flag(path, label, o = {}) {
+    const cb = h('input', { type: 'checkbox' }); cb.checked = get(path) === true;
+    cb.addEventListener('change', () => { set(path, cb.checked, { instant: true }); o.onchange && o.onchange(cb.checked); });
+    return h('label', { class: 'toggle' }, h('span', {}, label, o.hint ? h('div', { class: 'hint', style: { margin: '2px 0 0' } }, o.hint) : null), cb, h('i'));
+  }
+
+  /* ── programmes (leikskrá): a page per work, for the audience, reached by a QR code ── */
+  const SITE = 'https://tinnatynes.com';
+  const SLUG_MAP = { 'þ': 'th', 'æ': 'ae', 'ð': 'd', 'ö': 'o', 'á': 'a', 'é': 'e', 'í': 'i', 'ó': 'o', 'ú': 'u', 'ý': 'y' };
+  const slugOf = s => String(s || '').toLowerCase().replace(/\*/g, '').replace(/[þæðöáéíóúý]/g, c => SLUG_MAP[c]).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+  const progSlugAt = p => get(p + '.programme.slug') || slugOf(get(p + '.title'));
+  let PROG_V = null;   // the preview shows this programme instead of the front page
+  function previewProgramme(v) {
+    PROG_V = v; previewReady = false;
+    frame().src = '../leikskra/?preview&v=' + encodeURIComponent(v);
+  }
+  function loadScript(src) {
+    return new Promise((res, rej) => { if (document.querySelector(`script[src="${src}"]`)) return res(); const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.append(s); });
+  }
+  // a QR code to print for the theatre: black on white (scanners like it best), with the title under it
+  async function qrPng(url, title) {
+    await loadScript('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js');
+    const q = window.qrcode(0, 'M'); q.addData(url); q.make();
+    const n = q.getModuleCount(), cell = Math.floor(1000 / (n + 8)), size = cell * (n + 8);
+    const cv = document.createElement('canvas'); cv.width = size; cv.height = size + 230;
+    const g = cv.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#000';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect((c + 4) * cell, (r + 4) * cell, cell, cell);
+    await document.fonts.load('italic 64px "Instrument Serif"').catch(() => { });
+    g.textAlign = 'center';
+    g.font = '500 26px "JetBrains Mono", monospace'; g.fillText('LEIKSKRÁ', size / 2, size + 40);
+    g.font = 'italic 64px "Instrument Serif", Georgia, serif'; g.fillText(String(title).replace(/\*/g, ''), size / 2, size + 120, size - 80);
+    g.font = '24px "JetBrains Mono", monospace'; g.fillStyle = '#555'; g.fillText(url.replace(/^https:\/\//, ''), size / 2, size + 180, size - 80);
+    return new Promise(r => cv.toBlob(r, 'image/png'));
+  }
+  function programmeFields(p, redraw) {
+    const on = get(p + '.programme.on') === true;
+    const head = flag(p + '.programme.on', 'Leikskrá — sér síða fyrir þetta verk', {
+      hint: 'Síða fyrir áhorfendur: texti frá þér, aðstandendur, myndir og gestabók. Prentaðu QR-kóðann og settu hann í salinn. Í Verk-listanum verður hnappurinn „Leikskrá“.',
+      onchange: v => { if (v && !get(p + '.programme.slug')) set(p + '.programme.slug', slugOf(get(p + '.title')), { instant: true }); redraw(); },
+    });
+    if (!on) return [head];
+    const v = progSlugAt(p), url = `${SITE}/leikskra/?v=${v}`;
+    // photos: chosen from the pictures in Myndir (and any already chosen)
+    const chosen = () => get(p + '.programme.photos') || [];
+    const pool = [...new Set([...(get('gallery.items') || []).map(i => i.src).filter(Boolean), ...chosen()])];
+    const pics = h('div', { class: 'pg-pick' }, ...pool.map(src => {
+      const b = h('button', { class: 'pg-pick__i' + (chosen().includes(src) ? ' on' : ''), style: { backgroundImage: `url("${srcUrl(src)}")` }, title: 'Velja / afvelja',
+        onclick: () => { const c = chosen(); set(p + '.programme.photos', c.includes(src) ? c.filter(x => x !== src) : [...c, src], { instant: true }); b.classList.toggle('on'); b.dataset.n = ''; num(); } });
+      return b;
+    }));
+    const num = () => { const c = chosen(); [...pics.children].forEach((b, k) => { const i = c.indexOf(pool[k]); b.dataset.n = i < 0 ? '' : String(i + 1); }); };
+    num();
+    const out = h('span', { class: 'hint', style: { margin: '0 0 0 10px' } });
+    return [head, h('div', { class: 'pg-box' },
+      text(p + '.programme.slug', 'Slóð', { placeholder: slugOf(get(p + '.title')), hint: `${SITE}/leikskra/?v=${v} — breyttu bara ef þú vilt aðra slóð; QR-kóðar sem þú hefur prentað vísa á þá gömlu.` }),
+      area(p + '.programme.text', 'Texti frá þér', { rows: 6, hint: 'Fyrsta efnisgreinin verður stór. Auð lína = ný efnisgrein. *Stjörnur* lita orð.' }),
+      h('div', { class: 'f' }, h('span', {}, 'Myndir', h('small', {}, 'smelltu til að velja, í þeirri röð sem þú vilt')), pool.length ? pics : h('p', { class: 'hint', style: { margin: 0 } }, 'Settu myndir fyrst inn í Myndir; þá getur þú valið þær hér.')),
+      h('div', { class: 'f' }, h('span', {}, 'Aðstandendur'), list(p + '.programme.credits', {
+        title: c => c.name, sub: c => c.role, blank: () => ({ role: '', name: '' }), addLabel: 'Bæta við línu',
+        fields: q => [text(q + '.role', 'Hlutverk', { placeholder: 'Leikstjórn' }), text(q + '.name', 'Nafn / nöfn', { placeholder: 'Nafn · Nafn' })],
+      })),
+      toggle(p + '.programme.guestbook', 'Gestabók („Orð úr salnum“)', { hint: 'Áhorfendur skilja eftir orð sem birtast strax. Þú færð póst við hvert. Til að fela eitt: flipinn „Gestabók“ í skjalinu „Vefsíða — skilaboð“ → taktu hakið úr „Birta“.' }),
+      h('p', { class: 'hint', style: { margin: '4px 0 10px' } }, 'Sýningar í dagatalinu „Sýningar“ tengjast leikskránni sjálfar ef heitið byrjar eins og heiti verksins (eða með línunni „Leikskrá: ' + v + '“ í lýsingunni). Þá birtist næsta sýning í leikskránni, og daginn eftir fá þau sem tóku frá sæti þakkarpóst með hlekk á gestabókina.'),
+      h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' } },
+        h('button', { class: 'btn btn--small', onclick: () => previewProgramme(v) }, 'Forskoða leikskrána'),
+        h('a', { class: 'btn btn--small', href: url, target: '_blank', rel: 'noopener' }, 'Opna ↗'),
+        h('button', { class: 'btn btn--small', onclick: async () => {
+          out.textContent = 'Bý til…';
+          try { const blob = await qrPng(url, get(p + '.title')); const a = h('a', { href: URL.createObjectURL(blob), download: `leikskra-${v}-qr.png` }); document.body.append(a); a.click(); a.remove(); out.textContent = 'QR-kóðinn er kominn í niðurhal. Birtu síðuna áður en þú prentar.'; }
+          catch { out.textContent = 'Tókst ekki að búa til QR-kóða.'; }
+        } }, 'Sækja QR-kóða'), out))];
   }
 
   /* pictures from her Drive folder "Vefsíða — myndir": they show on the site by themselves;

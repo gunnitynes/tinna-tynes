@@ -110,6 +110,50 @@
         "role": "Búningar",
         "place": "Listaháskóli Íslands, Laugarnesi",
         "link": "https://www.lhi.is/vidburdur/hid-fullkomna-island/"
+      },
+      {
+        "year": "2026",
+        "title": "Prufusýning (dæmi)",
+        "role": "Höfundur og leikstjóri",
+        "place": "Listaháskóli Íslands, Laugarnesi",
+        "link": "",
+        "hidden": true,
+        "programme": {
+          "on": true,
+          "slug": "prufusyning-daemi",
+          "text": "Þetta er *sýnishorn* af leikskrá. Hér skrifar þú nokkur orð um verkið — hvaðan það kom, hvað það spyr um, eða bara það sem þú vilt að áhorfendur hafi í huga þegar ljósin slokkna.\n\nAnnar kafli getur sagt frá ferlinu, þakkað fólki eða gefið vísbendingu um það sem kemur næst. Allt þetta breytir þú í stjórnborðinu, undir Verk.",
+          "credits": [
+            {
+              "role": "Höfundur og leikstjórn",
+              "name": "Tinna Tynes"
+            },
+            {
+              "role": "Leikarar",
+              "name": "[Nafn] · [Nafn] · [Nafn]"
+            },
+            {
+              "role": "Leikmynd og búningar",
+              "name": "[Nafn]"
+            },
+            {
+              "role": "Lýsing",
+              "name": "[Nafn]"
+            },
+            {
+              "role": "Hljóðmynd",
+              "name": "[Nafn]"
+            },
+            {
+              "role": "Sérstakar þakkir",
+              "name": "Listaháskóli Íslands"
+            }
+          ],
+          "photos": [
+            "img/prufa/prufa-1.jpg",
+            "img/prufa/prufa-2.jpg",
+            "img/prufa/prufa-3.jpg"
+          ]
+        }
       }
     ]
   },

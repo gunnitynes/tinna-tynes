@@ -18,9 +18,16 @@
  *   GET  ?a=cv       → her CV, the Google Doc "Ferilskrá — Tinna Tynes", as a fresh PDF.
  *   POST {a:'reserve'} → reserves seats for a show in "Sýningar" whose description has a line
  *                      "Sæti: 40". Kept in the sheet (tab "Sætapantanir"); she and the guest get an email.
+ *   GET  ?a=guestbook&w=slug → the words the audience left in a show's programme (tab "Gestabók";
+ *                      untick "Birta" in the sheet to hide one).
+ *   POST {a:'guest'} → leaves words in a programme's guestbook; she gets an email.
+ *   thankGuests()    → runs every morning (trigger made by `setupProgramme`): everyone who reserved
+ *                      seats for a show that ended in the last day gets one thank-you email,
+ *                      with a link to the show's programme and guestbook.
  *
  * Run `setupExtras` once to create the photo folder, the CV doc and a sample show (all samples,
- * named as such, for her to replace).
+ * named as such, for her to replace). Run `setupProgramme` once for the guestbook and the
+ * morning thank-you emails.
  *
  * Needs the advanced "Google Calendar API" service (appsscript.json in this folder lists it).
  *
@@ -48,6 +55,9 @@ const CONFIG = {
   cvDoc: 'Ferilskrá — Tinna Tynes',
   seatsPerReservation: 6,       // most seats one person can take at once
   reservationsPerDay: 150,      // all shows together
+  site: 'https://tinnatynes.com',
+  guestPerDay: 300,             // guestbook entries per day, all shows together
+  thankHour: 11,                // the thank-you emails go out around this hour, the morning after
 };
 
 function setup() {
@@ -62,6 +72,7 @@ function doGet(e) {
   if (a === 'ping') return json_({ ok: true });
   if (a === 'photos') { try { return json_(photos_()); } catch (err) { return json_({ ok: false, error: String(err.message || err) }); } }
   if (a === 'cv') { try { return json_(cv_()); } catch (err) { return json_({ ok: false, error: String(err.message || err) }); } }
+  if (a === 'guestbook') { try { return json_(guestbook_(String(e.parameter.w || ''))); } catch (err) { return json_({ ok: false, error: String(err.message || err) }); } }
   if (a === 'slots') { try { return json_(slots_(true)); } catch (err) { return json_({ ok: false, error: String(err.message || err) }); } }
   if (a !== 'events') return json_({ ok: false, error: 'unknown' });
 
@@ -73,7 +84,9 @@ function doGet(e) {
   const now = new Date(), until = new Date(now.getTime() + CONFIG.daysAhead * 864e5);
   const tz = Session.getScriptTimeZone();
   const taken = seatsTaken_();
-  const events = cal.getEvents(now, until).slice(0, CONFIG.maxEvents).map(ev => ({
+  // shows that ended in the last 18 hours stay in the list, so the site can say thank you the night after
+  const since = new Date(now.getTime() - 18 * 36e5);
+  const events = cal.getEvents(since, until).slice(0, CONFIG.maxEvents).map(ev => ({
     key: showKey_(ev),
     seats: seatsOf_(ev),
     left: Math.max(0, seatsOf_(ev) - (taken[showKey_(ev)] || 0)),
@@ -84,7 +97,8 @@ function doGet(e) {
     place: ev.getLocation() || '',
     // the description may hold a ticket/info link; the first URL in it becomes the button
     link: ((ev.getDescription() || '').match(/https?:\/\/[^\s<>"]+/) || [''])[0],
-    note: stripHtml_(ev.getDescription() || '').replace(/https?:\/\/\S+/g, '').replace(/^\s*sæti\s*:?\s*\d+\s*$/gim, '').trim().slice(0, 220),
+    note: stripHtml_(ev.getDescription() || '').replace(/https?:\/\/\S+/g, '').replace(/^\s*sæti\s*:?\s*\d+\s*$/gim, '').replace(/^\s*leikskr[áa]\s*:.*$/gim, '').trim().slice(0, 220),
+    prog: progSafe_(ev),
   }));
   const out = JSON.stringify({ ok: true, events });
   cache.put('events', out, 300);   // five minutes, so a busy day never hits the calendar limits
@@ -96,6 +110,7 @@ function doPost(e) {
   let d = {};
   try { d = JSON.parse(e.postData.contents || '{}'); } catch (err) { return json_({ ok: false, error: 'bad' }); }
   if (d.a === 'reserve') { try { return json_(reserve_(d)); } catch (err) { return json_({ ok: false, error: 'fail', detail: String(err.message || err) }); } }
+  if (d.a === 'guest') { try { return json_(guest_(d)); } catch (err) { return json_({ ok: false, error: 'fail', detail: String(err.message || err) }); } }
   if (d.a === 'book') { try { return json_(book_(d)); } catch (err) { return json_({ ok: false, error: 'fail', detail: String(err.message || err) }); } }
 
   // bots: the hidden field is filled, or the form was sent faster than a human types
@@ -367,6 +382,135 @@ function setupExtras() {
   seatSheet_();
   CacheService.getScriptCache().removeAll(['photos', 'events']);
   Logger.log('Tilbúið. Myndamappa: %s · Ferilskrá: %s', f.getUrl(), (cvFile_() || { getUrl: () => '' }).getUrl());
+}
+
+/* ---------- programmes, guestbook, thank-you ---------- */
+// the site's data (cached 10 min): which works have a programme page
+function site_() {
+  const cache = CacheService.getScriptCache();
+  let j = cache.get('site');
+  if (!j) {
+    const r = UrlFetchApp.fetch(CONFIG.siteData + '?t=' + Date.now(), { muteHttpExceptions: true });
+    if (r.getResponseCode() !== 200) throw new Error('site data ' + r.getResponseCode());
+    j = r.getContentText();
+    try { cache.put('site', j, 600); } catch (err) { /* too big to cache: fine */ }
+  }
+  return JSON.parse(j);
+}
+// the same as the site's slug(): lower case, Icelandic letters spelled out, dashes between words
+function slug_(s) {
+  const map = { 'þ': 'th', 'æ': 'ae', 'ð': 'd', 'ö': 'o', 'á': 'a', 'é': 'e', 'í': 'i', 'ó': 'o', 'ú': 'u', 'ý': 'y' };
+  return String(s || '').toLowerCase().replace(/\*/g, '').replace(/[þæðöáéíóúý]/g, c => map[c])
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+}
+function programmes_() {
+  const items = ((site_().work || {}).items || []);
+  return items.filter(i => i && i.title && i.programme && i.programme.on).map(i => ({ slug: i.programme.slug || slug_(i.title), title: String(i.title).replace(/\*/g, '') }));
+}
+// a show in the calendar belongs to a programme by a line "Leikskrá: slug", or by its title
+function progFor_(title, desc) {
+  const ps = programmes_(), m = String(desc || '').match(/leikskr[áa]\s*:\s*([a-z0-9-]+)/i);
+  if (m) { const p = ps.filter(x => x.slug === m[1].toLowerCase())[0]; if (p) return p; }
+  const t = slug_(title);
+  return ps.filter(p => t === p.slug || t.indexOf(p.slug + '-') === 0).sort((a, b) => b.slug.length - a.slug.length)[0] || null;
+}
+function progSafe_(ev) { try { const p = progFor_(ev.getTitle(), ev.getDescription()); return p ? p.slug : ''; } catch (err) { return ''; } }
+function guestSheet_() {
+  const ss = sheet_().getParent();
+  let sh = ss.getSheetByName('Gestabók');
+  if (!sh) {
+    sh = ss.insertSheet('Gestabók');
+    sh.appendRow(['Hvenær', 'Verk', 'Nafn', 'Orð', 'Birta']);
+    sh.setFrozenRows(1); sh.getRange('A1:E1').setFontWeight('bold');
+    sh.setColumnWidth(4, 420);
+  }
+  return sh;
+}
+function guestbook_(w) {
+  w = slug_(w);
+  if (!w) return { ok: false, error: 'missing' };
+  const cache = CacheService.getScriptCache(), hit = cache.get('gb:' + w);
+  if (hit) return JSON.parse(hit);
+  const rows = guestSheet_().getDataRange().getValues().slice(1);
+  const entries = rows.filter(r => String(r[1]) === w && r[4] !== false && String(r[4]).toUpperCase() !== 'FALSE' && String(r[3]).trim())
+    .map(r => ({ at: r[0] instanceof Date ? r[0].toISOString() : String(r[0]), name: String(r[2] || ''), words: String(r[3]) }))
+    .reverse().slice(0, 300);
+  const out = { ok: true, entries };
+  try { cache.put('gb:' + w, JSON.stringify(out), 120); } catch (err) { }
+  return out;
+}
+function guest_(d) {
+  if (d.website || (d.t && Number(d.t) < 2500)) return { ok: true };
+  const w = slug_(d.w), name = clean_(d.name, 60), words = clean_(d.words, 400);
+  if (!w || !words) return { ok: false, error: 'missing' };
+  const p = programmes_().filter(x => x.slug === w)[0];
+  if (!p) return { ok: false, error: 'gone' };
+  const props = PropertiesService.getScriptProperties(), cache = CacheService.getScriptCache();
+  const today = Utilities.formatDate(new Date(), 'GMT', 'yyyy-MM-dd');
+  const count = props.getProperty('gday') === today ? Number(props.getProperty('gcount') || 0) : 0;
+  if (count >= CONFIG.guestPerDay) return { ok: false, error: 'busy' };
+  const same = 'gw:' + Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, w + '|' + words.toLowerCase()));
+  if (cache.get(same)) return { ok: true };   // the same words twice: once is enough
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sh = guestSheet_();
+    sh.appendRow([new Date(), w, name, words, true]);
+    try { sh.getRange(sh.getLastRow(), 5).insertCheckboxes().check(); } catch (err) { }
+    props.setProperties({ gday: today, gcount: String(count + 1) });
+  } finally { lock.releaseLock(); }
+  cache.put(same, '1', 21600); cache.remove('gb:' + w);
+  MailApp.sendEmail({
+    to: Session.getEffectiveUser().getEmail(), name: 'Vefsíðan þín',
+    subject: 'Gestabók — ' + p.title,
+    body: (name || 'Einhver') + ' skrifaði í gestabók „' + p.title + '“:\n\n' + words +
+      '\n\n' + CONFIG.site + '/leikskra/?v=' + w + '#gestabok' +
+      '\n\nViltu fela þetta? Opnaðu skjalið „' + CONFIG.sheetName + '“, flipann „Gestabók“, og taktu hakið úr „Birta“.',
+  });
+  return { ok: true };
+}
+// every morning: thank everyone who reserved seats for a show that ended in the last day
+function thankGuests() {
+  const now = new Date(), since = new Date(now.getTime() - 30 * 36e5);
+  const ended = calendar_().getEvents(since, now).filter(ev => ev.getEndTime() <= now && ev.getEndTime() > since && seatsOf_(ev));
+  if (!ended.length) return;
+  const sh = seatSheet_(), values = sh.getDataRange().getValues();
+  if (String(values[0][7] || '') !== 'Þakkað') sh.getRange(1, 8).setValue('Þakkað').setFontWeight('bold');
+  let sent = 0;
+  ended.forEach(ev => {
+    const key = showKey_(ev), p = progFor_(ev.getTitle(), ev.getDescription()), done = {};
+    const link = p ? CONFIG.site + '/leikskra/?v=' + p.slug + '#gestabok' : CONFIG.site;
+    for (let i = 1; i < values.length; i++) {
+      const r = values[i], email = String(r[4] || '').toLowerCase();
+      if (String(r[6]) !== key || r[7] || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) continue;
+      if (!done[email]) {
+        if (MailApp.getRemainingDailyQuota() < 5) return;
+        const first = String(r[3] || '').trim().split(/\s+/)[0] || '';
+        MailApp.sendEmail({
+          to: email, name: 'Tinna Tynes',
+          subject: 'Takk fyrir komuna — ' + ev.getTitle(),
+          body: 'Hæ' + (first ? ' ' + first : '') + ',\n\n' +
+            'takk fyrir að koma á „' + ev.getTitle() + '“. Það skiptir öllu að hafa fólk í salnum.\n\n' +
+            (p ? 'Ef eitthvað situr eftir — orð, mynd, spurning — máttu skilja það eftir í gestabók sýningarinnar:\n' + link + '\n\n'
+               : 'Hér getur þú fylgst með því sem er framundan:\n' + link + '\n\n') +
+            'Kær kveðja,\nTinna',
+        });
+        done[email] = true; sent++;
+      }
+      sh.getRange(i + 1, 8).setValue(new Date());
+    }
+  });
+  if (sent) Logger.log('Þakkarpóstar sendir: %s', sent);
+}
+function setupProgramme() {
+  guestSheet_();
+  const sh = seatSheet_();
+  if (String(sh.getRange(1, 8).getValue() || '') !== 'Þakkað') sh.getRange(1, 8).setValue('Þakkað').setFontWeight('bold');
+  if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'thankGuests')) {
+    ScriptApp.newTrigger('thankGuests').timeBased().everyDays(1).atHour(CONFIG.thankHour).inTimezone(CONFIG.tz).create();
+  }
+  CacheService.getScriptCache().removeAll(['site', 'events']);
+  Logger.log('Tilbúið. Gestabók: %s · þakkarpóstar á hverjum morgni kl. %s', sh.getParent().getUrl(), CONFIG.thankHour);
 }
 
 /* ---------- helpers ---------- */

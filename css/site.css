@@ -322,6 +322,38 @@ main { position: relative; z-index: 2; }
 .book__frame { display: block; width: 100%; height: min(760px, 88svh); border: 0; background: #fff; }
 .book__go { margin-top: 8px; }
 
+/* ── show night: a strip over the top of the page ── */
+.night { position: fixed; inset: 0 0 auto 0; z-index: 65; height: 34px; display: flex; align-items: center; overflow: hidden;
+  background: var(--ink); color: var(--paper); border-bottom: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); font-size: 10.5px; }
+.night__in { display: flex; align-items: center; gap: 18px; padding: 0 var(--gut); white-space: nowrap; width: 100%; }
+.night b { color: var(--accent); font-weight: 500; }
+.night span { color: var(--paper); }
+.night .night__place, .night .night__until { color: var(--dim); }
+.night__left { color: var(--accent) !important; }
+.night__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; animation: nightPulse 1.6s ease-in-out infinite; }
+.night__star { color: var(--accent) !important; }
+.night__go { margin-left: auto; color: var(--accent); flex: none; }
+.night__go:hover { color: var(--paper); }
+.night[data-mode="live"] { background: var(--accent); color: var(--ink); border-color: var(--accent); }
+.night[data-mode="live"] b, .night[data-mode="live"] span, .night[data-mode="live"] .night__go { color: var(--ink) !important; }
+.night[data-mode="live"] .night__dot { background: var(--ink); animation-duration: 3s; }
+@keyframes nightPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .25; transform: scale(.6); } }
+body.has-night .bar { top: 34px; }
+body.has-night .progress { top: 34px; }
+/* during the show the house is quiet: no grain, the page dimmed a little, the marquee all but still */
+body.is-live .grain { display: none; }
+body::after { content: ""; position: fixed; inset: 0; z-index: 55; pointer-events: none; background: #000; opacity: 0; transition: opacity 2.4s; }
+body.is-live::after { opacity: .24; }
+.ev__now { display: inline-block; margin-bottom: 4px; padding: 3px 7px; border: 1px solid var(--accent); border-radius: 999px; color: var(--accent); font-style: normal; font-size: 9.5px; }
+.ev__now.is-live { background: var(--accent); color: var(--ink); }
+@media (max-width: 860px) {
+  .night { height: 30px; font-size: 9.5px; }
+  .night__in { gap: 12px; overflow-x: auto; scrollbar-width: none; }
+  .night .night__place, .night .night__until { display: none; }
+  body.has-night .bar, body.has-night .progress { top: 30px; }
+}
+@media (prefers-reduced-motion: reduce) { .night__dot { animation: none; } }
+
 /* seats: count, button, and the short form that opens under the row */
 button.pill { background: transparent; color: var(--paper); cursor: pointer; }
 button.pill:hover { background: var(--paper); color: var(--ink); }

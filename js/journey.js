@@ -49,7 +49,7 @@ function build(root, o) {
   scene.add(tube, path);
 
   let reads = [], WT = null, C, D = 0, items = [], disposables = [], gateD = 0, gateH = 0, fill = 0, gateParts = [];
-  let target = 0, cur = 0, lx = 0, ly = 0, tx = 0, ty = 0, last = 0, raf = 0, alive = true, dirty = true, landed = false;
+  let target = 0, cur = 0, lx = 0, ly = 0, tx = 0, ty = 0, last = 0, raf = 0, alive = true, dirty = true, landed = false, heat = 0;
 
   const tex = (cv, repeat) => {
     const t = new THREE.CanvasTexture(cv);
@@ -271,7 +271,11 @@ function build(root, o) {
     const sn = clamp((2600 - gd) / Math.max(1, 2600 - fill - 60)), seen = sn * sn * (3 - 2 * sn);
     const lo = clamp((gd - fill - 80) / Math.max(1, 2500 - fill)), lightOut = lo * lo * (3 - 2 * lo);
     for (const it of items) {
-      if (it.light) { it.m.position.set(0, 0, Math.max(z - 2700, -gateD - 900)); it.m.material.opacity = lightOut * clamp((-z - 180) / 440); it.m.visible = it.m.material.opacity > .002; continue; }   // the light only comes up once her name has passed
+      if (it.light) {
+        it.m.position.set(0, 0, Math.max(z - 2700, -gateD - 900)); it.m.material.opacity = lightOut * clamp((-z - 180) / 440); it.m.visible = it.m.material.opacity > .002;
+        it.m.scale.setScalar(1 + heat * .8); it.m.material.color.setScalar(1 + heat * 1.8);   // show night: the light burns hotter as curtain time comes
+        continue;
+      }   // the light only comes up once her name has passed
       if (it.frame) { it.m.visible = false; continue; }   // no frame around the page
       if (it.gate) { it.m.material.opacity = seen; it.m.visible = seen > .002; continue; }
       const dist = it.d + z;                        // how far ahead of the camera
@@ -305,6 +309,7 @@ function build(root, o) {
   return {
     set(p) { target = clamp(p); kick(); },
     look(x, y) { tx = x; ty = y; kick(); },
+    heat(h) { h = clamp(h); if (Math.abs(h - heat) < .002) return; heat = h; dirty = true; kick(); },
     size: layout,
     resize: size,
     snap() { size(true); },                      // the page changed: copy it again
