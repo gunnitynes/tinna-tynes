@@ -878,7 +878,7 @@
     if (lenis) lenis.stop();
     document.body.classList.add('is-flying');
     const left = 1 - Math.max(0, Math.min(1, (scrollY - HERO_ST.start) / Math.max(1, HERO_ST.end - HERO_ST.start)));
-    journey.fly(1.6 + 2.6 * left, () => {
+    journey.fly((1.6 + 2.6 * left) / 3, () => {
       const at = HERO_ST.end + 2;
       if (lenis) { lenis.start(); lenis.scrollTo(at, { immediate: true, force: true }); } else scrollTo(0, at);
       ScrollTrigger.update();
