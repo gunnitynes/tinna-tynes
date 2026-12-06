@@ -924,7 +924,8 @@
     // a click on the opening takes you straight to Um mig, its line already written
     $('.hero').addEventListener('click', e => {
       if (e.target.closest('a, button') || !LANDING || JUMPING || !LAND_ST) return;
-      const y = landTop() + 1;
+      // stop on the beat: Um mig with its line written, alone on the screen; scrolling brings the rest
+      const y = Math.round(LAND_ST.start + (LAND_ST.end - LAND_ST.start) * (WRITE + .2));
       if (scrollY > y - 40) return;
       if (journey) journey.flip(true);   // her name answers the click
       flyIn(y);
