@@ -158,6 +158,9 @@ main { position: relative; z-index: 2; }
 /* work — the programme */
 .work__head { display: flex; justify-content: space-between; align-items: end; gap: 32px; flex-wrap: wrap; margin-bottom: clamp(32px, 4vw, 64px); }
 .work__intro { max-width: 36ch; color: var(--dim); margin: 0; }
+/* the one line under Verk and Á döfinni: in the display face, with some weight to it */
+.work__intro--line { max-width: none; white-space: nowrap; margin: 0 0 .35em; font: italic 400 clamp(24px, 2.8vw, 46px)/1.1 var(--display); letter-spacing: -.005em; color: color-mix(in srgb, var(--paper) 90%, transparent); }
+@media (max-width: 860px) { .work__intro--line { white-space: normal; text-wrap: balance; } }
 .work__list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
 .work__row { position: relative; border-bottom: 1px solid var(--rule); overflow: hidden; }
 .work__row a, .work__row > div {
@@ -492,6 +495,8 @@ button.pill:hover { background: var(--paper); color: var(--ink); }
 .bk__empty, .bk__done { padding: clamp(30px, 4vw, 56px) 0; display: grid; gap: 22px; justify-items: start; }
 .bk__empty p { margin: 0; font: italic 400 clamp(24px, 2.4vw, 36px)/1.2 var(--display); color: var(--dim); }
 .bk__done .mono { color: #34d399; }
+/* booked: the thanks has the screen to itself before the page goes on */
+.bk__done { min-height: 100svh; align-content: center; box-sizing: border-box; }
 .bk__done .bk__h { margin: 0; font-size: clamp(54px, 8vw, 130px); text-transform: none; }
 .bk__done p { margin: 0; max-width: 52ch; color: color-mix(in srgb, var(--paper) 78%, transparent); font-size: clamp(16px, 1.2vw, 19px); }
 .bk__done b { color: var(--paper); font-weight: 500; }

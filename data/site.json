@@ -186,7 +186,7 @@
   "events": {
     "cue": "Q",
     "heading": "Á *döfinni*",
-    "text": "Næstu sýningar og viðburðir. Uppfærist sjálfkrafa úr dagatalinu mínu.",
+    "text": "Næstu sýningar og viðburðir.",
     "empty": "Ekkert á dagskrá í augnablikinu, en það breytist."
   },
   "booking": {

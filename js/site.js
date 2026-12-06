@@ -61,6 +61,17 @@
      lets go it is exactly where the copy was; the hero hides, the rest of the section follows. */
   let LANDING = false;
   const LIFT = .55;   // as the line is written in, the heading rises by this share of the line's height
+  const LAND_LEN = 1.1, WRITE = .6;   // the landing's pin, in screens; the share of it that writes the line (the rest is the beat)
+  // the scroll position where the landing's heading sits at the top, under the bar, with the rest of the section below it
+  function landTop() {
+    if (!LAND_ST) return 0;
+    const head = $('.land-head'), core = $('.land-core'), h2 = core && $('h2', core), lead = $('.land-lead');
+    if (!head || !h2) return LAND_ST.end;
+    const rel = h2.getBoundingClientRect().top - head.getBoundingClientRect().top - (gsap.getProperty(core, 'y') || 0);
+    const endY = lead ? -lead.offsetHeight * LIFT : 0;
+    const bar = $('.bar'), want = (bar ? bar.getBoundingClientRect().bottom : 60) + Math.max(4, innerHeight * .01);
+    return Math.round(LAND_ST.end + Math.max(0, rel + endY - want));
+  }
   const heroHeight = () => {
     document.documentElement.style.setProperty('--hero-h', $('.hero').offsetHeight + 'px');
     // what follows the landing comes up close under the written line, not a screen below it
@@ -70,7 +81,7 @@
     if (!lead) return;
     const H = head.offsetHeight, top = (H - core.offsetHeight) / 2;
     const bottom = top + core.offsetHeight + (parseFloat(getComputedStyle(lead).marginTop) || 0) + lead.offsetHeight * (1 - LIFT);
-    const gap = Math.max(56, Math.min(120, innerHeight * .12));
+    const gap = Math.max(48, Math.min(96, innerHeight * .095));
     head.style.setProperty('--land-pull', Math.round(gap - (H - bottom)) + 'px');
   };
   function snapSection(sec, hero) {
@@ -234,7 +245,7 @@
       }).join('');
       return `<section class="sec" id="work" data-sec>
         ${cueHtml(w, 'Q2')}
-        <div class="work__head"><h2 class="h2" data-split>${rich(w.heading || '')}</h2>${w.intro ? `<p class="work__intro" data-fade>${esc(w.intro)}</p>` : ''}</div>
+        <div class="work__head"><h2 class="h2" data-split>${rich(w.heading || '')}</h2>${w.intro ? `<p class="work__intro work__intro--line" data-fade>${esc(w.intro)}</p>` : ''}</div>
         <ul class="work__list" data-stagger>${rows}</ul>
       </section>`;
     },
@@ -267,7 +278,7 @@
       if (!url) return '';
       return `<section class="sec" id="events" data-sec>
         ${cueHtml(ev, 'Q')}
-        <div class="work__head"><h2 class="h2" data-split>${rich(ev.heading || '')}</h2>${ev.text ? `<p class="work__intro" data-fade>${esc(ev.text)}</p>` : ''}</div>
+        <div class="work__head"><h2 class="h2" data-split>${rich(ev.heading || '')}</h2>${ev.text ? `<p class="work__intro work__intro--line" data-fade>${esc(ev.text)}</p>` : ''}</div>
         <ol class="ev" id="evList" data-src="${esc(url)}" data-empty="${esc(ev.empty || '')}"><li class="ev__wait mono">Sæki dagskrá…</li></ol>
       </section>`;
     },
@@ -603,6 +614,9 @@
           box.innerHTML = `<div class="bk__done"><span class="mono">Bókað</span><h3 class="bk__h">Takk, <em>${esc(first)}</em>.</h3>
             <p>Við sjáumst ${DAYS_LONG[p.getUTCDay()]} ${p.getUTCDate()}. ${MONTHS_LONG[p.getUTCMonth()]} kl. ${hm(p)}. Boð${j.meet ? ' með Google Meet-hlekk' : ''} er á leiðinni í <b>${esc(v.email)}</b>.</p>
             <button type="button" class="pill bk__again">Bóka annan tíma</button></div>`;
+          const done = $('.bk__done', box), to = done.getBoundingClientRect().top + scrollY;   // its top at the top of the screen: nothing above shows
+          if (lenis) lenis.scrollTo(to, { duration: 1.4, easing: t => 1 - Math.pow(1 - t, 3), force: true }); else scrollTo({ top: to, behavior: 'smooth' });
+          if (window.ScrollTrigger) ScrollTrigger.refresh();
           $('.bk__again', box).onclick = () => { pick = null; S = null; box.innerHTML = '<p class="bk__wait mono">Sæki lausa tíma…</p>'; load(); };
         } catch (err) {
           const m = err.message;
@@ -677,9 +691,9 @@
         const inner = s.lines.map(l => { const w = document.createElement('span'); w.style.display = 'block'; while (l.firstChild) w.appendChild(l.firstChild); l.appendChild(w); return w; });
         gsap.from(inner, { yPercent: 105, duration: 1.2, ease: 'expo.out', stagger: .08, scrollTrigger: { trigger: el, start: 'top 85%' } });
       });
-      $$('[data-fade]').forEach(el => gsap.from(el, { y: 30, opacity: 0, duration: 1.2, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 88%' } }));
+      $$('[data-fade]').filter(el => !el.closest('.sec--landing')).forEach(el => gsap.from(el, { y: 30, opacity: 0, duration: 1.2, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 88%' } }));
       // lists fold down toward you, one line after another
-      $$('[data-stagger]').forEach(el => gsap.from(el.children, { rotateX: -80, y: 30, opacity: 0, transformPerspective: 900, transformOrigin: '50% 0%', duration: 1.2, ease: 'expo.out', stagger: .09, scrollTrigger: { trigger: el, start: 'top 85%' } }));
+      $$('[data-stagger]').filter(el => !el.closest('.sec--landing')).forEach(el => gsap.from(el.children, { rotateX: -80, y: 30, opacity: 0, transformPerspective: 900, transformOrigin: '50% 0%', duration: 1.2, ease: 'expo.out', stagger: .09, scrollTrigger: { trigger: el, start: 'top 85%' } }));
       $$('.cue').filter(el => !el.closest('.sec--landing')).forEach(el => gsap.fromTo(el, { '--rule-x': 0 }, { '--rule-x': 1, duration: 1.6, ease: 'expo.inOut', scrollTrigger: { trigger: el, start: 'top 90%' } }));
 
       // headings fly in from the far right and come to rest only as they near the top of the screen
@@ -704,7 +718,7 @@
       // hero: the journey. Pinned; scrolling flies the camera down the corridor and through the doorway.
       const hero = $('.hero');
       if (journey && !REDUCED) {
-        const steps = () => Math.max(4, journey.length / 1150);    // longer line, longer walk
+        const steps = () => journey.screens;    // a rest and a glide per phrase of her line, then the landing
         const cam = { p: 0 };
         // scrub: true: the journey does its own gliding every frame, so no second layer of lag here
         HERO_ST = gsap.timeline({ scrollTrigger: { trigger: hero, start: 'top top', end: () => '+=' + Math.round(innerHeight * steps()), pin: true, scrub: true, invalidateOnRefresh: true, refreshPriority: 2,
@@ -719,11 +733,17 @@
       if (lead) {
         const words = $$('.word', lead), core = $('.land-core');
         gsap.set(words, { opacity: 0 });
-        const tl = gsap.timeline({ scrollTrigger: { trigger: '.land-head', start: 'top top', end: '+=' + Math.round(innerHeight * .9), pin: true, scrub: .6, invalidateOnRefresh: true, refreshPriority: 1 } });   // measured right after the opening's pin, before everything below
+        const tl = gsap.timeline({ scrollTrigger: { trigger: '.land-head', start: 'top top', end: '+=' + Math.round(innerHeight * LAND_LEN), pin: true, scrub: .6, invalidateOnRefresh: true, refreshPriority: 1 } });   // measured right after the opening's pin, before everything below
         LAND_ST = tl.scrollTrigger;
-        tl.to(core, { y: () => -lead.offsetHeight * LIFT, ease: 'power1.inOut', duration: 1 }, 0)
+        // written in over the first part of the pin; the rest of it is the beat where the line sits alone
+        tl.to(core, { y: () => -lead.offsetHeight * LIFT, ease: 'power1.inOut', duration: WRITE }, 0)
           .fromTo(words, { opacity: 0, z: -340, yPercent: 60, rotateX: -55, filter: 'blur(10px)', transformPerspective: 700 },
-            { opacity: 1, z: 0, yPercent: 0, rotateX: 0, filter: 'blur(0px)', ease: 'power2.out', duration: .32, stagger: { each: .7 / Math.max(1, words.length) } }, .04);
+            { opacity: 1, z: 0, yPercent: 0, rotateX: 0, filter: 'blur(0px)', ease: 'power2.out', duration: .2, stagger: { each: (WRITE - .24) / Math.max(1, words.length) } }, .03)
+          .set({}, {}, 1);
+        // then the heading and its line rise to the top of the screen, and the rest of the section joins below them
+        const rest = $$('.sec--landing .land-rest'), cue = $('.land-core .cue');
+        if (rest.length) gsap.fromTo(rest, { opacity: 0, y: 70 }, { opacity: 1, y: 0, ease: 'power2.out', stagger: .15, scrollTrigger: { start: () => LAND_ST.end, end: () => landTop(), scrub: .5 } });
+        if (cue) gsap.to(cue, { opacity: 0, ease: 'none', scrollTrigger: { start: () => LAND_ST.end, end: () => LAND_ST.end + (landTop() - LAND_ST.end) * .6, scrub: true } });
       }
 
       // gallery: pinned horizontal run on desktop, native swipe on phones
@@ -799,6 +819,72 @@
     }, { passive: true });
   }
 
+  /* the opening's stations as scroll positions: a rest per phrase (from the journey),
+     then the landing's beat (its line written, alone) and the joined view */
+  const heroPx = p => HERO_ST.start + p * (HERO_ST.end - HERO_ST.start);
+  function stations() {
+    if (!HERO_ST || !journey || !journey.stops) return [];
+    const out = journey.stops().filter(s => s.kind === 'rest').map(s => ({ a: heroPx(s.p0), b: heroPx(s.p1), kind: 'rest' }));
+    if (LAND_ST) {
+      const L = LAND_ST.end - LAND_ST.start;
+      out.push({ a: LAND_ST.start + L * (WRITE + .08), b: LAND_ST.end, kind: 'beat' });
+      out.push({ a: landTop(), b: landTop(), kind: 'top' });
+    }
+    return out;
+  }
+  // a click on the opening plays it by itself: a glide to each phrase, a pause long enough to
+  // read it, the landing, the line written in; it stops on the beat. Any wheel, key or touch takes over.
+  let WALK = 0, WALKING = false;
+  const ease3 = t => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const sineIO = t => .5 - Math.cos(Math.PI * t) / 2;
+  function glide(to, duration, easing) {
+    return new Promise(res => {
+      if (!lenis) { scrollTo({ top: to, behavior: 'smooth' }); return setTimeout(res, duration * 1000); }
+      lenis.scrollTo(to, { duration, easing, force: true, onComplete: res });
+    });
+  }
+  async function walkIn() {
+    const id = ++WALK, alive = () => id === WALK;
+    const stop = () => { WALK++; WALKING = false; ['wheel', 'touchstart', 'keydown'].forEach(t => removeEventListener(t, stop, true)); };
+    ['wheel', 'touchstart', 'keydown'].forEach(t => addEventListener(t, stop, { capture: true, passive: true }));
+    if (lenis) lenis.start();
+    const st = stations(), rests = st.filter(s => s.kind === 'rest'), beat = st.find(s => s.kind === 'beat');
+    WALKING = true;
+    for (let i = 0; i < rests.length && alive(); i++) {
+      const r = rests[i];
+      if (scrollY > r.b - 4) continue;
+      if (scrollY < r.a - 4) await glide(r.a, Math.min(2.4, Math.max(1.3, (r.a - scrollY) / innerHeight * 2.6)), sineIO);
+      if (!alive()) break;
+      await glide(r.b, Math.max(1, (r.b - r.a) / innerHeight * 3.4), t => t);   // read: the camera drifts slowly
+    }
+    if (alive() && HERO_ST && scrollY < HERO_ST.end) await glide(HERO_ST.end + 2, 3.2, ease3);   // the landing
+    if (alive() && beat && scrollY < beat.a) await glide(beat.a + (beat.b - beat.a) * .4, 2.8, t => 1 - Math.pow(1 - t, 2));   // the line is written
+    stop();
+  }
+  // scrolling by hand through the opening: when the scroll comes to rest between two stations,
+  // it carries on to the next one in the direction you were going (inside a rest it stays put)
+  function stationSnap() {
+    if (!lenis || REDUCED || lenis._snap) return;
+    lenis._snap = true;
+    let t = 0, dir = 1, last = scrollY;
+    lenis.on('scroll', () => {
+      const y = scrollY; if (y !== last) dir = y > last ? 1 : -1; last = y;
+      clearTimeout(t);
+      if (WALKING) return;
+      t = setTimeout(() => {
+        if (WALKING || document.body.classList.contains('menu-open') || lenis.isScrolling) return;
+        const st = stations(); if (!st.length) return;
+        const y = scrollY, endAll = st[st.length - 1].b;
+        if (y > endAll + 4 || y < 2) return;
+        if (st.some(s => y >= s.a - 3 && y <= s.b + 3)) return;          // already resting somewhere
+        const next = dir > 0 ? st.find(s => s.a > y) : [...st].reverse().find(s => s.b < y);
+        if (!next) return;
+        const to = dir > 0 ? next.a : next.b;
+        glide(to, Math.min(1.8, Math.max(.7, Math.abs(to - y) / innerHeight * 1.6)), sineIO);
+      }, FINE ? 140 : 260);
+    });
+  }
+
   function links() {
     document.addEventListener('click', e => {
       const cp = e.target.closest('[data-copy]');
@@ -818,7 +904,7 @@
       document.body.classList.remove('menu-open'); $('#menuBtn').setAttribute('aria-expanded', 'false');
       // pictures loading on the way can push the target down, so aim again when we arrive
       const landed = el && el.classList && el.classList.contains('sec--landing') && LAND_ST;   // the first section: arrive with its line already written
-      const where = () => { if (!el) return 0; if (landed) return LAND_ST.end + 2; const box = el.parentElement.classList.contains('pin-spacer') ? el.parentElement : el; return Math.min(box.getBoundingClientRect().top + scrollY, document.documentElement.scrollHeight - innerHeight); };
+      const where = () => { if (!el) return 0; if (landed) return landTop() + 1; const box = el.parentElement.classList.contains('pin-spacer') ? el.parentElement : el; return Math.min(box.getBoundingClientRect().top + scrollY, document.documentElement.scrollHeight - innerHeight); };
       let tries = 0;
       const go = dur => {
         if (!lenis) { scrollTo({ top: where(), behavior: 'smooth' }); return; }
@@ -831,13 +917,7 @@
     // a click on the opening walks you in by itself, slowly, all the way to the first section's line
     $('.hero').addEventListener('click', e => {
       if (e.target.closest('a, button') || !LANDING) return;
-      const end = LAND_ST ? LAND_ST.end + 2 : HERO_ST ? HERO_ST.end + 2 : 0;
-      if (!end || scrollY > end - 40) return;
-      const left = (end - scrollY) / Math.max(1, end), dur = 3 + 9 * left;
-      // a soft start, then a long slow glide: the landing and the written line get the most time
-      const ease = t => 1 - Math.pow(1 - Math.pow(t, 1.4), 4);
-      if (lenis) { lenis.start(); lenis.scrollTo(end, { duration: dur, easing: ease, force: true }); }
-      else scrollTo({ top: end, behavior: 'smooth' });
+      walkIn();
     });
     $('#menuBtn').addEventListener('click', () => {
       const open = document.body.classList.toggle('menu-open');
@@ -922,7 +1002,7 @@
     loadEvents(); lazyFrames(); contactForm(); booking(); cvButton(); showNight();
     if (!booted) {
       booted = true;
-      smooth(); magnets(); links(); lightbox(); marquee();
+      smooth(); stationSnap(); magnets(); links(); lightbox(); marquee();
       // rebuild the corridor when the width changes (phones change height while scrolling; ignore that)
       let rw = innerWidth; addEventListener('resize', () => { heroHeight(); if (!journey) return; journey.resize(); if (innerWidth !== rw) { rw = innerWidth; ScrollTrigger.refresh(); } });
       if (FINE) addEventListener('pointermove', e => { if (journey && scrollY < innerHeight * 8) journey.look(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); }, { passive: true });
