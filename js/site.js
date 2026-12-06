@@ -213,7 +213,7 @@
           <div class="about__body" data-fade>${paras(a.body)}</div>
           ${facts ? `<ul class="facts" data-stagger>${facts}</ul>` : ''}
         </div>
-        ${a.cv !== false && scriptUrl(DATA) ? `<div class="about__cv" data-fade><button type="button" class="pill cvbtn" data-cv data-magnet><span>${esc(a.cvLabel || 'Ferilskrá')}</span><i class="mono">PDF ↓</i></button></div>` : ''}
+        ${a.cv !== false && scriptUrl(DATA) ? `<div class="about__cv" data-fade><button type="button" class="pill cvbtn" data-cv><span>${esc(a.cvLabel || 'Ferilskrá')}</span><i class="mono">PDF ↓</i></button></div>` : ''}
       </section>`;
     },
     work(w) {
@@ -293,9 +293,9 @@
     contact(c) {
       const links = (c.links || []).filter(l => l.label && usableUrl(l.url));
       const pills = [
-        c.email ? `<button class="pill" data-copy="${esc(c.email)}" data-magnet>${ICONS.mail} Afrita netfang</button>` : '',
-        c.phone ? `<a class="pill" href="tel:${esc(c.phone.replace(/\s/g, ''))}" data-magnet>${ICONS.phone} ${esc(c.phone)}</a>` : '',
-        ...links.map(l => `<a class="pill" href="${esc(l.url)}" target="_blank" rel="noopener" data-magnet>${iconFor(l.label, l.url)} ${esc(l.label)}</a>`),
+        c.email ? `<button class="pill" data-copy="${esc(c.email)}">${ICONS.mail} Afrita netfang</button>` : '',
+        c.phone ? `<a class="pill" href="tel:${esc(c.phone.replace(/\s/g, ''))}">${ICONS.phone} ${esc(c.phone)}</a>` : '',
+        ...links.map(l => `<a class="pill" href="${esc(l.url)}" target="_blank" rel="noopener">${iconFor(l.label, l.url)} ${esc(l.label)}</a>`),
       ].join('');
       // the heading is the link: write to her, or else open her first profile
       const go = c.email ? { href: `mailto:${c.email}`, show: c.email, ext: false }
@@ -478,6 +478,7 @@
   function drivePhotos(d) {
     const src = scriptUrl(d), g = d.gallery || {};
     if (!src || g.drive === false) return Promise.resolve(d);
+    const BASE = { ...d, gallery: { ...g } };   // without any Drive pictures, to merge a newer list into
     let cached = null; try { cached = JSON.parse(localStorage.getItem(DRIVE_KEY) || 'null'); } catch { }
     const fresh = fetch(src + '?a=photos').then(r => r.json()).then(j => {
       if (!j || !j.ok) return null;
@@ -485,13 +486,16 @@
       return j.photos;
     }).catch(() => null);
     let late = false;
+    const key = ph => (ph || []).map(p => p && p.src).join('|');
     const got = cached ? Promise.resolve(cached) : Promise.race([fresh, new Promise(r => setTimeout(() => { late = true; r(null); }, 1800))]);
     // her script can be slow to wake: if the list comes after the page is up, and the visitor is
     // still near the top, the page is drawn again with the pictures (as the admin preview does)
-    fresh.then(ph => {
-      if (!late || !Array.isArray(ph) || !ph.length || !booted || !DATA || scrollY > innerHeight * 1.5) return;
-      const before = ((DATA.gallery || {}).items || []).length, next = mergeDrive({ ...DATA }, ph);
-      if (next.gallery.items.length === before) return;
+    fresh.then(function redraw(ph) {
+      if (Array.isArray(ph) && !booted) return setTimeout(() => redraw(ph), 300);   // the page is still being drawn
+      if (!Array.isArray(ph) || !DATA || scrollY > innerHeight * 1.5) return;
+      if (cached && key(cached) === key(ph)) return;   // nothing changed in her folder
+      if (!cached && (!late || !ph.length)) return;    // came in time: already drawn
+      const next = mergeDrive({ ...BASE }, ph);
       const y = scrollY; boot(next);
       requestAnimationFrame(() => { if (lenis) lenis.scrollTo(y, { immediate: true, force: true }); else scrollTo(0, y); });
     });
@@ -532,7 +536,7 @@
       let month = -1;
       const strip = keys.map(k => {
         const d = new Date(k + 'T00:00:00Z'), n = by[k].length, m = d.getUTCMonth();
-        const label = m !== month ? `<span class="bk__mo mono">${MONTHS_LONG[m]}</span>` : ''; month = m;
+        const label = m !== month ? `<button type="button" class="bk__mo mono" data-mo aria-haspopup="true" title="Velja mánuð">${MONTHS_LONG[m]}</button>` : ''; month = m;
         return `${label}<button type="button" class="bk__day${k === day ? ' is-on' : ''}" data-day="${k}" aria-pressed="${k === day}">
           <span class="mono">${DAYS[d.getUTCDay()]}</span><b>${d.getUTCDate()}</b><em class="mono">${plural(n, 'tími', 'tímar')}</em></button>`;
       }).join('');
@@ -544,7 +548,7 @@
         <div class="bk__strip" role="group" aria-label="Dagar">${strip}</div>
         <div class="bk__body">
           <div class="bk__when">
-            <h3 class="bk__h">${DAYS_LONG[d0.getUTCDay()]} <em>${d0.getUTCDate()}. ${MONTHS_LONG[d0.getUTCMonth()]}</em></h3>
+            <h3 class="bk__h">${DAYS_LONG[d0.getUTCDay()]} <em>${d0.getUTCDate()}. <button type="button" class="bk__hmo" data-mo aria-haspopup="true" title="Velja mánuð">${MONTHS_LONG[d0.getUTCMonth()]}<i aria-hidden="true">▾</i></button></em></h3>
             <div class="bk__times" role="group" aria-label="Tímar">${times}</div>
           </div>
           <form class="bk__form${p ? ' is-open' : ''}" novalidate>
@@ -558,6 +562,27 @@
           </form>
         </div>`;
       $$('.bk__day', box).forEach(b => b.onclick = () => { day = b.dataset.day; pick = null; draw(); });
+      // a click on a month's name opens the months that have open times; one click jumps there
+      const months = [...new Set(keys.map(k => k.slice(0, 7)))];
+      const shut = () => { const m = $('.bk__months', box); if (m) m.remove(); document.removeEventListener('pointerdown', away, true); document.removeEventListener('keydown', esc_, true); };
+      const away = e => { if (!e.target.closest('.bk__months, [data-mo]')) shut(); };
+      const esc_ = e => { if (e.key === 'Escape') shut(); };
+      $$('[data-mo]', box).forEach(b => b.onclick = () => {
+        if ($('.bk__months', box)) return shut();
+        const cur = day.slice(0, 7), r = b.getBoundingClientRect(), br = box.getBoundingClientRect();
+        const pop = document.createElement('div');
+        pop.className = 'bk__months'; pop.setAttribute('role', 'menu');
+        pop.innerHTML = months.map(ym => {
+          const [y, mo] = ym.split('-').map(Number), n = keys.filter(k => k.startsWith(ym)).reduce((a, k) => a + by[k].length, 0);
+          return `<button type="button" role="menuitem" class="${ym === cur ? 'is-on' : ''}" data-ym="${ym}"><b>${MONTHS_LONG[mo - 1]}</b><span class="mono">${y !== new Date().getUTCFullYear() ? y + ' · ' : ''}${plural(n, 'tími', 'tímar')}</span></button>`;
+        }).join('');
+        pop.style.left = Math.max(0, Math.min(r.left - br.left, br.width - 260)) + 'px';
+        pop.style.top = (r.bottom - br.top + 8) + 'px';
+        box.append(pop);
+        $$('button', pop).forEach(x => x.onclick = () => { shut(); day = keys.find(k => k.startsWith(x.dataset.ym)); pick = null; draw(); });
+        ($('.is-on', pop) || $('button', pop)).focus({ preventScroll: true });
+        document.addEventListener('pointerdown', away, true); document.addEventListener('keydown', esc_, true);
+      });
       $$('.bk__t', box).forEach(b => b.onclick = () => { pick = b.dataset.t; draw(); const f = $('.bk__form input[name=name]', box); if (f && FINE) f.focus({ preventScroll: true }); });
       // keep the chosen day in view inside the strip, without moving the page
       const row = $('.bk__strip', box), on = $('.bk__day.is-on', box);
@@ -724,6 +749,11 @@
         });
         imgs.forEach(img => img.complete || img.addEventListener('load', () => ScrollTrigger.refresh(), { once: true }));
       }
+      // a picture that cannot be fetched (moved, trashed in her Drive) leaves no empty frame behind
+      $$('[data-gal]').forEach(img => {
+        const drop = () => { const f = img.closest('.gal__item'); if (f && f.style.display !== 'none') { f.style.display = 'none'; ScrollTrigger.refresh(); } };
+        if (img.complete && !img.naturalWidth && img.src) drop(); else img.addEventListener('error', drop, { once: true });
+      });
       // free arrangement: each picture rises into place, and drifts a little with its depth
       const stage = $('#galStage');
       if (stage) mm.add('(min-width: 861px)', () => {
@@ -803,8 +833,9 @@
       if (e.target.closest('a, button') || !LANDING) return;
       const end = LAND_ST ? LAND_ST.end + 2 : HERO_ST ? HERO_ST.end + 2 : 0;
       if (!end || scrollY > end - 40) return;
-      const left = (end - scrollY) / Math.max(1, end), dur = 2.5 + 7.5 * left;
-      const ease = t => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+      const left = (end - scrollY) / Math.max(1, end), dur = 3 + 9 * left;
+      // a soft start, then a long slow glide: the landing and the written line get the most time
+      const ease = t => 1 - Math.pow(1 - Math.pow(t, 1.4), 4);
       if (lenis) { lenis.start(); lenis.scrollTo(end, { duration: dur, easing: ease, force: true }); }
       else scrollTo({ top: end, behavior: 'smooth' });
     });
