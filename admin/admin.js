@@ -227,7 +227,7 @@
         text('hero.place', 'Staður', { placeholder: 'Reykjavík' }),
         area('hero.line', 'Línan þín (birtist orð fyrir orð)', { rows: 3, hint: 'Hvert orð hangir eitt og sér á leiðinni, til skiptis vinstra og hægra megin. Settu *stjörnur* utan um orð til að lita það og stækka. 8–16 orð er fallegast; fleiri orð = lengra ferðalag.' })),
       group('Orðin í veggjunum og borðanum', marqueeField()),
-      group('Opnunin', toggle('loader.show', 'Sýna talninguna áður en síðan opnast', { hint: 'Slökkt núna: síðan opnast beint. Kveiktu ef þú vilt talningu upp í 100 og tjald sem fer frá (einu sinni í hverri heimsókn), t.d. ef margar stórar myndir eru á síðunni.' }), text('loader.line', 'Texti meðan talið er')),
+      group('Opnunin', toggle('loader.show', 'Sýna talninguna áður en síðan opnast', { hint: 'Talning upp í 100 sem fylgir því sem síðan er búin að hlaða, svo fer tjaldið frá. Slökktu ef þú vilt að síðan opnist beint.' }), text('loader.line', 'Texti meðan talið er')),
     ],
     about: () => [
       h('h2', {}, 'Um mig'), h('p', { class: 'lede' }, 'Settu *stjörnur* utan um orð til að skáletra þau í lit.'),
@@ -823,7 +823,7 @@
   /* ── load ──────────────────────────────────────────── */
   function normalize(d) {
     d.hero = d.hero || {}; d.about = d.about || {}; d.work = d.work || { items: [] }; d.gallery = d.gallery || { items: [] };
-    d.quote = d.quote || {}; d.contact = d.contact || { links: [] }; d.theme = d.theme || {}; d.meta = d.meta || {}; d.loader = d.loader || {}; if (d.loader.show !== true) d.loader.show = false;
+    d.quote = d.quote || {}; d.contact = d.contact || { links: [] }; d.theme = d.theme || {}; d.meta = d.meta || {}; d.loader = d.loader || {}; if (d.loader.show !== false) d.loader.show = true;
     delete d.hero.images; delete d.hero.portrait; delete d.about.photo; delete d.about.photoCaption; (d.work.items || []).forEach(i => delete i.image); delete d.footer; delete d.theme.spotlight; delete d.theme.cursor;
     if (!Array.isArray(d.hero.marquee)) d.hero.marquee = [d.hero.role, 'Skrif', 'Leikstjórn', 'Búningar', 'Sviðslistir'].filter(Boolean);
     d.google = d.google || { script: '' };

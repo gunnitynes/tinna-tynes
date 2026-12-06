@@ -824,7 +824,7 @@
   const heroPx = p => HERO_ST.start + p * (HERO_ST.end - HERO_ST.start);
   function stations() {
     if (!HERO_ST || !journey || !journey.stops) return [];
-    const out = journey.stops().filter(s => s.kind === 'rest').map(s => ({ a: heroPx(s.p0), b: heroPx(s.p1), kind: 'rest' }));
+    const out = journey.stops().filter(s => s.kind === 'rest').map((s, i) => ({ a: heroPx(s.p0), b: heroPx(s.p1), kind: 'rest', end: s.end, start: i === 0 }));
     if (LAND_ST) {
       const L = LAND_ST.end - LAND_ST.start;
       out.push({ a: LAND_ST.start + L * (WRITE + .08), b: LAND_ST.end, kind: 'beat' });
@@ -843,23 +843,53 @@
       lenis.scrollTo(to, { duration, easing, force: true, onComplete: res });
     });
   }
-  async function walkIn() {
+  // what you see while it plays: a ring where you clicked, then a strip at the bottom that fills as it goes
+  function walkUi(x, y) {
+    const ring = document.createElement('div'); ring.className = 'walk-ring';
+    ring.style.left = x + 'px'; ring.style.top = y + 'px';
+    document.body.append(ring); setTimeout(() => ring.remove(), 1400);
+    let bar = $('.walkbar');
+    if (!bar) {
+      bar = document.createElement('div'); bar.className = 'walkbar mono'; bar.setAttribute('role', 'status');
+      bar.innerHTML = '<span class="walkbar__on"><i></i><b>Gengið inn</b></span><span class="walkbar__stop">Skrunaðu til að stoppa</span><span class="walkbar__fill"></span>';
+      document.body.append(bar);
+    }
+    $('.walkbar__on b', bar).textContent = 'Gengið inn';
+    bar.style.setProperty('--p', 0);
+    requestAnimationFrame(() => bar.classList.add('on'));
+    return {
+      progress: p => bar.style.setProperty('--p', Math.max(0, Math.min(1, p)).toFixed(4)),
+      end: arrived => { if (arrived) $('.walkbar__on b', bar).textContent = 'Komin'; setTimeout(() => bar.classList.remove('on'), arrived ? 900 : 0); },
+    };
+  }
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  async function walkIn(e) {
     const id = ++WALK, alive = () => id === WALK;
-    const stop = () => { WALK++; WALKING = false; ['wheel', 'touchstart', 'keydown'].forEach(t => removeEventListener(t, stop, true)); };
-    ['wheel', 'touchstart', 'keydown'].forEach(t => addEventListener(t, stop, { capture: true, passive: true }));
-    if (lenis) lenis.start();
     const st = stations(), rests = st.filter(s => s.kind === 'rest'), beat = st.find(s => s.kind === 'beat');
+    const goal = beat ? beat.a + (beat.b - beat.a) * .4 : HERO_ST ? HERO_ST.end + 2 : 0;
+    if (!goal || scrollY > goal - 40) return;
+    const ui = walkUi(e ? e.clientX : innerWidth / 2, e ? e.clientY : innerHeight / 2), y0 = scrollY;
+    let raf = 0; const track = () => { ui.progress((scrollY - y0) / Math.max(1, goal - y0)); raf = requestAnimationFrame(track); }; track();
+    const stop = arrived => {
+      if (id === WALK) WALK++;
+      WALKING = false; cancelAnimationFrame(raf); ui.end(arrived === true);
+      ['wheel', 'touchstart', 'keydown'].forEach(t => removeEventListener(t, stop, true));
+    };
     WALKING = true;
-    for (let i = 0; i < rests.length && alive(); i++) {
-      const r = rests[i];
-      if (scrollY > r.b - 4) continue;
-      if (scrollY < r.a - 4) await glide(r.a, Math.min(2.4, Math.max(1.3, (r.a - scrollY) / innerHeight * 2.6)), sineIO);
+    if (lenis) lenis.start();
+    await wait(650);   // a breath: the ring and the strip say it is starting, before anything moves
+    ['wheel', 'touchstart', 'keydown'].forEach(t => addEventListener(t, stop, { capture: true, passive: true }));
+    for (const r of rests) {
       if (!alive()) break;
-      await glide(r.b, Math.max(1, (r.b - r.a) / innerHeight * 3.4), t => t);   // read: the camera drifts slowly
+      const mid = (r.a + r.b) / 2;
+      if (scrollY > mid + 4) continue;
+      await glide(mid, Math.min(2.2, Math.max(.55, (mid - scrollY) / innerHeight * 3)), sineIO);
+      if (!alive()) break;
+      await wait(r.start ? 600 : r.end ? 1150 : 480);   // a moment on each word, longer where a phrase ends
     }
     if (alive() && HERO_ST && scrollY < HERO_ST.end) await glide(HERO_ST.end + 2, 3.2, ease3);   // the landing
-    if (alive() && beat && scrollY < beat.a) await glide(beat.a + (beat.b - beat.a) * .4, 2.8, t => 1 - Math.pow(1 - t, 2));   // the line is written
-    stop();
+    if (alive() && beat && scrollY < goal) await glide(goal, 2.8, t => 1 - Math.pow(1 - t, 2));   // the line is written
+    if (alive()) { ui.progress(1); stop(true); }
   }
   // scrolling by hand through the opening: when the scroll comes to rest between two stations,
   // it carries on to the next one in the direction you were going (inside a rest it stays put)
@@ -916,8 +946,8 @@
     });
     // a click on the opening walks you in by itself, slowly, all the way to the first section's line
     $('.hero').addEventListener('click', e => {
-      if (e.target.closest('a, button') || !LANDING) return;
-      walkIn();
+      if (e.target.closest('a, button') || !LANDING || WALKING) return;
+      walkIn(e);
     });
     $('#menuBtn').addEventListener('click', () => {
       const open = document.body.classList.toggle('menu-open');
@@ -965,35 +995,25 @@
       tl.from('#journey', { opacity: 0, scale: 1.25, duration: 2.4, ease: 'expo.out' }, fast ? 0 : .05)
         .from('.hero__foot > *, .bar', { y: 24, opacity: 0, duration: 1, ease: 'power3.out', stagger: .08 }, '-=1.4');
     };
-    const show = (DATA.loader || {}).show === true && !REDUCED && !PREVIEW && hasGsap && !sessionStorage.getItem('tt-seen');
-    if (!show) { $('#loader').style.display = 'none'; reveal(true); return; }
-    $('#loader').style.display = 'block';
-    try { sessionStorage.setItem('tt-seen', '1'); } catch { }
+    // the count has been running since the first paint (index.html); it opens when it reaches 100
+    const L = window.TT_LOAD;
+    const show = L && (DATA.loader || {}).show !== false && !REDUCED && !PREVIEW && hasGsap;
+    if (!show) { if (L) L.stop = true; $('#loader').style.display = 'none'; document.documentElement.classList.remove('has-loader'); reveal(true); return; }
     if (lenis) lenis.stop();
     $('#loaderLine').textContent = (DATA.loader || {}).line || '';
-    // real progress: fonts + first pictures, never shorter than the count
-    const within = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
-    const preload = src => new Promise(r => { const i = new Image(); i.onload = i.onerror = r; i.src = src; });
-    const first = [ ...((DATA.gallery && DATA.gallery.items) || []).slice(0, 2).map(i => i.src)].filter(Boolean);
-    const waits = [document.fonts ? document.fonts.ready : Promise.resolve(), ...first.map(preload)].map(p => within(p, 4000));
-    let done = 0; waits.forEach(p => p.then(() => done++));
-    const c = { v: 0 }, out = $('#count');
-    gsap.to(c, {
-      v: 100, duration: 2.2, ease: 'power2.inOut',
-      onUpdate() { const cap = 60 + 40 * done / waits.length; c.v = Math.min(c.v, cap); out.textContent = String(Math.round(c.v)).padStart(3, '0'); },
-      onComplete() {
-        Promise.all(waits).then(() => {
-          out.textContent = '100';
-          $('.loader__cue').innerHTML = '<b>Q1</b> — GO';
-          const tl = gsap.timeline({ delay: .35, onComplete: () => { $('#loader').style.display = 'none'; } });
-          tl.to('.loader__inner', { opacity: 0, duration: .5, ease: 'power2.in' })
-            .add(() => reveal(false), '-=.1')
-            .to('.curtain--l', { xPercent: -100, skewY: 4, duration: 1.6, ease: 'expo.inOut' }, '<')
-            .to('.curtain--r', { xPercent: 100, skewY: -4, duration: 1.6, ease: 'expo.inOut' }, '<');
-        });
-      },
+    const out = $('#count');
+    new Promise(res => { const wait = () => (L.shown >= 100 ? res() : setTimeout(wait, 60)); wait(); }).then(() => {
+      L.stop = true; out.textContent = '100';
+      $('.loader__cue').innerHTML = '<b>Q1</b> — GO';
+      const tl = gsap.timeline({ delay: .35, onComplete: () => { $('#loader').style.display = 'none'; } });
+      tl.to('.loader__inner', { opacity: 0, duration: .5, ease: 'power2.in' })
+        .add(() => reveal(false), '-=.1')
+        .to('.curtain--l', { xPercent: -100, skewY: 4, duration: 1.6, ease: 'expo.inOut' }, '<')
+        .to('.curtain--r', { xPercent: 100, skewY: -4, duration: 1.6, ease: 'expo.inOut' }, '<');
     });
   }
+
+  const loaded = (k, w) => { if (window.TT_LOAD) TT_LOAD.done(k, w); };
 
   /* ── boot ───────────────────────────────────────────── */
   function boot(d) {
@@ -1008,8 +1028,8 @@
       if (FINE) addEventListener('pointermove', e => { if (journey && scrollY < innerHeight * 8) journey.look(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); }, { passive: true });
       // the journey paints its words into textures, so repaint once the real fonts are in
       const faces = ['400 100px "Cormorant"', 'italic 400 100px "Cormorant"', '400 100px "Instrument Serif"', 'italic 400 100px "Instrument Serif"', '400 100px "Space Grotesk"', '400 100px "JetBrains Mono"', '500 40px "JetBrains Mono"'];
-      (document.fonts ? Promise.all(faces.map(f => document.fonts.load(f))).then(() => document.fonts.ready) : Promise.resolve()).then(() => { if (journey) journey.size(); ScrollTrigger.refresh(); });
-      animate(); intro();
+      (document.fonts ? Promise.all(faces.map(f => document.fonts.load(f))).then(() => document.fonts.ready) : Promise.resolve()).then(() => { if (journey) journey.size(); ScrollTrigger.refresh(); loaded('type', 10); });
+      animate(); loaded('scene', 17); intro();
     } else {
       animate();
     }
@@ -1036,8 +1056,8 @@
     });
     parent.postMessage({ type: 'tt:ready' }, location.origin);
   } else {
-    fetch('data/site.json', { cache: 'no-store' }).then(r => r.json()).then(drivePhotos).then(boot).catch(err => {
-      document.body.classList.remove('is-loading'); $('#loader').style.display = 'none';
+    fetch('data/site.json', { cache: 'no-store' }).then(r => r.json()).then(d => { loaded('data', 15); return d; }).then(drivePhotos).then(boot).catch(err => {
+      document.body.classList.remove('is-loading'); $('#loader').style.display = 'none'; if (window.TT_LOAD) TT_LOAD.stop = true;
       console.error(err);
     });
   }

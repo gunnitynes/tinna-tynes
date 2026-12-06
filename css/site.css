@@ -37,7 +37,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 :focus-visible { outline: 1px solid var(--accent); outline-offset: 4px; }
 
 /* ── loader ─────────────────────────────────────────── */
-#loader { position: fixed; inset: 0; z-index: 100; pointer-events: none; display: none; }   /* shown by the script only when the admin turns the count on */
+#loader { position: fixed; inset: 0; z-index: 100; pointer-events: none; display: none; }
+html.has-loader #loader { display: block; }   /* set by the first script in index.html, before anything else draws */
 body.is-loading #loader { pointer-events: auto; }
 .curtain {
   position: absolute; top: 0; bottom: 0; width: 50.5%;
@@ -104,7 +105,9 @@ body.menu-open .sheet { clip-path: inset(0 0 0 0); }
 main { position: relative; z-index: 2; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .progress { position: fixed; left: 0; top: 0; z-index: 70; width: 100%; height: 2px; background: var(--accent); transform-origin: 0 50%; transform: scaleX(0); pointer-events: none; }
-.hero { position: relative; height: 100svh; min-height: 560px; overflow: hidden; background: var(--ink); }
+.hero { position: relative; height: 100svh; height: 100lvh; min-height: 560px; overflow: hidden; background: var(--ink); }   /* lvh: the whole screen, also behind a browser bar that comes and goes */
+:root { --bar-gap: 0px; }
+@supports (height: 100lvh) { :root { --bar-gap: calc(100lvh - 100svh); } }   /* how much of the screen a browser bar may cover */
 
 /* the journey: a corridor of words (js/journey.js) */
 .journey { position: absolute; inset: 0; overflow: hidden; transform-origin: 50% 50%; }
@@ -113,7 +116,7 @@ main { position: relative; z-index: 2; }
 .j-flat em { justify-self: end; color: var(--accent); }
 .journey__fade { position: absolute; inset: 0; background: var(--ink); opacity: 0; pointer-events: none; z-index: 2; }
 
-.hero__foot { position: absolute; left: var(--gut); right: var(--gut); bottom: 24px; z-index: 3; display: grid; grid-template-columns: 1fr auto 1fr; gap: 24px; align-items: center; }
+.hero__foot { position: absolute; left: var(--gut); right: var(--gut); bottom: calc(24px + var(--bar-gap) + env(safe-area-inset-bottom, 0px)); z-index: 3; display: grid; grid-template-columns: 1fr auto 1fr; gap: 24px; align-items: center; }
 .hero__meta { display: flex; gap: 10px; color: var(--paper); }
 .hero__meta .sep { color: var(--accent); }
 .hero__hint { color: var(--dim); animation: blink 2.4s infinite; }
@@ -264,7 +267,7 @@ main { position: relative; z-index: 2; }
   .bar__mark { font-size: 21px; }
   .bar__menu { display: block; }
   .hero__hint { display: none; }
-  .hero__foot { grid-template-columns: 1fr; gap: 14px; bottom: 22px; }
+  .hero__foot { grid-template-columns: 1fr; gap: 14px; bottom: calc(22px + var(--bar-gap) + env(safe-area-inset-bottom, 0px)); }
   .hero__go { justify-self: start; }
   .about { grid-template-columns: 1fr; }
   .facts { position: static; }
@@ -327,6 +330,16 @@ main { position: relative; z-index: 2; }
 .book__go { margin-top: 8px; }
 
 .hero:not(.is-landed) .journey { cursor: pointer; }
+/* the opening plays by itself: a ring where you clicked, and a strip at the bottom that fills as it goes */
+.walk-ring { position: fixed; z-index: 80; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; border: 1.5px solid var(--accent); box-shadow: 0 0 24px var(--accent); pointer-events: none; animation: walkRing 1.3s cubic-bezier(.16, 1, .3, 1) forwards; }
+@keyframes walkRing { 0% { transform: scale(.4); opacity: 1; } 100% { transform: scale(26); opacity: 0; } }
+.walkbar { position: fixed; z-index: 80; left: var(--gut); right: var(--gut); bottom: calc(22px + var(--bar-gap) + env(safe-area-inset-bottom, 0px)); display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 0 0 12px; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); pointer-events: none; opacity: 0; transform: translateY(10px); transition: opacity .5s, transform .6s var(--ease); }
+.walkbar.on { opacity: 1; transform: none; }
+.walkbar__on { display: inline-flex; align-items: center; gap: 10px; color: var(--paper); }
+.walkbar__on i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); animation: blink 1.2s infinite; }
+.walkbar__fill { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: color-mix(in srgb, var(--paper) 14%, transparent); }
+.walkbar__fill::after { content: ""; position: absolute; inset: 0; background: var(--accent); transform-origin: 0 50%; transform: scaleX(var(--p, 0)); }
+body:has(.walkbar.on) .hero__foot { opacity: 0 !important; transition: opacity .3s; }
 
 /* ── show night: a strip over the top of the page ── */
 .night { position: fixed; inset: 0 0 auto 0; z-index: 65; height: 34px; display: flex; align-items: center; overflow: hidden;

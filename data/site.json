@@ -14,7 +14,7 @@
     "grain": true
   },
   "loader": {
-    "show": false,
+    "show": true,
     "line": "Ljósin slökkt. Tjaldið upp."
   },
   "hero": {

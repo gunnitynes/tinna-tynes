@@ -30,6 +30,28 @@
     <div class="loader__cue mono">STANDBY <b>Q1</b></div>
   </div>
 </div>
+<script>
+/* the count starts at once and follows what has really arrived: the page, its code (with the 3D
+   scene), the type, the content; site.js reports the rest through TT_LOAD.done(). Between steps it
+   creeps on a little so it never looks stuck, and it never goes backwards. */
+(function () {
+  if (/[?&]preview/.test(location.search) || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  document.documentElement.classList.add('has-loader');
+  var parts = { page: 8 }, shown = 0, last = performance.now(), out = document.getElementById('count');
+  var L = window.TT_LOAD = { shown: 0, stop: false, done: function (k, w) { if (!(k in parts)) { parts[k] = w; last = performance.now(); } } };
+  var target = function () { var t = 0; for (var k in parts) t += parts[k]; return Math.min(100, t); };
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { L.done('fonts', 15); });
+  document.addEventListener('DOMContentLoaded', function () { L.done('code', 35); });
+  setTimeout(function () { L.done('late', 100); }, 12000);   // a slow network never keeps her page shut
+  (function tick(now) {
+    var t = target(), want = t >= 100 ? 100 : Math.min(99, t + Math.min(9, (now - last) / 140));
+    want = Math.max(want, shown);
+    shown += (want - shown) * .09; if (want - shown < .4) shown = want;
+    L.shown = shown; out.textContent = ('00' + Math.floor(shown)).slice(-3);
+    if (!L.stop) requestAnimationFrame(tick);
+  })(performance.now());
+})();
+</script>
 
 <div class="grain" aria-hidden="true"></div>
 <div class="progress" id="progress" aria-hidden="true"></div>
@@ -49,7 +71,7 @@
     <div class="journey" id="journey" aria-hidden="true"></div>
     <div class="hero__foot">
       <div class="hero__meta mono"><span id="role"></span><span class="sep">/</span><span id="place"></span></div>
-      <span class="hero__hint mono" aria-hidden="true">Skrunaðu ↓</span>
+      <span class="hero__hint mono" aria-hidden="true">Skrunaðu ↓ eða smelltu</span>
       <a class="hero__go" href="#contact" data-link><span>Hafðu samband</span><i>→</i></a>
     </div>
   </section>

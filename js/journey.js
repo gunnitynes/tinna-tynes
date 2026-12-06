@@ -11,9 +11,9 @@
    lands on it until it fills the screen exactly, then hands over: o.onLand(true) tells the
    page to hide the scene, and the real section is waiting underneath, pixel for pixel.
 
-   Her line is not read word by word in passing: it is cut into short phrases, and the walk is
-   a row of STATIONS. At each one the camera rests (drifting a little) in front of one phrase,
-   large and centred, with the next one still in the dark; between them it glides.
+   Each word of her line hangs in its own place along the path, and the walk is a row of
+   STATIONS: the camera rests a moment at each word (a little longer where a phrase ends,
+   after a comma or the full stop) and glides between them, so the line can be read.
 
    Journey.build(root, {first, last, words:[{t, lean}], tags, gate:{cue, label}, snap(), onLand(bool)})
    → { set(p 0..1), look(x, y -1..1), size(), resize(), screens, stops(), destroy() } */
@@ -21,10 +21,13 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
 
 const A = 300;            // half the corridor's width (world units)
 const FAR = 2300;         // the fog is total this far ahead
-const PGAP = 760;         // distance between two phrases: the next is still in the dark while one is read
-const READ = 330;         // a phrase is read at this distance
-// the walk in screens of scrolling: a rest at the start, a glide and a rest per phrase, the landing
-const W_START = .35, W_GLIDE = .45, W_REST = .32, W_WORD = .075, W_LAND = .85, DRIFT = 26;
+const GAP = 440;          // distance between the words of her line
+const READ = 330;         // a word is read at this distance
+// the walk in screens of scrolling: a rest at the start, then per word a glide and a rest
+// (longer at a phrase's end), then the landing
+const W_START = .35, W_GLIDE = .17, W_REST = .09, W_END = .14, W_LAND = .85, DRIFT = 22;
+// side (-1 left of the path, 1 right) and height; neighbours never share a side
+const SPOTS = [[-1, -.24], [1, .22], [-1, .34], [1, -.32], [-1, .05], [1, .4], [-1, -.4], [1, -.05]];
 const fovOf = aspect => (aspect < .8 ? 84 : 72);   // tall phones: a slightly wider lens keeps the corridor
 // her line in short phrases: a break after punctuation, or before "og/sem/en…" once a phrase is long enough
 const JOIN = /^(og|sem|en|eða|að|þar|því|þegar|ef|til|með|um)$/i;
@@ -119,14 +122,15 @@ function build(root, o) {
     d += 720;
     const W0 = root.clientWidth || innerWidth, H0 = root.clientHeight || innerHeight, asp = W0 / H0;
     const visH = 2 * READ * Math.tan(THREE.MathUtils.degToRad(fovOf(asp) / 2)), visW = visH * asp;
-    const lineW = visH * (asp < .8 ? .072 : .112);          // one line of a phrase, in world units
-    const phrases = phrasesOf(o.words);
-    phrases.forEach((ph, i) => {
-      spots.push({ phrase: ph, d, lineW, maxW: visW * (asp < .8 ? .86 : .8), y: (i % 2 ? -1 : 1) * visH * .03 });
-      stations.push({ c: d - READ, n: ph.length });
-      d += PGAP;
+    const ends = new Set(); let k = 0;
+    phrasesOf(o.words).forEach(ph => { k += ph.length; ends.add(k - 1); });   // the last word of each phrase
+    o.words.forEach((w, i) => {
+      const [side, y] = SPOTS[i % SPOTS.length];
+      spots.push({ t: w.t, lean: w.lean, x: side * 14, y: y * A, d, h: w.lean ? 94 : 76, align: side < 0 ? 'right' : 'left', word: true, visW });
+      stations.push({ c: d - READ, end: ends.has(i) });
+      d += GAP;
     });
-    d -= PGAP - 600;
+    d += 600;
     const wallEnd = d + 500;                 // the corridor ends here and opens into the dark
     gateD = wallEnd + 700;                   // the page hangs just past the mouth, larger than it
     const Lw = wallEnd + 200;
@@ -176,7 +180,6 @@ function build(root, o) {
 
     // ---- words in the air ---------------------------------------------------
     for (const s of spots) {
-      if (s.phrase) { items.push(phrasePlane(s)); continue; }
       if (!s.t) continue;
       const fs = 220, pad = fs * .25;
       const cv = document.createElement('canvas'), ctx = cv.getContext('2d');
@@ -185,10 +188,18 @@ function build(root, o) {
       cv.width = Math.max(4, Math.ceil(ctx.measureText(s.t).width + pad * 2)); cv.height = Math.ceil(fs * 1.25);
       ctx.font = font; ctx.textBaseline = 'middle';
       ctx.fillStyle = s.lean ? C.accent : C.paper;
+      if (s.word) { ctx.shadowColor = C.ink; ctx.shadowBlur = fs * .1; }   // a thin dark edge keeps it off the lettered walls
       ctx.fillText(s.t, pad, cv.height * .52);
-      const ww = s.h * (cv.width / cv.height);
-      const m = new THREE.Mesh(plane(ww, s.h), mat(tex(cv)));
-      m.position.set(s.align === 'left' ? s.x + ww / 2 - pad * s.h / cv.height : s.x - ww / 2 + pad * s.h / cv.height, s.y, -s.d);
+      let h = s.h, ww = h * (cv.width / cv.height);
+      if (s.word) {
+        // a narrow screen: a word too long for its side of the path moves to the middle, and shrinks if it must
+        const inked = ww * (1 - 2 * pad / cv.width);
+        if (inked > s.visW / 2 - 24) { s.align = 'center'; s.x = 0; }
+        const fit = Math.min(1, s.visW * .88 / inked); h *= fit; ww *= fit;
+      }
+      const m = new THREE.Mesh(plane(ww, h), mat(tex(cv)));
+      const off = pad * h / cv.height;
+      m.position.set(s.align === 'left' ? s.x + ww / 2 - off : s.align === 'right' ? s.x - ww / 2 + off : 0, s.y, -s.d);
       path.add(m);
       items.push({ m, d: s.d });
     }
@@ -198,40 +209,6 @@ function build(root, o) {
     size(true);
     apply(cur);
     dirty = true; kick();
-  }
-
-  // a phrase: its words in her type, wrapped to fit the screen, centred, italic accent for *lean* words
-  function phrasePlane(s) {
-    const fs = 180, LH = fs * 1.22, pad = fs * .35;
-    const cv = document.createElement('canvas'), ctx = cv.getContext('2d');
-    const fontOf = w => `${w.lean ? 'italic ' : ''}400 ${fs}px ${C.display}`;
-    ctx.font = fontOf({}); const space = ctx.measureText(' ').width;
-    const wd = s.phrase.map(w => { ctx.font = fontOf(w); return ctx.measureText(w.t).width; });
-    const maxPx = s.maxW / s.lineW * LH;
-    const lines = [[]]; let lw = 0;
-    s.phrase.forEach((w, i) => {
-      const add = (lines[lines.length - 1].length ? space : 0) + wd[i];
-      if (lines[lines.length - 1].length && lw + add > maxPx) { lines.push([]); lw = 0; }
-      lines[lines.length - 1].push(i); lw += (lines[lines.length - 1].length > 1 ? space : 0) + wd[i];
-    });
-    const widths = lines.map(l => l.reduce((a, i, k) => a + wd[i] + (k ? space : 0), 0));
-    const maxLine = Math.max(...widths);
-    cv.width = Math.ceil(maxLine + pad * 2); cv.height = Math.ceil(lines.length * LH + pad * 2);
-    ctx.textBaseline = 'middle';
-    ctx.shadowColor = C.ink; ctx.shadowBlur = fs * .12;   // only a thin dark edge on the letters themselves
-    lines.forEach((l, r) => {
-      let x = (cv.width - widths[r]) / 2;
-      const y = pad + LH * (r + .54);
-      l.forEach(i => { const w = s.phrase[i]; ctx.font = fontOf(w); ctx.fillStyle = w.lean ? C.accent : C.paper; ctx.fillText(w.t, x, y); x += wd[i] + space; });
-    });
-    ctx.shadowBlur = 0;
-    let h = s.lineW * cv.height / LH, ww = h * cv.width / cv.height;
-    const fit = Math.min(1, s.maxW / (ww * (maxLine / cv.width)));   // one long word on a narrow screen: smaller
-    h *= fit; ww *= fit;
-    const m = new THREE.Mesh(plane(ww, h), mat(tex(cv)));
-    m.position.set(0, s.y, -s.d);
-    path.add(m);
-    return { m, d: s.d };
   }
 
   let gW = 0, gH = 0, gT = 0;
@@ -267,7 +244,8 @@ function build(root, o) {
     let c = DRIFT;
     stations.slice(1).forEach(st => {
       seg('glide', W_GLIDE, c, st.c - DRIFT);
-      seg('rest', W_REST + W_WORD * st.n, st.c - DRIFT, st.c + DRIFT);
+      seg('rest', W_REST + (st.end ? W_END : 0), st.c - DRIFT, st.c + DRIFT);
+      SEG[SEG.length - 1].end = st.end;
       c = st.c + DRIFT;
     });
     seg('land', W_LAND, c, D);
@@ -374,7 +352,7 @@ function build(root, o) {
     resize: size,
     snap() { size(true); },                      // the page changed: copy it again
     get screens() { return TOTAL; },              // the walk, in screens of scrolling
-    stops() { return SEG.map(s => ({ kind: s.kind, p0: s.p0, p1: s.p1 })); },   // rests, glides and the landing, as shares of the walk
+    stops() { return SEG.map(s => ({ kind: s.kind, p0: s.p0, p1: s.p1, end: !!s.end })); },   // rests, glides and the landing, as shares of the walk
     finish() { cur = target = 1; apply(1); renderer.render(scene, camera); if (!landed) { landed = true; o.onLand && o.onLand(true); } },   // scrolled past the end: be there at once
     destroy() { alive = false; cancelAnimationFrame(raf); disposables.forEach(d => d.dispose()); disposables = []; },
   };
