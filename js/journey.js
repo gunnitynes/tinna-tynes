@@ -11,21 +11,23 @@
    lands on it until it fills the screen exactly, then hands over: o.onLand(true) tells the
    page to hide the scene, and the real section is waiting underneath, pixel for pixel.
 
-   Each word of her line hangs in its own place along the path, and the walk is a row of
-   STATIONS: the camera rests a moment at each word (a little longer where a phrase ends,
-   after a comma or the full stop) and glides between them, so the line can be read.
+   Each word of her line hangs in its own place along the path. The walk is ONE smooth path:
+   the camera's pace eases down around the point where each word is read (more where a phrase
+   ends, and at her name) and eases up between them, and it slows a long way into the landing.
+   Scroll and camera never stop and start: only the pace changes, gently.
 
    Journey.build(root, {first, last, words:[{t, lean}], tags, gate:{cue, label}, snap(), onLand(bool)})
-   → { set(p 0..1), look(x, y -1..1), size(), resize(), screens, stops(), destroy() } */
+   → { set(p 0..1), look(x, y -1..1), flip(bool), size(), resize(), screens, destroy() } */
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 
 const A = 300;            // half the corridor's width (world units)
 const FAR = 2300;         // the fog is total this far ahead
 const GAP = 440;          // distance between the words of her line
 const READ = 330;         // a word is read at this distance
-// the walk in screens of scrolling: a rest at the start, then per word a glide and a rest
-// (longer at a phrase's end), then the landing
-const W_START = .35, W_GLIDE = .17, W_REST = .09, W_END = .14, W_LAND = .85, DRIFT = 22;
+// the pace: around each reading point the scroll is spread wider (the camera goes slower) by this much,
+// over about LINGER_W world units either side; the landing slows over its last LAND_W units
+const LINGER = 1.4, LINGER_END = 2.4, LINGER_NAME = 2.4, LINGER_W = 160, LAND = 5, LAND_W = 1500;
+const UNITS = 3000;       // world units of (weighted) walk per screen of scrolling
 // side (-1 left of the path, 1 right) and height; neighbours never share a side
 const SPOTS = [[-1, -.24], [1, .22], [-1, .34], [1, -.32], [-1, .05], [1, .4], [-1, -.4], [1, -.05]];
 const fovOf = aspect => (aspect < .8 ? 84 : 72);   // tall phones: a slightly wider lens keeps the corridor
@@ -70,8 +72,8 @@ function build(root, o) {
   const tube = new THREE.Group(), path = new THREE.Group();
   scene.add(tube, path);
 
-  let stations = [], SEG = [], TOTAL = 1, C, D = 0, items = [], disposables = [], gateD = 0, gateH = 0, fill = 0, gateParts = [];
-  let target = 0, cur = 0, lx = 0, ly = 0, tx = 0, ty = 0, last = 0, raf = 0, alive = true, dirty = true, landed = false, heat = 0;
+  let stations = [], WT = null, C, D = 0, items = [], disposables = [], gateD = 0, gateH = 0, fill = 0, gateParts = [];
+  let flipped = false, target = 0, cur = 0, lx = 0, ly = 0, tx = 0, ty = 0, last = 0, raf = 0, alive = true, dirty = true, landed = false, heat = 0;
 
   const tex = (cv, repeat) => {
     const t = new THREE.CanvasTexture(cv);
@@ -201,7 +203,16 @@ function build(root, o) {
       const off = pad * h / cv.height;
       m.position.set(s.align === 'left' ? s.x + ww / 2 - off : s.align === 'right' ? s.x - ww / 2 + off : 0, s.y, -s.d);
       path.add(m);
-      items.push({ m, d: s.d });
+      const it = { m, d: s.d };
+      if (!s.word) {
+        // her name: the same letters in each other's colour, for the moment the walk is started
+        const c2 = document.createElement('canvas'); c2.width = cv.width; c2.height = cv.height;
+        const x2 = c2.getContext('2d'); x2.font = font; x2.textBaseline = 'middle';
+        x2.fillStyle = s.lean ? C.paper : C.accent; x2.fillText(s.t, pad, c2.height * .52);
+        it.maps = [m.material.map, tex(c2)];
+        if (flipped) m.material.map = it.maps[1];
+      }
+      items.push(it);
     }
 
     // the page at the end is built in size(): its shape follows the screen
@@ -237,20 +248,18 @@ function build(root, o) {
     gateH = 2 * A * 1.25;
     fill = (gateH / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));   // distance at which it fills the screen
     D = gateD - fill;
-    // the walk: rest at the start, then for each phrase a glide and a rest in front of it, then the landing
-    SEG = []; let at = 0;
-    const seg = (kind, w, a, b) => { SEG.push({ kind, w, a, b, p0: at }); at += w; };
-    seg('rest', W_START, 0, DRIFT);
-    let c = DRIFT;
-    stations.slice(1).forEach(st => {
-      seg('glide', W_GLIDE, c, st.c - DRIFT);
-      seg('rest', W_REST + (st.end ? W_END : 0), st.c - DRIFT, st.c + DRIFT);
-      SEG[SEG.length - 1].end = st.end;
-      c = st.c + DRIFT;
-    });
-    seg('land', W_LAND, c, D);
-    TOTAL = at;
-    SEG.forEach(s => { s.p0 /= TOTAL; s.p1 = s.p0 + s.w / TOTAL; });
+    // the pace along the whole walk: scroll needed per unit of distance = 1 + a smooth bump at
+    // each reading point + a long rise into the landing. Its running sum maps scroll to distance.
+    const N = 2000, reads = stations.map(st => ({ x: st.c, k: st.c === 0 ? LINGER_NAME : st.end ? LINGER_END : LINGER }));
+    const L0 = D - LAND_W;
+    WT = new Float32Array(N + 1);
+    for (let k = 1; k <= N; k++) {
+      const x = (k - .5) / N * D;
+      let w = 1;
+      for (const r of reads) { const u = (x - r.x) / LINGER_W; if (u > -4 && u < 4) w += r.k * Math.exp(-u * u); }
+      if (x > L0) { const u = (x - L0) / LAND_W; w += LAND * u * u * (3 - 2 * u); }
+      WT[k] = WT[k - 1] + w * D / N;
+    }
 
     const maxT = renderer.capabilities.maxTextureSize || 4096;
     const r = Math.min(Math.min(devicePixelRatio || 1, 2), maxT / W, maxT / H);
@@ -289,14 +298,14 @@ function build(root, o) {
     path.add(frame); gateParts.push(frame); items.push({ m: frame, frame: true });
   }
 
-  // where the camera is for a scroll position: rests drift evenly, glides ease in and out,
-  // the landing starts gently and slows a long way into the page
+  // where the camera is for a scroll position: invert the running sum of the pace
   function walk(p) {
-    const s = SEG.find(x => p <= x.p1) || SEG[SEG.length - 1];
-    if (!s) return { z: p * D, land: 0 };
-    const u = clamp((p - s.p0) / Math.max(1e-6, s.p1 - s.p0));
-    const f = s.kind === 'rest' ? u : s.kind === 'glide' ? sine(u) : 1 - (1 - Math.pow(u, 1.5)) ** 3;
-    return { z: s.a + (s.b - s.a) * f, land: s.kind === 'land' ? u : 0 };
+    if (!WT) return { z: p * D, land: 0 };
+    const N = WT.length - 1, want = clamp(p) * WT[N];
+    let lo = 0, hi = N;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (WT[m] < want) lo = m; else hi = m; }
+    const z = (lo + (want - WT[lo]) / Math.max(1e-6, WT[hi] - WT[lo])) / N * D;
+    return { z, land: clamp((z - (D - LAND_W)) / LAND_W) };
   }
   function apply(p) {
     const w = walk(p), z = -w.z;
@@ -351,8 +360,8 @@ function build(root, o) {
     size: layout,
     resize: size,
     snap() { size(true); },                      // the page changed: copy it again
-    get screens() { return TOTAL; },              // the walk, in screens of scrolling
-    stops() { return SEG.map(s => ({ kind: s.kind, p0: s.p0, p1: s.p1, end: !!s.end })); },   // rests, glides and the landing, as shares of the walk
+    get screens() { return WT ? Math.max(4.5, WT[WT.length - 1] / UNITS) : 6; },   // the walk, in screens of scrolling
+    flip(on) { on = !!on; if (on === flipped) return; flipped = on; for (const it of items) if (it.maps) { it.m.material.map = it.maps[on ? 1 : 0]; it.m.material.needsUpdate = true; } dirty = true; kick(); },
     finish() { cur = target = 1; apply(1); renderer.render(scene, camera); if (!landed) { landed = true; o.onLand && o.onLand(true); } },   // scrolled past the end: be there at once
     destroy() { alive = false; cancelAnimationFrame(raf); disposables.forEach(d => d.dispose()); disposables = []; },
   };

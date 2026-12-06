@@ -819,39 +819,20 @@
     }, { passive: true });
   }
 
-  /* the opening's stations as scroll positions: a rest per phrase (from the journey),
-     then the landing's beat (its line written, alone) and the joined view */
-  const heroPx = p => HERO_ST.start + p * (HERO_ST.end - HERO_ST.start);
-  function stations() {
-    if (!HERO_ST || !journey || !journey.stops) return [];
-    const out = journey.stops().filter(s => s.kind === 'rest').map((s, i) => ({ a: heroPx(s.p0), b: heroPx(s.p1), kind: 'rest', end: s.end, start: i === 0 }));
-    if (LAND_ST) {
-      const L = LAND_ST.end - LAND_ST.start;
-      out.push({ a: LAND_ST.start + L * (WRITE + .08), b: LAND_ST.end, kind: 'beat' });
-      out.push({ a: landTop(), b: landTop(), kind: 'top' });
-    }
-    return out;
-  }
-  // a click on the opening plays it by itself: a glide to each phrase, a pause long enough to
-  // read it, the landing, the line written in; it stops on the beat. Any wheel, key or touch takes over.
+  /* a click on the opening plays it by itself: one long, steady glide along the same smooth path
+     that scrolling takes (so it eases a little at each word on its own), through the landing, until
+     the line under "Um mig" is written; it stops there, on the beat. Her name swaps its colours the
+     moment you click and the motion starts at once; a strip at the bottom shows how far it has come.
+     Any wheel, key or touch takes over. */
   let WALK = 0, WALKING = false;
-  const ease3 = t => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-  const sineIO = t => .5 - Math.cos(Math.PI * t) / 2;
-  function glide(to, duration, easing) {
-    return new Promise(res => {
-      if (!lenis) { scrollTo({ top: to, behavior: 'smooth' }); return setTimeout(res, duration * 1000); }
-      lenis.scrollTo(to, { duration, easing, force: true, onComplete: res });
-    });
-  }
-  // what you see while it plays: a ring where you clicked, then a strip at the bottom that fills as it goes
-  function walkUi(x, y) {
-    const ring = document.createElement('div'); ring.className = 'walk-ring';
-    ring.style.left = x + 'px'; ring.style.top = y + 'px';
-    document.body.append(ring); setTimeout(() => ring.remove(), 1400);
+  const beatAt = () => LAND_ST ? Math.round(LAND_ST.start + (LAND_ST.end - LAND_ST.start) * (WRITE + .16)) : HERO_ST ? Math.round(HERO_ST.end + 2) : 0;
+  // gathers speed over the first stretch, keeps an even pace, settles over the last
+  const trapezoid = (a, b) => { const v = 1 / (1 - a / 2 - b / 2); return t => (t < a ? v * t * t / (2 * a) : t < 1 - b ? v * (t - a / 2) : 1 - v * (1 - t) * (1 - t) / (2 * b)); };
+  function walkUi() {
     let bar = $('.walkbar');
     if (!bar) {
       bar = document.createElement('div'); bar.className = 'walkbar mono'; bar.setAttribute('role', 'status');
-      bar.innerHTML = '<span class="walkbar__on"><i></i><b>Gengið inn</b></span><span class="walkbar__stop">Skrunaðu til að stoppa</span><span class="walkbar__fill"></span>';
+      bar.innerHTML = '<span class="walkbar__on"><i></i><b></b></span><span class="walkbar__stop">Skrunaðu til að stoppa</span><span class="walkbar__fill"></span>';
       document.body.append(bar);
     }
     $('.walkbar__on b', bar).textContent = 'Gengið inn';
@@ -859,60 +840,39 @@
     requestAnimationFrame(() => bar.classList.add('on'));
     return {
       progress: p => bar.style.setProperty('--p', Math.max(0, Math.min(1, p)).toFixed(4)),
-      end: arrived => { if (arrived) $('.walkbar__on b', bar).textContent = 'Komin'; setTimeout(() => bar.classList.remove('on'), arrived ? 900 : 0); },
+      end: arrived => { if (arrived) $('.walkbar__on b', bar).textContent = 'Komin'; setTimeout(() => bar.classList.remove('on'), arrived ? 900 : 150); },
     };
   }
-  const wait = ms => new Promise(r => setTimeout(r, ms));
-  async function walkIn(e) {
-    const id = ++WALK, alive = () => id === WALK;
-    const st = stations(), rests = st.filter(s => s.kind === 'rest'), beat = st.find(s => s.kind === 'beat');
-    const goal = beat ? beat.a + (beat.b - beat.a) * .4 : HERO_ST ? HERO_ST.end + 2 : 0;
-    if (!goal || scrollY > goal - 40) return;
-    const ui = walkUi(e ? e.clientX : innerWidth / 2, e ? e.clientY : innerHeight / 2), y0 = scrollY;
-    let raf = 0; const track = () => { ui.progress((scrollY - y0) / Math.max(1, goal - y0)); raf = requestAnimationFrame(track); }; track();
-    const stop = arrived => {
-      if (id === WALK) WALK++;
-      WALKING = false; cancelAnimationFrame(raf); ui.end(arrived === true);
-      ['wheel', 'touchstart', 'keydown'].forEach(t => removeEventListener(t, stop, true));
-    };
+  function walkIn() {
+    const goal = beatAt(), y0 = scrollY;
+    if (WALKING || !goal || y0 > goal - 40) return;
+    const id = ++WALK, ui = walkUi();
     WALKING = true;
-    if (lenis) lenis.start();
-    await wait(650);   // a breath: the ring and the strip say it is starting, before anything moves
-    ['wheel', 'touchstart', 'keydown'].forEach(t => addEventListener(t, stop, { capture: true, passive: true }));
-    for (const r of rests) {
-      if (!alive()) break;
-      const mid = (r.a + r.b) / 2;
-      if (scrollY > mid + 4) continue;
-      await glide(mid, Math.min(2.2, Math.max(.55, (mid - scrollY) / innerHeight * 3)), sineIO);
-      if (!alive()) break;
-      await wait(r.start ? 600 : r.end ? 1150 : 480);   // a moment on each word, longer where a phrase ends
-    }
-    if (alive() && HERO_ST && scrollY < HERO_ST.end) await glide(HERO_ST.end + 2, 3.2, ease3);   // the landing
-    if (alive() && beat && scrollY < goal) await glide(goal, 2.8, t => 1 - Math.pow(1 - t, 2));   // the line is written
-    if (alive()) { ui.progress(1); stop(true); }
-  }
-  // scrolling by hand through the opening: when the scroll comes to rest between two stations,
-  // it carries on to the next one in the direction you were going (inside a rest it stays put)
-  function stationSnap() {
-    if (!lenis || REDUCED || lenis._snap) return;
-    lenis._snap = true;
-    let t = 0, dir = 1, last = scrollY;
-    lenis.on('scroll', () => {
-      const y = scrollY; if (y !== last) dir = y > last ? 1 : -1; last = y;
-      clearTimeout(t);
-      if (WALKING) return;
-      t = setTimeout(() => {
-        if (WALKING || document.body.classList.contains('menu-open') || lenis.isScrolling) return;
-        const st = stations(); if (!st.length) return;
-        const y = scrollY, endAll = st[st.length - 1].b;
-        if (y > endAll + 4 || y < 2) return;
-        if (st.some(s => y >= s.a - 3 && y <= s.b + 3)) return;          // already resting somewhere
-        const next = dir > 0 ? st.find(s => s.a > y) : [...st].reverse().find(s => s.b < y);
-        if (!next) return;
-        const to = dir > 0 ? next.a : next.b;
-        glide(to, Math.min(1.8, Math.max(.7, Math.abs(to - y) / innerHeight * 1.6)), sineIO);
-      }, FINE ? 140 : 260);
-    });
+    if (journey) journey.flip(true);
+    document.body.classList.add('is-walking');
+    let raf = 0, safety = 0;
+    const track = () => { ui.progress((scrollY - y0) / Math.max(1, goal - y0)); raf = requestAnimationFrame(track); };
+    const kinds = ['wheel', 'touchstart', 'keydown'];
+    const finish = arrived => {
+      if (!WALKING || id !== WALK) return;
+      WALKING = false; cancelAnimationFrame(raf); clearTimeout(safety);
+      if (arrived) ui.progress(1);
+      if (journey && HERO_ST && scrollY >= HERO_ST.end) journey.finish();
+      ui.end(arrived);
+      if (journey) journey.flip(false);
+      document.body.classList.remove('is-walking');
+      kinds.forEach(t => removeEventListener(t, interrupt, true));
+    };
+    const interrupt = () => finish(false);
+    setTimeout(() => { if (WALKING && id === WALK) kinds.forEach(t => addEventListener(t, interrupt, { capture: true, passive: true })); }, 300);
+    track();
+    const duration = Math.max(4, (goal - y0) / innerHeight * 2.7);
+    if (lenis) {
+      lenis.start();
+      lenis.scrollTo(goal, { duration, easing: trapezoid(Math.min(.15, 1.4 / duration), Math.min(.2, 2.4 / duration)), force: true, onComplete: () => finish(true) });
+    } else scrollTo({ top: goal, behavior: 'smooth' });
+    // never left hanging: if the scroll never reports back, close up anyway
+    safety = setTimeout(() => finish(Math.abs(scrollY - goal) < 40), (duration + 1.5) * 1000);
   }
 
   function links() {
@@ -947,7 +907,7 @@
     // a click on the opening walks you in by itself, slowly, all the way to the first section's line
     $('.hero').addEventListener('click', e => {
       if (e.target.closest('a, button') || !LANDING || WALKING) return;
-      walkIn(e);
+      walkIn();
     });
     $('#menuBtn').addEventListener('click', () => {
       const open = document.body.classList.toggle('menu-open');
@@ -1022,7 +982,9 @@
     loadEvents(); lazyFrames(); contactForm(); booking(); cvButton(); showNight();
     if (!booted) {
       booted = true;
-      smooth(); stationSnap(); magnets(); links(); lightbox(); marquee();
+      smooth(); magnets(); links();
+      // whenever the scroll comes to rest past the opening, the opening has landed (even if frames were skipped on the way)
+      ScrollTrigger.addEventListener('scrollEnd', () => { if (journey && HERO_ST && scrollY >= HERO_ST.end) journey.finish(); }); lightbox(); marquee();
       // rebuild the corridor when the width changes (phones change height while scrolling; ignore that)
       let rw = innerWidth; addEventListener('resize', () => { heroHeight(); if (!journey) return; journey.resize(); if (innerWidth !== rw) { rw = innerWidth; ScrollTrigger.refresh(); } });
       if (FINE) addEventListener('pointermove', e => { if (journey && scrollY < innerHeight * 8) journey.look(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); }, { passive: true });
