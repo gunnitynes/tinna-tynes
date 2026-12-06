@@ -184,6 +184,7 @@
           <div class="about__body" data-fade>${paras(a.body)}</div>
           ${facts ? `<ul class="facts" data-stagger>${facts}</ul>` : ''}
         </div>
+        ${a.cv !== false && scriptUrl(DATA) ? `<div class="about__cv" data-fade><button type="button" class="pill cvbtn" data-cv data-magnet><span>${esc(a.cvLabel || 'Ferilskrá')}</span><i class="mono">PDF ↓</i></button></div>` : ''}
       </section>`;
     },
     work(w) {
@@ -306,11 +307,99 @@
         return `<li class="ev__row">
           <span class="ev__date"><b>${s.getDate()}</b><span class="mono">${MONTHS[s.getMonth()]} ${s.getFullYear() !== new Date().getFullYear() ? s.getFullYear() : ''}</span></span>
           <span class="ev__main"><span class="ev__title">${esc(e.title)}</span><span class="ev__meta mono">${[DAYS[s.getDay()], t, e.place].filter(Boolean).map(esc).join('  ·  ')}</span>${e.note ? `<span class="ev__note">${esc(e.note)}</span>` : ''}</span>
-          ${e.link ? `<a class="pill ev__go" href="${esc(e.link)}" target="_blank" rel="noopener">Nánar ↗</a>` : '<span></span>'}
+          <span class="ev__act">${e.seats > 0 ? `<span class="ev__left mono${e.left > 0 ? '' : ' is-full'}">${e.left > 0 ? seatsText(e.left) : 'Uppselt'}</span>${e.left > 0 ? `<button type="button" class="pill ev__res" data-res="${esc(e.key)}">Taka frá sæti</button>` : ''}` : ''}${e.link ? `<a class="pill ev__go" href="${esc(e.link)}" target="_blank" rel="noopener">Nánar ↗</a>` : ''}</span>
+          ${e.seats > 0 && e.left > 0 ? `<form class="res" data-key="${esc(e.key)}" hidden novalidate>
+            <label><span class="mono">Nafn</span><input name="name" autocomplete="name" required maxlength="80"></label>
+            <label><span class="mono">Netfang</span><input name="email" type="email" autocomplete="email" required maxlength="120"></label>
+            <label class="res__n"><span class="mono">Fjöldi</span><select name="count">${Array.from({ length: Math.min(6, e.left) }, (_, n) => `<option>${n + 1}</option>`).join('')}</select></label>
+            <input name="website" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
+            <button class="pill res__go" type="submit">Staðfesta</button>
+            <p class="res__msg mono" aria-live="polite">Staðfesting kemur í tölvupósti.</p>
+          </form>` : ''}
         </li>`;
       }).join('');
+      reserve(list, src);
       if (hasGsap) { gsap.from($$('.ev__row', list), { rotateX: -80, opacity: 0, transformPerspective: 900, transformOrigin: '50% 0%', duration: 1.1, ease: 'expo.out', stagger: .08 }); ScrollTrigger.refresh(); }
     });
+  }
+
+  const seatsText = n => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'sæti laust' : 'sæti laus'}`;
+  // seats for a show: the button opens a short form under the row; her script counts the seats
+  function reserve(list, src) {
+    const born = Date.now();
+    list.addEventListener('click', e => {
+      const b = e.target.closest('[data-res]'); if (!b) return;
+      const f = $(`.res[data-key="${CSS.escape(b.dataset.res)}"]`, list); if (!f) return;
+      f.hidden = !f.hidden; b.classList.toggle('is-on', !f.hidden);
+      if (!f.hidden) $('input', f).focus({ preventScroll: true });
+      if (hasGsap) ScrollTrigger.refresh();
+    });
+    $$('.res', list).forEach(f => f.addEventListener('submit', async e => {
+      e.preventDefault();
+      const v = Object.fromEntries(new FormData(f)), msg = $('.res__msg', f), go = $('.res__go', f);
+      const say = (t, c = '') => { msg.textContent = t; msg.className = 'res__msg mono ' + c; };
+      if (!v.name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) return say('Vantar nafn og netfang.', 'is-err');
+      go.disabled = true; say('Tek frá…');
+      try {
+        const r = await fetch(src, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ a: 'reserve', key: f.dataset.key, ...v, count: +v.count, t: Date.now() - born }) });
+        const j = await r.json();
+        const row = f.closest('.ev__row'), left = $('.ev__left', row);
+        if (left && j.left != null) { left.textContent = j.left > 0 ? seatsText(j.left) : 'Uppselt'; left.classList.toggle('is-full', !(j.left > 0)); }
+        if (j.ok) {
+          f.innerHTML = `<p class="res__done">Takk, ${esc(v.name.trim().split(/\s+/)[0])}. ${+v.count === 1 ? 'Sætið er frátekið' : `${+v.count} sæti eru frátekin`} — staðfesting er á leiðinni í póstinn þinn.</p>`;
+          if (!(j.left > 0)) { const b = $('.ev__res', row); b && b.remove(); }
+          delete EVENTS[src];
+          return;
+        }
+        const why = { full: j.left > 0 ? `Því miður eru bara ${seatsText(j.left)}.` : 'Því miður er orðið uppselt.', already: 'Þú átt þegar frátekin sæti á þessa sýningu.', gone: 'Þessi sýning er ekki lengur á dagskrá.', closed: 'Það er ekki lengur hægt að taka frá sæti á þessa sýningu.', busy: 'Mikið álag í augnablikinu — reyndu aftur eftir smástund.', wait: 'Bíddu aðeins og reyndu aftur.' }[j.error];
+        say(why || 'Það tókst ekki. Reyndu aftur eða sendu mér línu.', 'is-err');
+      } catch { say('Það tókst ekki að ná sambandi. Reyndu aftur.', 'is-err'); }
+      go.disabled = false;
+    }));
+  }
+
+  // the CV: her script turns the current version of her Google Doc into a PDF
+  function cvButton() {
+    $$('[data-cv]').forEach(b => b.addEventListener('click', async () => {
+      if (b.classList.contains('is-busy')) return;
+      const label = $('i', b), was = label.textContent;
+      b.classList.add('is-busy'); label.textContent = 'Sæki…';
+      try {
+        const j = await (await fetch(scriptUrl(DATA) + '?a=cv')).json();
+        if (!j.ok) throw 0;
+        const bin = atob(j.pdf), u8 = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        const url = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' }));
+        const a = document.createElement('a'); a.href = url; a.download = j.name || 'Tinna-Tynes-ferilskra.pdf';
+        document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+        label.textContent = was;
+      } catch { label.textContent = 'Tókst ekki'; setTimeout(() => { label.textContent = was; }, 2600); }
+      b.classList.remove('is-busy');
+    }));
+  }
+
+  /* pictures she drops in her Drive folder join the gallery. The last list is kept in the
+     browser, so a visit shows it at once and fetches the new one for the next visit; the first
+     visit waits for it a moment. Pictures already in the gallery (imported in the admin) are
+     not shown twice. */
+  const DRIVE_KEY = 'tt-drive';
+  function drivePhotos(d) {
+    const src = scriptUrl(d), g = d.gallery || {};
+    if (!src || g.drive === false) return Promise.resolve(d);
+    let cached = null; try { cached = JSON.parse(localStorage.getItem(DRIVE_KEY) || 'null'); } catch { }
+    const fresh = fetch(src + '?a=photos').then(r => r.json()).then(j => {
+      if (!j || !j.ok) return null;
+      try { localStorage.setItem(DRIVE_KEY, JSON.stringify(j.photos)); } catch { }
+      return j.photos;
+    }).catch(() => null);
+    const got = cached ? Promise.resolve(cached) : Promise.race([fresh, new Promise(r => setTimeout(() => r(null), 1800))]);
+    return got.then(ph => mergeDrive(d, ph));
+  }
+  function mergeDrive(d, ph) {
+    if (!Array.isArray(ph) || !ph.length || (d.gallery || {}).drive === false) return d;
+    const g = d.gallery = { ...(d.gallery || {}) }, have = new Set((g.items || []).map(i => i.src));
+    g.items = [...(g.items || []), ...ph.filter(p => p && p.src && !have.has(p.src)).map(p => ({ src: p.src, caption: p.caption || '', credit: p.credit || '' }))];
+    return d;
   }
 
   /* the booking calendar: her open times (from her script, which reads her Google Calendar),
@@ -683,7 +772,7 @@
   function boot(d) {
     if (ctx) { ctx.revert(); ctx = null; }
     render(d);
-    loadEvents(); lazyFrames(); contactForm(); booking();
+    loadEvents(); lazyFrames(); contactForm(); booking(); cvButton();
     if (!booted) {
       booted = true;
       smooth(); magnets(); links(); lightbox(); marquee();
@@ -706,7 +795,8 @@
     addEventListener('message', e => {
       if (e.origin !== location.origin || !e.data || e.data.type !== "tt:draft" || !e.data.data) return;
       const y = scrollY, focus = e.data.focus;
-      boot(e.data.data);
+      let dd = e.data.data; try { dd = mergeDrive(dd, JSON.parse(localStorage.getItem(DRIVE_KEY) || 'null')); } catch { }
+      boot(dd);
       requestAnimationFrame(() => {
         let top = y;
         if (focus) {
@@ -719,7 +809,7 @@
     });
     parent.postMessage({ type: 'tt:ready' }, location.origin);
   } else {
-    fetch('data/site.json', { cache: 'no-store' }).then(r => r.json()).then(boot).catch(err => {
+    fetch('data/site.json', { cache: 'no-store' }).then(r => r.json()).then(drivePhotos).then(boot).catch(err => {
       document.body.classList.remove('is-loading'); $('#loader').style.display = 'none';
       console.error(err);
     });

@@ -236,6 +236,9 @@
         title: f => f.label, sub: f => f.value, blank: () => ({ label: '', value: '' }), addLabel: 'Bæta við línu',
         fields: p => [text(p + '.label', 'Heiti'), text(p + '.value', 'Gildi')],
       })),
+      group('Ferilskrá',
+        toggle('about.cv', 'Sýna „Ferilskrá“-hnapp', { hint: 'Hnappurinn sækir nýjustu útgáfuna af Google-skjalinu „Ferilskrá — Tinna Tynes“ í Drive-inu þínu sem PDF. Breyttu skjalinu og síðan er alltaf með nýjustu útgáfuna. Þarf Google-tenginguna.' }),
+        text('about.cvLabel', 'Texti á hnappi', { placeholder: 'Ferilskrá' })),
     ],
     work: () => [
       h('h2', {}, 'Verk'), h('p', { class: 'lede' }, 'Sýningar og verkefni, eins og leikskrá. Þegar músin fer yfir línu rennur heiti verksins yfir hana.'),
@@ -249,6 +252,7 @@
     gallery: () => [
       h('h2', {}, 'Myndir'), h('p', { class: 'lede' }, 'Einu myndirnar á síðunni. Kaflinn birtist þegar fyrsta myndin er komin inn. Dragðu myndir hingað eða smelltu á +, dragðu til að raða, smelltu á mynd til að breyta texta.'),
       group('Fyrirsögn', text('gallery.cue', 'Merki'), text('gallery.heading', 'Fyrirsögn')),
+      driveGroup(),
       galleryGrid(),
     ],
     quote: () => [
@@ -345,7 +349,7 @@
         text('booking.heading', 'Fyrirsögn'), area('booking.text', 'Texti', { rows: 2 }), text('booking.button', 'Texti á hnappi (ef stutt slóð)')),
 
       group('2 · Google-tengingin — sýningar og skilaboð',
-        h('p', { class: 'hint', style: { margin: '0 0 12px' } }, 'Lítið forrit (Apps Script) sem keyrir á Google-aðganginum þínum. Það les sýningarnar úr dagatalinu „Sýningar“ og tekur við skilaboðum af síðunni. Það sendir bara póst á þig sjálfa, aldrei á aðra.'),
+        h('p', { class: 'hint', style: { margin: '0 0 12px' } }, 'Lítið forrit (Apps Script) sem keyrir á Google-aðganginum þínum. Það les sýningarnar úr dagatalinu „Sýningar“ og tekur við skilaboðum af síðunni. Það sendir póst á þig, og staðfestingu til þeirra sem taka frá sæti.'),
         guide('Svona setur þú það upp (10 mín, einu sinni)',
           steps(
             ['Opnaðu ', ext('https://script.google.com/home/projects/create', 'script.google.com'), ' skráð inn sem tinnatynes@tinnatynes.com. Nýtt verkefni opnast.'],
@@ -360,6 +364,7 @@
 
       group('3 · Á döfinni — sýningarnar úr dagatalinu',
         h('p', { class: 'hint', style: { margin: '0 0 12px' } }, 'Settu sýningar og viðburði í dagatalið „Sýningar“ í Google Calendar (í tölvunni eða símanum). Heiti, tími og staður birtast á síðunni innan 5 mínútna. Settu hlekk (t.d. á miða) í lýsinguna og hann verður „Nánar“-hnappur. Liðnir viðburðir hverfa sjálfir.'),
+        h('p', { class: 'hint', style: { margin: '0 0 12px' } }, 'Sætapantanir: skrifaðu línuna „Sæti: 40“ (eða hvaða fjölda sem er) í lýsingu viðburðarins. Þá birtist „Taka frá sæti“ á síðunni og hve mörg sæti eru laus. Hver gestur getur tekið frá 1–6 sæti; þú færð póst við hverja pöntun, gesturinn fær staðfestingu, og allar pantanir safnast í flipann „Sætapantanir“ í skjalinu „Vefsíða — skilaboð“. Þegar sætin klárast stendur „Uppselt“. Línan sjálf sést ekki á síðunni.'),
         text('events.heading', 'Fyrirsögn'), area('events.text', 'Texti', { rows: 2 }), text('events.empty', 'Texti þegar ekkert er á dagskrá')),
 
       group('4 · Skilaboðaform',
@@ -405,6 +410,38 @@
     });
   }
 
+  /* pictures from her Drive folder "Vefsíða — myndir": they show on the site by themselves;
+     "Sækja inn" copies them into the list here so she can write captions and arrange them */
+  function driveGroup() {
+    const out = h('span', { class: 'hint', style: { margin: '0 0 0 12px' } });
+    const fetchPhotos = async () => {
+      const u = (get('google.script') || '').trim();
+      if (!SCRIPT_RE.test(u)) throw new Error('nolink');
+      const j = await fetch(u + '?a=photos', { cache: 'no-store' }).then(r => r.json());
+      if (!j.ok) throw new Error(j.error || 'no');
+      try { localStorage.setItem('tt-drive', JSON.stringify(j.photos)); } catch { }
+      return j.photos;
+    };
+    const fail = e => { out.textContent = e.message === 'nolink' ? 'Google-tengingin er ekki komin (sjá Google-flipann).' : 'Náði ekki í möppuna.'; };
+    const look = h('button', { class: 'btn btn--small', onclick: async () => {
+      out.textContent = 'Sæki…';
+      try { const ph = await fetchPhotos(); const have = new Set((get('gallery.items') || []).map(i => i.src)); const n = ph.filter(p => !have.has(p.src)).length;
+        out.textContent = `${ph.length} mynd${ph.length % 10 === 1 && ph.length % 100 !== 11 ? '' : 'ir'} í möppunni${n ? `, ${n} ekki í listanum hér` : ''}.`; sendPreview(); } catch (e) { fail(e); }
+    } }, 'Skoða möppuna');
+    const pull = h('button', { class: 'btn btn--small', onclick: async () => {
+      out.textContent = 'Sæki…';
+      try {
+        const ph = await fetchPhotos(), items = get('gallery.items') || [], have = new Set(items.map(i => i.src));
+        const add = ph.filter(p => !have.has(p.src)).map(p => ({ src: p.src, caption: p.caption || '', credit: p.credit || '' }));
+        if (!add.length) { out.textContent = 'Allar myndirnar úr möppunni eru þegar hér.'; return; }
+        set('gallery.items', [...items, ...add], { instant: true, rerender: true });
+        toast(`${add.length} mynd${add.length === 1 ? '' : 'ir'} úr Drive komnar í listann.`);
+      } catch (e) { fail(e); }
+    } }, 'Sækja inn í listann');
+    return group('Úr Google Drive',
+      toggle('gallery.drive', 'Sýna myndir úr Drive-möppunni „Vefsíða — myndir“', { hint: 'Settu mynd í möppuna (í símanum eða tölvunni) og hún birtist aftast í Myndum innan 10 mínútna. Nafn skrárinnar verður myndatextinn: „03 Frumsýning — ljósm. Jón Jónsson.jpg“ → texti „Frumsýning“, ljósmyndari Jón Jónsson; talan ræður röðinni. Eyddu mynd úr möppunni og hún hverfur. Viltu raða þeim sjálf eða breyta texta: „Sækja inn í listann“.' }),
+      h('div', { style: { margin: '2px 0 4px' } }, look, pull, out));
+  }
   function galleryGrid() {
     const wrap = h('div', { class: 'group' });
     let sel = -1, dragFrom = null;

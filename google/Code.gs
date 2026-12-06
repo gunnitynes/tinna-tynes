@@ -13,6 +13,15 @@
  *   POST {a:'book'}  → books one of those times: an event in her calendar with the guest invited
  *                      (Google sends the invitation, with a Meet link), and a note to her.
  *
+ *   GET  ?a=photos   → the pictures in her Drive folder "Vefsíða — myndir", in name order (01 …, 02 …);
+ *                      the file name is the caption. She drops photos in, the site shows them.
+ *   GET  ?a=cv       → her CV, the Google Doc "Ferilskrá — Tinna Tynes", as a fresh PDF.
+ *   POST {a:'reserve'} → reserves seats for a show in "Sýningar" whose description has a line
+ *                      "Sæti: 40". Kept in the sheet (tab "Sætapantanir"); she and the guest get an email.
+ *
+ * Run `setupExtras` once to create the photo folder, the CV doc and a sample show (all samples,
+ * named as such, for her to replace).
+ *
  * Needs the advanced "Google Calendar API" service (appsscript.json in this folder lists it).
  *
  * Setup (also in google/LEIÐBEININGAR.md and in the admin's Google tab):
@@ -35,6 +44,10 @@ const CONFIG = {
   siteData: 'https://tinnatynes.com/data/site.json',   // the booking rules live with the site
   tz: 'Atlantic/Reykjavik',     // Iceland: UTC all year
   bookingsPerDay: 20,           // bookings per day, all guests together
+  photoFolder: 'Vefsíða — myndir',
+  cvDoc: 'Ferilskrá — Tinna Tynes',
+  seatsPerReservation: 6,       // most seats one person can take at once
+  reservationsPerDay: 150,      // all shows together
 };
 
 function setup() {
@@ -47,6 +60,8 @@ function setup() {
 function doGet(e) {
   const a = (e && e.parameter && e.parameter.a) || 'events';
   if (a === 'ping') return json_({ ok: true });
+  if (a === 'photos') { try { return json_(photos_()); } catch (err) { return json_({ ok: false, error: String(err.message || err) }); } }
+  if (a === 'cv') { try { return json_(cv_()); } catch (err) { return json_({ ok: false, error: String(err.message || err) }); } }
   if (a === 'slots') { try { return json_(slots_(true)); } catch (err) { return json_({ ok: false, error: String(err.message || err) }); } }
   if (a !== 'events') return json_({ ok: false, error: 'unknown' });
 
@@ -57,7 +72,11 @@ function doGet(e) {
   const cal = calendar_();
   const now = new Date(), until = new Date(now.getTime() + CONFIG.daysAhead * 864e5);
   const tz = Session.getScriptTimeZone();
+  const taken = seatsTaken_();
   const events = cal.getEvents(now, until).slice(0, CONFIG.maxEvents).map(ev => ({
+    key: showKey_(ev),
+    seats: seatsOf_(ev),
+    left: Math.max(0, seatsOf_(ev) - (taken[showKey_(ev)] || 0)),
     title: ev.getTitle(),
     start: Utilities.formatDate(ev.getStartTime(), tz, "yyyy-MM-dd'T'HH:mm:ss"),
     end: Utilities.formatDate(ev.getEndTime(), tz, "yyyy-MM-dd'T'HH:mm:ss"),
@@ -65,7 +84,7 @@ function doGet(e) {
     place: ev.getLocation() || '',
     // the description may hold a ticket/info link; the first URL in it becomes the button
     link: ((ev.getDescription() || '').match(/https?:\/\/[^\s<>"]+/) || [''])[0],
-    note: stripHtml_(ev.getDescription() || '').replace(/https?:\/\/\S+/g, '').trim().slice(0, 220),
+    note: stripHtml_(ev.getDescription() || '').replace(/https?:\/\/\S+/g, '').replace(/^\s*sæti\s*:?\s*\d+\s*$/gim, '').trim().slice(0, 220),
   }));
   const out = JSON.stringify({ ok: true, events });
   cache.put('events', out, 300);   // five minutes, so a busy day never hits the calendar limits
@@ -76,6 +95,7 @@ function doGet(e) {
 function doPost(e) {
   let d = {};
   try { d = JSON.parse(e.postData.contents || '{}'); } catch (err) { return json_({ ok: false, error: 'bad' }); }
+  if (d.a === 'reserve') { try { return json_(reserve_(d)); } catch (err) { return json_({ ok: false, error: 'fail', detail: String(err.message || err) }); } }
   if (d.a === 'book') { try { return json_(book_(d)); } catch (err) { return json_({ ok: false, error: 'fail', detail: String(err.message || err) }); } }
 
   // bots: the hidden field is filled, or the form was sent faster than a human types
@@ -206,6 +226,147 @@ function book_(d) {
     });
     return { ok: true, start: iso, minutes: R.minutes, meet: made.hangoutLink || '' };
   } finally { lock.releaseLock(); }
+}
+
+/* ---------- photos from Drive ---------- */
+function folder_() {
+  const props = PropertiesService.getScriptProperties(), id = props.getProperty('photoFolder');
+  if (id) { try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (err) { } }
+  const it = DriveApp.getFoldersByName(CONFIG.photoFolder);
+  const f = it.hasNext() ? it.next() : DriveApp.createFolder(CONFIG.photoFolder);
+  try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (err) { }
+  props.setProperty('photoFolder', f.getId());
+  return f;
+}
+function photos_() {
+  const cache = CacheService.getScriptCache(), hit = cache.get('photos');
+  if (hit) return JSON.parse(hit);
+  const files = [], it = folder_().getFiles();
+  while (it.hasNext()) {
+    const f = it.next();
+    if (!/^image\//.test(f.getMimeType()) || f.isTrashed()) continue;
+    // a picture has to be viewable by link for the site to show it
+    try { if (f.getSharingAccess() !== DriveApp.Access.ANYONE_WITH_LINK) f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (err) { continue; }
+    files.push({ name: f.getName(), id: f.getId() });
+  }
+  files.sort((a, b) => a.name.localeCompare(b.name, 'is', { numeric: true }));
+  const out = { ok: true, photos: files.slice(0, 80).map(f => ({
+    src: 'https://lh3.googleusercontent.com/d/' + f.id + '=w2000',
+    // "03 Frumsýning — ljósm. Jón.jpg" → caption "Frumsýning", credit "Jón"
+    caption: f.name.replace(/\.[a-z0-9]+$/i, '').replace(/^\s*\d+[\s._-]*/, '').replace(/[_]+/g, ' ').split(/\s+[—–-]\s+ljósm\.?\s*/i)[0].trim(),
+    credit: ((f.name.replace(/\.[a-z0-9]+$/i, '').match(/ljósm\.?\s*(.+)$/i) || [])[1] || '').trim(),
+  })) };
+  cache.put('photos', JSON.stringify(out), 600);
+  return out;
+}
+
+/* ---------- the CV, always the current version of the doc ---------- */
+function cvFile_() {
+  const id = PropertiesService.getScriptProperties().getProperty('cvDoc');
+  if (id) { try { const f = DriveApp.getFileById(id); if (!f.isTrashed()) return f; } catch (err) { } }
+  const it = DriveApp.getFilesByName(CONFIG.cvDoc);
+  return it.hasNext() ? it.next() : null;
+}
+function cv_() {
+  const f = cvFile_();
+  if (!f) return { ok: false, error: 'nocv' };
+  const pdf = f.getAs('application/pdf');
+  return { ok: true, name: 'Tinna-Tynes-ferilskra.pdf', updated: f.getLastUpdated().toISOString(), pdf: Utilities.base64Encode(pdf.getBytes()) };
+}
+
+/* ---------- seats for a show ---------- */
+// a showing is its event id plus its start time, so each night of a run is its own
+function showKey_(ev) { return ev.getId().replace(/@.*/, '') + '_' + ev.getStartTime().getTime(); }
+function seatsOf_(ev) { const m = /(^|\n|>)\s*sæti\s*:?\s*(\d+)/i.exec(stripHtml_(ev.getDescription() || '')); return m ? Math.min(2000, Number(m[2])) : 0; }
+function seatSheet_() {
+  const ss = sheet_().getParent();
+  let sh = ss.getSheetByName('Sætapantanir');
+  if (!sh) {
+    sh = ss.insertSheet('Sætapantanir');
+    sh.appendRow(['Hvenær', 'Sýning', 'Dagsetning', 'Nafn', 'Netfang', 'Fjöldi', 'Lykill']);
+    sh.setFrozenRows(1); sh.getRange('A1:G1').setFontWeight('bold');
+  }
+  return sh;
+}
+function seatsTaken_() {
+  const rows = seatSheet_().getDataRange().getValues().slice(1), out = {};
+  rows.forEach(r => { const k = String(r[6] || ''); if (k) out[k] = (out[k] || 0) + Number(r[5] || 0); });
+  return out;
+}
+function reserve_(d) {
+  if (d.website || (d.t && Number(d.t) < 2500)) return { ok: true, fake: true };
+  const name = clean_(d.name, 120), email = clean_(d.email, 160), key = clean_(d.key, 200);
+  const n = Math.round(Number(d.count) || 1);
+  if (!name || !key || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || n < 1 || n > CONFIG.seatsPerReservation) return { ok: false, error: 'missing' };
+  const cache = CacheService.getScriptCache(), who = 'seat:' + email.toLowerCase() + ':' + key;
+  if (cache.get(who)) return { ok: false, error: 'already' };
+  const props = PropertiesService.getScriptProperties();
+  const today = Utilities.formatDate(new Date(), 'GMT', 'yyyy-MM-dd');
+  const count = props.getProperty('rday') === today ? Number(props.getProperty('rcount') || 0) : 0;
+  if (count >= CONFIG.reservationsPerDay) return { ok: false, error: 'busy' };
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const now = new Date(), until = new Date(now.getTime() + CONFIG.daysAhead * 864e5);
+    const ev = calendar_().getEvents(now, until).filter(e => showKey_(e) === key)[0];
+    if (!ev) return { ok: false, error: 'gone' };
+    const seats = seatsOf_(ev);
+    if (!seats) return { ok: false, error: 'closed' };
+    const sh = seatSheet_(), rows = sh.getDataRange().getValues().slice(1);
+    if (rows.some(r => String(r[6]) === key && String(r[4]).toLowerCase() === email.toLowerCase())) return { ok: false, error: 'already' };
+    const used = rows.reduce((a, r) => a + (String(r[6]) === key ? Number(r[5] || 0) : 0), 0);
+    if (used + n > seats) return { ok: false, error: 'full', left: Math.max(0, seats - used) };
+    const when = Utilities.formatDate(ev.getStartTime(), CONFIG.tz, 'd.M.yyyy') + ' kl. ' + Utilities.formatDate(ev.getStartTime(), CONFIG.tz, 'HH:mm');
+    sh.appendRow([new Date(), ev.getTitle(), when, name, email, n, key]);
+    props.setProperties({ rday: today, rcount: String(count + 1) });
+    cache.put(who, '1', 3600); cache.remove('events');
+    const place = ev.getLocation() ? ' · ' + ev.getLocation() : '';
+    const left = seats - used - n;
+    MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), replyTo: email, name: 'Vefsíðan þín',
+      subject: 'Sæti frátekin: ' + ev.getTitle() + ' — ' + name + ' (' + n + ')',
+      body: name + ' <' + email + '> tók frá ' + n + ' sæti á ' + ev.getTitle() + ', ' + when + place + '.\n\n' + left + ' af ' + seats + ' sætum eru enn laus.\nAllar pantanir eru í skjalinu „' + CONFIG.sheetName + '“, flipanum Sætapantanir.' });
+    // the guest's confirmation: fixed words only, nothing they typed except their own name
+    MailApp.sendEmail({ to: email, name: 'Tinna Tynes', replyTo: Session.getEffectiveUser().getEmail(),
+      subject: 'Sætin þín: ' + ev.getTitle() + ', ' + when,
+      body: 'Hæ ' + name + ',\n\n' + n + (n === 1 ? ' sæti er' : ' sæti eru') + ' frátekin fyrir þig á ' + ev.getTitle() + ', ' + when + place + '.\n\nEf þú kemst ekki, svaraðu þessum pósti svo einhver annar fái sætið.\n\nSjáumst!\nTinna' });
+    return { ok: true, left };
+  } finally { lock.releaseLock(); }
+}
+
+/* ---------- samples: run once to make the folder, the CV and a sample show ---------- */
+function setupExtras() {
+  const f = folder_();
+  if (!f.getFiles().hasNext()) {
+    ['01 Prufumynd — æfing.jpg', '02 Prufumynd — frumsýning.jpg', '03 Prufumynd — baksviðs.jpg'].forEach((n, i) => {
+      const r = UrlFetchApp.fetch('https://tinnatynes.com/img/prufa/prufa-' + (i + 1) + '.jpg', { muteHttpExceptions: true });
+      if (r.getResponseCode() === 200) f.createFile(r.getBlob().setName(n));
+    });
+  }
+  if (!cvFile_()) {
+    const doc = DocumentApp.create(CONFIG.cvDoc), b = doc.getBody();
+    b.clear();
+    b.appendParagraph('Tinna Tynes').setHeading(DocumentApp.ParagraphHeading.TITLE);
+    b.appendParagraph('Sviðshöfundur · Reykjavík · tinnatynes@tinnatynes.com').setHeading(DocumentApp.ParagraphHeading.SUBTITLE);
+    b.appendParagraph('[Þetta er sýnishorn. Skrifaðu ferilskrána þína hér; vefurinn sækir alltaf nýjustu útgáfuna sem PDF.]').editAsText().setItalic(true);
+    [['Menntun', ['2024– Listaháskóli Íslands, sviðshöfundabraut (BA, í námi)', '20XX Menntaskóli — stúdentspróf']],
+     ['Verk', ['2026 Hryllingsverk — aðstoðarleikstjóri, LHÍ', '2026 Hið Fullkomna Ísland — búningar, LHÍ', '2026 Lof mér að tala — gestur, hlaðvarp']],
+     ['Annað', ['Tungumál: íslenska, enska', 'Hæfni: handritaskrif, leikstjórn, búningagerð']]].forEach(([h, items]) => {
+      b.appendParagraph(h).setHeading(DocumentApp.ParagraphHeading.HEADING2);
+      items.forEach(t => b.appendListItem(t));
+    });
+    doc.saveAndClose();
+    PropertiesService.getScriptProperties().setProperty('cvDoc', doc.getId());
+  }
+  const cal = calendar_(), now = new Date();
+  if (!cal.getEvents(now, new Date(now.getTime() + 120 * 864e5)).some(e => /prufusýning/i.test(e.getTitle()))) {
+    const s = new Date(now.getTime() + 21 * 864e5); s.setUTCHours(20, 0, 0, 0);
+    cal.createEvent('Prufusýning (dæmi)', s, new Date(s.getTime() + 90 * 6e4), { location: 'Listaháskóli Íslands, Laugarnesi',
+      description: 'Dæmi um sýningu sem tekur við sætapöntunum. Línan hér fyrir neðan segir síðunni hve mörg sæti eru í boði. Eyddu þessum viðburði þegar þú setur inn alvöru sýningu.\nSæti: 30' });
+  }
+  seatSheet_();
+  CacheService.getScriptCache().removeAll(['photos', 'events']);
+  Logger.log('Tilbúið. Myndamappa: %s · Ferilskrá: %s', f.getUrl(), (cvFile_() || { getUrl: () => '' }).getUrl());
 }
 
 /* ---------- helpers ---------- */

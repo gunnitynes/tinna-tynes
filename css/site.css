@@ -322,6 +322,37 @@ main { position: relative; z-index: 2; }
 .book__frame { display: block; width: 100%; height: min(760px, 88svh); border: 0; background: #fff; }
 .book__go { margin-top: 8px; }
 
+/* seats: count, button, and the short form that opens under the row */
+button.pill { background: transparent; color: var(--paper); cursor: pointer; }
+button.pill:hover { background: var(--paper); color: var(--ink); }
+.ev__act { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: flex-end; }
+.ev__left { color: var(--accent); white-space: nowrap; }
+.ev__left.is-full { color: var(--dim); text-decoration: line-through; text-decoration-thickness: 1px; }
+.ev__res.is-on { background: var(--accent); border-color: var(--accent); color: var(--ink); }
+.res { grid-column: 2 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 90px auto; gap: 16px 22px; align-items: end; padding: 6px 0 4px; }
+.res[hidden] { display: none; }
+.res label { display: grid; gap: 8px; }
+.res label .mono { color: var(--dim); }
+.res input, .res select {
+  font: 400 clamp(17px, 1.4vw, 20px)/1.4 var(--sans); color: var(--paper); background: transparent; width: 100%;
+  border: 0; border-bottom: 1px solid var(--rule); padding: 8px 0 10px; border-radius: 0; transition: border-color .3s; appearance: none;
+}
+.res select { background: linear-gradient(45deg, transparent 50%, var(--dim) 50%) right 4px center / 6px 6px no-repeat; cursor: pointer; }
+.res select option { background: var(--ink); }
+.res input:focus, .res select:focus { outline: none; border-color: var(--accent); }
+.res .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.res button[disabled] { opacity: .5; pointer-events: none; }
+.res__msg { grid-column: 1 / -1; margin: 0; color: var(--dim); text-transform: none; letter-spacing: .04em; font-size: 13px; }
+.res__msg.is-err { color: var(--accent); }
+.res__done { grid-column: 1 / -1; margin: 0; font: italic 400 clamp(22px, 2.2vw, 30px)/1.25 var(--display); color: var(--paper); }
+
+/* the CV, under About */
+.about__cv { margin-top: clamp(28px, 3vw, 44px); }
+.cvbtn { gap: 16px; }
+.cvbtn i { font-style: normal; color: var(--accent); transition: color .35s; }
+.cvbtn:hover i { color: var(--ink); }
+.cvbtn.is-busy { opacity: .6; pointer-events: none; }
+
 /* ── contact form ──────────────────────────────────── */
 .cform { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 22px; margin-top: clamp(48px, 6vw, 90px); max-width: 980px; }
 .cform__wide { grid-column: 1 / -1; }
@@ -341,7 +372,10 @@ main { position: relative; z-index: 2; }
 .cform__msg a { text-decoration: underline; }
 @media (max-width: 860px) {
   .ev__row { grid-template-columns: 70px minmax(0, 1fr); gap: 8px 18px; }
-  .ev__go { grid-column: 2; justify-self: start; }
+  .ev__act { grid-column: 2; justify-content: flex-start; }
+  .res { grid-column: 1 / -1; grid-template-columns: 96px minmax(0, 1fr); }
+  .res__go { justify-self: start; }
+  .res label:not(.res__n) { grid-column: 1 / -1; }
   .book__bar { flex-direction: column; }
   .book__frame { height: 82svh; }
   .cform { grid-template-columns: 1fr; }
