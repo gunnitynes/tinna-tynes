@@ -20,15 +20,25 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      # the site is a Christmas present: the daily runs start on 25 December 2026
+      # ("Run workflow" by hand always runs)
+      - id: when
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "$(date -u +%Y%m%d)" -ge 20261225 ]; then echo "go=true" >> "$GITHUB_OUTPUT"; else echo "Waiting until 25 December."; echo "go=false" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.when.outputs.go == 'true'
+        uses: actions/checkout@v4
+      - if: steps.when.outputs.go == 'true'
+        uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Install
+        if: steps.when.outputs.go == 'true'
         run: npm install --prefix tools/google-sync --no-audit --no-fund --silent
       - name: Sync
+        if: steps.when.outputs.go == 'true'
         run: node tools/google-sync/sync.mjs
       - name: Commit
+        if: steps.when.outputs.go == 'true'
         run: |
           git add -A data/drive.json data/events.json img/drive 2>/dev/null || true
           if git diff --cached --quiet; then echo "Nothing new."; exit 0; fi
