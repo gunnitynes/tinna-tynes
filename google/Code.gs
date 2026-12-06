@@ -349,6 +349,20 @@ function reserve_(d) {
   } finally { lock.releaseLock(); }
 }
 
+/* ---------- samples: swap the sample pictures for the newest ones on the site (to the trash, not deleted) ---------- */
+function refreshSamples() {
+  const f = folder_(), it = f.getFiles(), old = [];
+  while (it.hasNext()) { const x = it.next(); if (/Prufumynd/.test(x.getName())) old.push(x); }
+  old.forEach(x => {
+    const m = x.getName().match(/^0(\d)/), r = m && UrlFetchApp.fetch('https://tinnatynes.com/img/prufa/prufa-' + m[1] + '.jpg?' + Date.now(), { muteHttpExceptions: true });
+    if (!r || r.getResponseCode() !== 200) return;
+    f.createFile(r.getBlob().setName(x.getName()));
+    x.setTrashed(true);
+  });
+  CacheService.getScriptCache().remove('photos');
+  Logger.log('Skipt um %s prufumyndir.', old.length);
+}
+
 /* ---------- samples: run once to make the folder, the CV and a sample show ---------- */
 function setupExtras() {
   const f = folder_();
