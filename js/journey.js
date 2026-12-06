@@ -73,6 +73,7 @@ function build(root, o) {
   scene.add(tube, path);
 
   let stations = [], WT = null, C, D = 0, items = [], disposables = [], gateD = 0, gateH = 0, fill = 0, gateParts = [];
+  let bare = false, flying = false;   // a fly-through: the tunnel only, her line's words left out
   let flipped = false, target = 0, cur = 0, lx = 0, ly = 0, tx = 0, ty = 0, last = 0, raf = 0, alive = true, dirty = true, landed = false, heat = 0;
 
   const tex = (cv, repeat) => {
@@ -203,7 +204,7 @@ function build(root, o) {
       const off = pad * h / cv.height;
       m.position.set(s.align === 'left' ? s.x + ww / 2 - off : s.align === 'right' ? s.x - ww / 2 + off : 0, s.y, -s.d);
       path.add(m);
-      const it = { m, d: s.d, far: s.first ? [1350, 950] : [880, 470] };   // where a word starts to surface, and over how long
+      const it = { m, d: s.d, word: !!s.word, far: s.first ? [1350, 950] : [880, 470] };   // where a word starts to surface, and over how long
       if (!s.word) {
         // her name: the same letters in each other's colour, for the moment the walk is started
         const c2 = document.createElement('canvas'); c2.width = cv.width; c2.height = cv.height;
@@ -307,8 +308,9 @@ function build(root, o) {
     const z = (lo + (want - WT[lo]) / Math.max(1e-6, WT[hi] - WT[lo])) / N * D;
     return { z, land: clamp((z - (D - LAND_W)) / LAND_W) };
   }
-  function apply(p) {
-    const w = walk(p), z = -w.z;
+  function apply(p) { applyW(walk(p)); }
+  function applyW(w) {
+    const z = -w.z;
     const still = 1 - smooth(w.land);
     camera.position.set(0, 0, z);
     camera.rotation.set(-ly * .07 * still, -lx * .09 * still, 0);   // the gaze settles straight ahead to land
@@ -325,6 +327,7 @@ function build(root, o) {
       }   // the light only comes up once her name has passed
       if (it.frame) { it.m.visible = false; continue; }   // no frame around the page
       if (it.gate) { it.m.material.opacity = seen; it.m.visible = seen > .002; continue; }
+      if (bare && it.word) { it.m.visible = false; continue; }
       const dist = it.d + z;                        // how far ahead of the camera
       // fade out just before it reaches us, so nothing ever slices through the lens
       const near = clamp((dist - (it.gate ? 10 : 40)) / (it.gate ? 90 : 170));
@@ -338,7 +341,7 @@ function build(root, o) {
 
   function frame(now) {
     raf = 0;
-    if (!alive) return;
+    if (!alive || flying) return;   // a fly-through draws its own frames
     const dt = Math.min(.05, last ? (now - last) / 1000 : .016); last = now;
     const k = 1 - Math.exp(-dt * 7.5);              // glide toward the scroll position
     const kl = 1 - Math.exp(-dt * 4);
@@ -363,6 +366,30 @@ function build(root, o) {
     get screens() { return WT ? Math.max(4.5, WT[WT.length - 1] / UNITS) : 6; },   // the walk, in screens of scrolling
     flip(on) { on = !!on; if (on === flipped) return; flipped = on; for (const it of items) if (it.maps) { it.m.material.map = it.maps[on ? 1 : 0]; it.m.material.needsUpdate = true; } dirty = true; kick(); },
     jump(p) { cur = target = clamp(p); apply(cur); renderer.render(scene, camera); const l = cur > .9995; if (l !== landed) { landed = l; o.onLand && o.onLand(l); } },   // be at p at once, no glide
+    // fly the tunnel by itself, at an even pace in distance (no lingering: the words are not shown),
+    // gathering speed at the start and settling onto the page at the end; done() once landed
+    fly(dur, done) {
+      if (flying) return;
+      const z0 = walk(cur).z, t0 = performance.now();
+      const a = .14, b = .34, v = 1 / (1 - a / 2 - b / 2);
+      const ease = t => (t < a ? v * t * t / (2 * a) : t < 1 - b ? v * (t - a / 2) : 1 - v * (1 - t) * (1 - t) / (2 * b));
+      bare = true; flying = true;
+      const end = () => {
+        if (!flying) return; flying = false; bare = false;
+        cur = target = 1; apply(1); renderer.render(scene, camera);
+        if (!landed) { landed = true; o.onLand && o.onLand(true); }
+        done && done();
+      };
+      const step = now => {
+        if (!alive || !flying) return;
+        const t = clamp((now - t0) / (dur * 1000)), z = z0 + (D - z0) * ease(t);
+        applyW({ z, land: clamp((z - (D - LAND_W)) / LAND_W) }); renderer.render(scene, camera);
+        if (t < 1) requestAnimationFrame(step); else end();
+      };
+      requestAnimationFrame(step);
+      setTimeout(end, (dur + 2.5) * 1000);   // never left hanging if frames stop
+    },
+    get flying() { return flying; },
     finish() { cur = target = 1; apply(1); renderer.render(scene, camera); if (!landed) { landed = true; o.onLand && o.onLand(true); } },   // scrolled past the end: be there at once
     destroy() { alive = false; cancelAnimationFrame(raf); disposables.forEach(d => d.dispose()); disposables = []; },
   };

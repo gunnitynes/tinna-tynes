@@ -342,6 +342,8 @@ main { position: relative; z-index: 2; }
 /* the opening plays by itself: her name swaps colours, and a strip at the bottom fills as it goes */
 /* the dim that covers a jump past the opening */
 .veil { position: fixed; inset: 0; z-index: 95; background: var(--ink); opacity: 0; pointer-events: none; transition: opacity .38s ease-in-out; }
+body.is-flying .hero__foot { opacity: 0 !important; transition: opacity .3s; }
+body.is-flying .hero { cursor: default; }
 .veil.on { opacity: 1; pointer-events: auto; }
 
 /* ── show night: a strip over the top of the page ── */

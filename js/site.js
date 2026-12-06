@@ -870,6 +870,24 @@
       veil.classList.remove('on'); JUMPING = false; then && then();
     });
   }
+  // going in: fly the tunnel without her line's words, land on the page, then scroll on to y
+  // (for Um mig that last stretch writes its line in and brings the rest up under it)
+  function flyIn(y) {
+    if (JUMPING || !journey || !HERO_ST) return fadeJump(y);
+    JUMPING = true;
+    if (lenis) lenis.stop();
+    document.body.classList.add('is-flying');
+    const left = 1 - Math.max(0, Math.min(1, (scrollY - HERO_ST.start) / Math.max(1, HERO_ST.end - HERO_ST.start)));
+    journey.fly(1.6 + 2.6 * left, () => {
+      const at = HERO_ST.end + 2;
+      if (lenis) { lenis.start(); lenis.scrollTo(at, { immediate: true, force: true }); } else scrollTo(0, at);
+      ScrollTrigger.update();
+      journey.flip(false);
+      document.body.classList.remove('is-flying');
+      const go = () => { JUMPING = false; if (lenis) lenis.scrollTo(y, { duration: Math.min(2.6, 1.2 + (y - at) / innerHeight * .8), force: true, easing: t => 1 - Math.pow(1 - t, 3) }); else scrollTo({ top: y, behavior: 'smooth' }); };
+      requestAnimationFrame(() => requestAnimationFrame(go));
+    });
+  }
   // does a trip from here to y pass through the opening's words?
   const throughWords = y => !!(journey && HERO_ST && LANDING && Math.min(scrollY, y) < HERO_ST.end - 2 && Math.abs(y - scrollY) > 40);
 
@@ -900,7 +918,7 @@
         lenis.scrollTo(where(), { duration: dur, force: true, onComplete: () => { if (Math.abs(where() - scrollY) > 4 && tries++ < 4) go(.7); } });
       };
       if (lenis && wasOpen) lenis.start();
-      if (throughWords(where())) { fadeJump(where()); return; }
+      if (throughWords(where())) { const y = where(); y > scrollY ? flyIn(y) : fadeJump(y); return; }
       go(1.6);
     });
     // a click on the opening takes you straight to Um mig, its line already written
@@ -909,7 +927,7 @@
       const y = landTop() + 1;
       if (scrollY > y - 40) return;
       if (journey) journey.flip(true);   // her name answers the click
-      fadeJump(y);
+      flyIn(y);
     });
     $('#menuBtn').addEventListener('click', () => {
       const open = document.body.classList.toggle('menu-open');
