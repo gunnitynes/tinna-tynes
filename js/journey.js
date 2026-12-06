@@ -267,10 +267,13 @@ function build(root, o) {
     camera.rotation.set(-ly * .07 * still, -lx * .09 * still, 0);   // the gaze settles straight ahead to land
     tube.rotation.z = ease(p) * -Math.PI / 2;      // the corridor turns a full quarter as you travel: walls become floor and ceiling
     const gd = gateD + z;                           // how far the page is
-    const seen = clamp((2000 - gd) / 900);          // it grows out of the dark at the end of the corridor
+    // the page grows slowly out of the dark over the whole end of the corridor, and the light sinks as it comes
+    const sn = clamp((2600 - gd) / Math.max(1, 2600 - fill - 60)), seen = sn * sn * (3 - 2 * sn);
+    const lo = clamp((gd - fill - 80) / Math.max(1, 2500 - fill)), lightOut = lo * lo * (3 - 2 * lo);
     for (const it of items) {
-      if (it.light) { it.m.position.set(0, 0, Math.max(z - 2700, -gateD - 900)); it.m.material.opacity = still * clamp((-z - 180) / 440); it.m.visible = it.m.material.opacity > .002; continue; }   // the light only comes up once her name has passed
-      if (it.gate || it.frame) { const o = it.gate ? seen : seen * still; it.m.material.opacity = o; it.m.visible = o > .002; continue; }
+      if (it.light) { it.m.position.set(0, 0, Math.max(z - 2700, -gateD - 900)); it.m.material.opacity = lightOut * clamp((-z - 180) / 440); it.m.visible = it.m.material.opacity > .002; continue; }   // the light only comes up once her name has passed
+      if (it.frame) { it.m.visible = false; continue; }   // no frame around the page
+      if (it.gate) { it.m.material.opacity = seen; it.m.visible = seen > .002; continue; }
       const dist = it.d + z;                        // how far ahead of the camera
       // fade out just before it reaches us, so nothing ever slices through the lens
       const near = clamp((dist - (it.gate ? 10 : 40)) / (it.gate ? 90 : 170));

@@ -47,7 +47,7 @@
   function snapSection(sec, hero) {
     if (!sec || !hero) return null;
     const R = sec.getBoundingClientRect(), text = [], rules = [];
-    for (const root of [$('.cue', sec), $('h2', sec)].filter(Boolean)) {
+    for (const root of [$('.cue', sec), $('h2', sec)].filter(el => el && el.offsetParent)) {
       const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       for (let n; (n = tw.nextNode());) {
         const cs = getComputedStyle(n.parentElement);
@@ -62,7 +62,7 @@
       }
     }
     const cue = $('.cue', sec), after = cue && getComputedStyle(cue, '::after');
-    if (cue && after.content !== 'none' && cue.lastElementChild) {
+    if (cue && cue.offsetParent && after.content !== 'none' && cue.lastElementChild) {
       const c = cue.getBoundingClientRect(), lb = cue.lastElementChild.getBoundingClientRect(), hh = parseFloat(after.height) || 1;
       rules.push({ x1: lb.right + (parseFloat(getComputedStyle(cue).columnGap) || 0) - R.left, x2: c.right - R.left, y: c.top + (c.height - hh) / 2 - R.top, h: hh, color: after.backgroundColor });
     }
@@ -135,15 +135,6 @@
     // the journey lands on the first section: it sits right under the hero, waiting
     LANDING = !!(journey && !REDUCED && hasGsap);
     document.body.classList.toggle('has-landing', LANDING);
-    // a band of words before every section after the first: its own name, over and over
-    $$('#sections > .sec').forEach((sec, n) => {
-      if (n === 0 || (n === 1 && LANDING) || sec.classList.contains('quote') || sec.previousElementSibling?.classList.contains('band')) return;   // after the landing the marquee is the band
-      const name = (($('.h2', sec) || {}).textContent || '').trim();
-      if (!name) return;
-      const b = document.createElement('div'); b.className = 'band'; b.setAttribute('aria-hidden', 'true');
-      b.innerHTML = `<div class="band__row">${`<span>${esc(name)}</span>`.repeat(9)}</div>`;
-      sec.before(b);
-    });
     const land = $('#sections > .sec');
     if (LANDING && land) {
       land.classList.add('sec--landing');
@@ -462,7 +453,7 @@
         const s = new SplitText(el, { type: 'lines,words,chars', linesClass: 'line-mask' });
         el._chars = s.chars;
         if (el.closest('.sec--landing')) return;   // the journey lands on it: it is already there
-        if (el.closest('#sections > .sec:last-child')) return;   // its letters are gathered by the scroll instead
+        if (el.closest('#sections') && el.classList.contains('h2')) return;   // section headings fly in instead
         gsap.from(s.chars, { yPercent: 110, rotateX: -95, z: -60, transformPerspective: 500, transformOrigin: '50% 100%', duration: 1.3, ease: 'expo.out', stagger: .025, scrollTrigger: { trigger: el, start: 'top 88%' } });
       });
       $$('[data-lines]').forEach(el => {
@@ -475,41 +466,21 @@
       $$('[data-stagger]').forEach(el => gsap.from(el.children, { rotateX: -80, y: 30, opacity: 0, transformPerspective: 900, transformOrigin: '50% 0%', duration: 1.2, ease: 'expo.out', stagger: .09, scrollTrigger: { trigger: el, start: 'top 85%' } }));
       $$('.cue').filter(el => !el.closest('.sec--landing')).forEach(el => gsap.fromTo(el, { '--rule-x': 0 }, { '--rule-x': 1, duration: 1.6, ease: 'expo.inOut', scrollTrigger: { trigger: el, start: 'top 90%' } }));
 
-      // between sections: each band slides one way or the other as it crosses the screen
-      $$('.band').forEach((b, n) => {
-        const row = $('.band__row', b), dir = n % 2 ? 1 : -1;
-        gsap.fromTo(row, { xPercent: dir < 0 ? 0 : -30 }, { xPercent: dir < 0 ? -30 : 0, ease: 'none', scrollTrigger: { trigger: b, start: 'top bottom', end: 'bottom top', scrub: true } });
+      // headings fly in from the far right and come to rest only as they near the top of the screen
+      $$('#sections .h2').filter(el => !el.closest('.sec--landing')).forEach(el => {
+        gsap.fromTo(el, { x: () => innerWidth * .8 }, { x: 0, ease: 'power1.out', scrollTrigger: { trigger: el, start: 'top 100%', end: 'top 14%', scrub: true, invalidateOnRefresh: true } });
       });
 
-      // Verk: each title's letters wait below a mask and come up one after another as the row reaches you;
-      // scrolling back sends them down again
+      // Verk: each title is pulled into focus, word by word, like a lens finding it
       $$('.work__title').forEach(t => {
-        const s = new SplitText(t, { type: 'words,chars', wordsClass: 'wmask' });
-        gsap.fromTo(s.chars, { yPercent: 105, rotate: 8 }, { yPercent: 0, rotate: 0, ease: 'power2.out', stagger: .03, scrollTrigger: { trigger: t, start: 'top 96%', end: 'top 62%', scrub: .5 } });
-      });
-
-      // the last heading is pulled together out of scattered letters as you arrive at it
-      const last = $$('#sections > .sec').pop(), lastH = last && !last.classList.contains('sec--landing') && $('.h2', last);
-      if (lastH) {
-        const chars = lastH._chars || [];
-        gsap.fromTo(chars, { x: () => gsap.utils.random(-160, 160), y: () => gsap.utils.random(-120, 120), rotate: () => gsap.utils.random(-50, 50), opacity: 0 },
-          { x: 0, y: 0, rotate: 0, opacity: 1, ease: 'power3.out', stagger: { each: .02, from: 'random' }, scrollTrigger: { trigger: lastH, start: 'top 98%', end: 'top 45%', scrub: .6 } });
-      }
-
-      // headings slide in from the side they lean to, and settle as they reach the middle of the screen
-      $$('#sections .h2').filter(el => !el.closest('.sec--landing')).forEach((el, n) => {
-        gsap.fromTo(el, { x: (n % 2 ? -1 : 1) * Math.min(120, innerWidth * .08) }, { x: 0, ease: 'none', scrollTrigger: { trigger: el, start: 'top 100%', end: 'top 40%', scrub: true } });
-      });
-
-      // body text is read along: each word lights up as it passes the reading line
-      $$('.about__body p, .contact__text, .work__intro, .events__text, .book__text').forEach(el => {
-        const s = new SplitText(el, { type: 'words' });
-        gsap.fromTo(s.words, { opacity: .18 }, { opacity: 1, ease: 'none', stagger: .05, scrollTrigger: { trigger: el, start: 'top 82%', end: 'bottom 55%', scrub: true } });
+        const sp = new SplitText(t, { type: 'words' });
+        gsap.fromTo(sp.words, { opacity: 0, filter: 'blur(14px)', scale: 1.18, transformOrigin: '0% 60%' },
+          { opacity: 1, filter: 'blur(0px)', scale: 1, ease: 'power2.out', stagger: .14, scrollTrigger: { trigger: t, start: 'top 94%', end: 'top 58%', scrub: .4 } });
       });
 
       // read-along text: words light up as the reader reaches them
       // words come forward out of the depth and light up as the reader reaches them
-      $$('[data-read]').forEach(el => gsap.fromTo($$('.word', el), { opacity: .12, z: -260, rotateX: 50, transformPerspective: 700 }, { opacity: 1, z: 0, rotateX: 0, stagger: .1, ease: 'none', scrollTrigger: { trigger: el, start: 'top 85%', end: 'bottom 50%', scrub: true } }));
+      $$('[data-read]').forEach(el => gsap.fromTo($$('.word', el), { opacity: .12, z: -260, rotateX: 50, transformPerspective: 700 }, { opacity: 1, z: 0, rotateX: 0, stagger: .1, ease: 'none', scrollTrigger: { trigger: el, start: 'top 62%', end: 'bottom 28%', scrub: true } }));
 
       // reading progress, a hairline along the top
       gsap.fromTo('#progress', { scaleX: 0 }, { scaleX: 1, ease: 'none', scrollTrigger: { start: 0, end: 'max', scrub: true } });
@@ -534,8 +505,7 @@
         const tl = gsap.timeline({ scrollTrigger: { trigger: '.land-head', start: 'top top', end: '+=' + Math.round(innerHeight * .9), pin: true, scrub: .6, invalidateOnRefresh: true, refreshPriority: 1 } });   // measured right after the opening's pin, before everything below
         tl.to(core, { y: () => -lead.offsetHeight * .55, ease: 'power1.inOut', duration: 1 }, 0)
           .fromTo(words, { opacity: 0, z: -340, yPercent: 60, rotateX: -55, filter: 'blur(10px)', transformPerspective: 700 },
-            { opacity: 1, z: 0, yPercent: 0, rotateX: 0, filter: 'blur(0px)', ease: 'power2.out', duration: .32, stagger: { each: .7 / Math.max(1, words.length) } }, .04)
-          .fromTo($$('.word.is-lean', lead), { '--ink-x': 0 }, { '--ink-x': 1, duration: .25, ease: 'power2.inOut' }, .78);
+            { opacity: 1, z: 0, yPercent: 0, rotateX: 0, filter: 'blur(0px)', ease: 'power2.out', duration: .32, stagger: { each: .7 / Math.max(1, words.length) } }, .04);
       }
 
       // gallery: pinned horizontal run on desktop, native swipe on phones

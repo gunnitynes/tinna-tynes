@@ -141,7 +141,7 @@ main { position: relative; z-index: 2; }
 .cue::after { content: ""; flex: 1; height: 1px; background: var(--rule); transform-origin: left; transform: scaleX(var(--rule-x, 1)); }
 .h2 { margin: 0; font: 400 clamp(54px, 9vw, 150px)/.86 var(--display); letter-spacing: var(--display-track); font-style: var(--display-style); }
 .h2 em { font-style: italic; color: var(--accent); }
-.line-mask { overflow: hidden; padding-bottom: .06em; margin-bottom: -.06em; }
+.line-mask { overflow: hidden; padding-bottom: .22em; margin-bottom: -.22em; }   /* room for descenders: g, j, þ */
 
 /* about */
 .about__lead { margin: clamp(28px, 4vw, 56px) 0 clamp(40px, 5vw, 80px); max-width: 22ch; font: 400 clamp(34px, 5.2vw, 88px)/1.02 var(--display); letter-spacing: -.015em; }
@@ -347,17 +347,11 @@ main { position: relative; z-index: 2; }
   .cform { grid-template-columns: 1fr; }
 }
 
-/* ── between sections: a band of the next section's name, hollow, pulled sideways by the scroll ── */
-.band { position: relative; z-index: 2; overflow: hidden; padding: clamp(18px, 2.4vw, 34px) 0; background: var(--ink); pointer-events: none; user-select: none; }
-.band__row { display: flex; width: max-content; white-space: nowrap; will-change: transform; }
-.band__row span { font: 400 clamp(64px, 11vw, 190px)/.9 var(--display); letter-spacing: var(--display-track); padding: 0 .22em; color: transparent;
-  -webkit-text-stroke: 1px color-mix(in srgb, var(--paper) 30%, transparent); display: inline-flex; align-items: center; gap: .44em; }
-.band__row span:nth-child(3n+2) { color: var(--accent); -webkit-text-stroke: 0; font-style: italic; }
-.band__row span::after { content: "✦"; font-size: .16em; color: var(--accent); -webkit-text-stroke: 0; font-style: normal; }
-.band + .sec { padding-top: clamp(28px, 3vw, 48px); }
-/* titles in Verk: letters held in a mask, let out by the scroll */
-.work__title .char { display: inline-block; }
-.work__title .wmask { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: .08em; margin-bottom: -.08em; }
+/* sections: headings fly in from the right, so nothing may widen the page */
+#sections > .sec { overflow-x: clip; }
+/* no cue label on the first two sections */
+.sec--landing .cue, #work .cue { display: none; }
+.work__title > div, .work__title .word { display: inline-block; will-change: filter, transform; }
 
 /* ── landing: the journey hands over to the first section ── */
 .has-landing .hero { z-index: 3; }
@@ -372,7 +366,7 @@ main { position: relative; z-index: 2; }
 .land-lead { position: absolute; top: 100%; left: 50%; translate: -50% 0; width: min(26ch, 86vw); max-width: none; margin: clamp(22px, 2.6vw, 40px) 0 0; font-size: clamp(28px, 3.4vw, 56px); text-align: center; perspective: 700px; }
 .land-lead .word { opacity: 0; transform-origin: 50% 100%; will-change: transform, filter, opacity; }
 /* her own words in the line get a stroke drawn under them as the line completes */
-.land-lead .word.is-lean { background: linear-gradient(currentColor, currentColor) 0 92% / calc(var(--ink-x, 0) * 100%) 1px no-repeat; }
+
 /* the rest of the section sits a screen below the heading and comes in with the scroll, like every section */
 
 /* ── booking calendar ────────────────────────────────── */
