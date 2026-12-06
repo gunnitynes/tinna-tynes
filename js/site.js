@@ -392,7 +392,17 @@
       try { localStorage.setItem(DRIVE_KEY, JSON.stringify(j.photos)); } catch { }
       return j.photos;
     }).catch(() => null);
-    const got = cached ? Promise.resolve(cached) : Promise.race([fresh, new Promise(r => setTimeout(() => r(null), 1800))]);
+    let late = false;
+    const got = cached ? Promise.resolve(cached) : Promise.race([fresh, new Promise(r => setTimeout(() => { late = true; r(null); }, 1800))]);
+    // her script can be slow to wake: if the list comes after the page is up, and the visitor is
+    // still near the top, the page is drawn again with the pictures (as the admin preview does)
+    fresh.then(ph => {
+      if (!late || !Array.isArray(ph) || !ph.length || !booted || !DATA || scrollY > innerHeight * 1.5) return;
+      const before = ((DATA.gallery || {}).items || []).length, next = mergeDrive({ ...DATA }, ph);
+      if (next.gallery.items.length === before) return;
+      const y = scrollY; boot(next);
+      requestAnimationFrame(() => { if (lenis) lenis.scrollTo(y, { immediate: true, force: true }); else scrollTo(0, y); });
+    });
     return got.then(ph => mergeDrive(d, ph));
   }
   function mergeDrive(d, ph) {
