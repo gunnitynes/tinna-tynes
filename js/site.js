@@ -842,9 +842,20 @@
       $$('.cue').filter(el => !el.closest('.sec--landing')).forEach(el => gsap.fromTo(el, { '--rule-x': 0 }, { '--rule-x': 1, duration: 1.6, ease: 'expo.inOut', scrollTrigger: { trigger: el, start: 'top 90%' } }));
 
       // headings fly in from the far right and come to rest only as they near the top of the screen
+      // the words beside a heading are uncovered in its wake: hidden where the title has not yet passed, so they never show through it
       $$('#sections .h2').filter(el => !el.closest('.sec--landing')).forEach(el => {
         const link = el.closest('.contact__link'), arrow = link && $('.contact__arrow', link);   // Hafðu samband: its arrow travels with it
-        gsap.fromTo(arrow ? [el, arrow] : el, { x: () => innerWidth * .8 }, { x: 0, ease: 'power1.out', scrollTrigger: { trigger: el, start: 'top 100%', end: 'top 14%', scrub: true, invalidateOnRefresh: true } });
+        const head = el.parentElement, follow = head && head.matches('.work__head, .gal__head') ? el.nextElementSibling : null;
+        const SOFT = 90;
+        const wake = () => {
+          if (!follow) return;
+          const t = el.getBoundingClientRect(), f = follow.getBoundingClientRect();
+          const x = t.right - f.left, beside = f.top < t.bottom && f.bottom > t.top;
+          const m = beside && x > -SOFT ? `linear-gradient(to right, transparent ${Math.round(x)}px, #000 ${Math.round(x + SOFT)}px)` : '';
+          if (follow._m !== m) { follow._m = m; follow.style.maskImage = m; follow.style.webkitMaskImage = m; }
+        };
+        gsap.fromTo(arrow ? [el, arrow] : el, { x: () => innerWidth * .8 }, { x: 0, ease: 'power1.out', onUpdate: wake, scrollTrigger: { trigger: el, start: 'top 100%', end: 'top 14%', scrub: true, invalidateOnRefresh: true, onRefresh: wake } });
+        if (follow) requestAnimationFrame(wake);
       });
 
       // Verk: each title is pulled into focus, word by word, like a lens finding it
@@ -858,9 +869,13 @@
       // words come forward out of the depth and light up as the reader reaches them
       // on a phone the text is only a few lines tall, so the same reading would be over in one flick:
       // there the whole section is the trigger, and the words come in over most of a screen and a half of scrolling
-      const readIn = (el, st) => gsap.fromTo($$('.word', el), { opacity: .12, z: -260, rotateX: 50, transformPerspective: 700 }, { opacity: 1, z: 0, rotateX: 0, stagger: .1, ease: 'none', scrollTrigger: { scrub: true, ...st } });
+      const readIn = (el, st) => gsap.fromTo($$('.word', el), { opacity: 0, z: -260, rotateX: 50, transformPerspective: 700 }, { opacity: 1, z: 0, rotateX: 0, stagger: .1, ease: 'none', scrollTrigger: { scrub: true, ...st } });
       mm.add('(min-width: 861px)', () => $$('[data-read]').forEach(el => readIn(el, { trigger: el, start: 'top 62%', end: 'bottom 28%' })));
       mm.add('(max-width: 860px)', () => $$('[data-read]').forEach(el => { const sec = el.closest('.quote') || el; readIn(el, { trigger: sec, start: sec === el ? 'top 88%' : 'top 70%', end: sec === el ? 'bottom 30%' : 'bottom 75%' }); }));
+
+      // past the opening, the bar sits on its own black ground, so the menu never runs into the page's words
+      const bar = $('.bar');
+      if (bar) ScrollTrigger.create({ start: () => HERO_ST ? HERO_ST.end - 2 : $('.hero').offsetHeight * .6, end: 'max', onToggle: s => bar.classList.toggle('is-solid', s.isActive) });
 
       // reading progress, a hairline along the top
       gsap.fromTo('#progress', { scaleX: 0 }, { scaleX: 1, ease: 'none', scrollTrigger: { start: 0, end: 'max', scrub: true } });
@@ -892,7 +907,14 @@
           .set({}, {}, 1);
         // then the heading and its line rise to the top of the screen, and the rest of the section joins below them
         const rest = $$('.sec--landing .land-rest'), cue = $('.land-core .cue');
-        if (rest.length) gsap.fromTo(rest, { opacity: 0, y: 70 }, { opacity: 1, y: 0, ease: 'power2.out', stagger: .15, scrollTrigger: { start: () => LAND_ST.end, end: () => landTop(), scrub: .5 } });
+        // paragraph by paragraph, fact by fact, in reading order (top to bottom, left to right), each its own soft rise
+        const pieces = rest.flatMap(el => el.matches('.about') ? $$('.about__body > *, .facts > li', el) : [el])
+          .map(el => ({ el, r: el.getBoundingClientRect() })).sort((a, b) => (a.r.top - b.r.top) || (a.r.left - b.r.left)).map(o => o.el);
+        pieces.forEach((el, k) => {
+          const st = () => LAND_ST.end + innerHeight * (.03 + .07 * k);
+          gsap.fromTo(el, { opacity: 0, y: 46, filter: 'blur(8px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', ease: 'power2.out',
+            scrollTrigger: { start: st, end: () => st() + innerHeight * .42, scrub: .9, invalidateOnRefresh: true } });
+        });
         if (cue) gsap.to(cue, { opacity: 0, ease: 'none', scrollTrigger: { start: () => LAND_ST.end, end: () => LAND_ST.end + (landTop() - LAND_ST.end) * .6, scrub: true } });
       }
 

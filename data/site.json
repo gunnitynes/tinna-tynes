@@ -4,7 +4,10 @@
     "description": "Tinna Tynes er sviðshöfundur sem skrifar, leikstýrir og býr til sviðsverk.",
     "shareImage": "",
     "lang": "is",
-    "indexable": false
+    "indexable": false,
+    "title_en": "Tinna Tynes — theatre maker",
+    "description_en": "Tinna Tynes is a theatre maker who writes, directs and makes work for the stage.",
+    "english": true
   },
   "theme": {
     "accent": "#ff5a36",
@@ -15,7 +18,8 @@
   },
   "loader": {
     "show": true,
-    "line": "Ljósin slökkt. Tjaldið upp."
+    "line": "Ljósin slökkt. Tjaldið upp.",
+    "line_en": "House lights down. Curtain up."
   },
   "hero": {
     "first": "Tinna",
@@ -29,6 +33,15 @@
       "Leikstjórn",
       "Búningar",
       "Sviðslistir"
+    ],
+    "role_en": "Theatre maker",
+    "line_en": "Writes for the stage, directs and builds *worlds* the audience walks into.",
+    "marquee_en": [
+      "Theatre maker",
+      "Writing",
+      "Directing",
+      "Costumes",
+      "Performing arts"
     ]
   },
   "sections": [
@@ -73,21 +86,31 @@
     "facts": [
       {
         "label": "Starf",
-        "value": "Sviðshöfundur"
+        "value": "Sviðshöfundur",
+        "label_en": "Work",
+        "value_en": "Theatre maker"
       },
       {
         "label": "Nám",
-        "value": "Sviðslistir"
+        "value": "Sviðslistir",
+        "label_en": "Studies",
+        "value_en": "Performing arts"
       },
       {
         "label": "Skrifar",
-        "value": "Leikverk, sketsar & fan fiction"
+        "value": "Leikverk, sketsar & fan fiction",
+        "label_en": "Writes",
+        "value_en": "Plays, sketches & fan fiction"
       },
       {
         "label": "Býr",
-        "value": "Reykjavík"
+        "value": "Reykjavík",
+        "label_en": "Lives in"
       }
-    ]
+    ],
+    "heading_en": "About me",
+    "lead_en": "I make work for the stage — sometimes funny, sometimes *uncomfortable,* ideally both at once.",
+    "body_en": "I am an emerging theatre maker and a performing arts student. I write, direct and work behind the scenes, whether that means running rehearsals as an assistant director or sewing costumes the night before opening.\n\nI want to make theatre people talk about on the way home. Work that is sharp, witty and unafraid to take the audience somewhere they did not expect to go."
   },
   "work": {
     "cue": "Q2",
@@ -99,21 +122,27 @@
         "title": "Lof mér að tala",
         "role": "Gestur — skrifaði fan fiction fyrir hlustendur",
         "place": "Hlaðvarp, þáttur 38",
-        "link": "https://open.spotify.com/episode/3BHR7Qye6MVPzrmYTKxjvJ"
+        "link": "https://open.spotify.com/episode/3BHR7Qye6MVPzrmYTKxjvJ",
+        "role_en": "Guest — wrote fan fiction for the listeners",
+        "place_en": "Podcast, episode 38"
       },
       {
         "year": "2026",
         "title": "Hryllingsverk",
         "role": "Aðstoðarleikstjóri",
         "place": "Listaháskóli Íslands, Laugarnesi",
-        "link": "https://www.lhi.is/vidburdur/hryllingsverk/"
+        "link": "https://www.lhi.is/vidburdur/hryllingsverk/",
+        "role_en": "Assistant director",
+        "place_en": "Iceland University of the Arts, Laugarnes"
       },
       {
         "year": "2026",
         "title": "Hið Fullkomna Ísland",
         "role": "Búningar",
         "place": "Listaháskóli Íslands, Laugarnesi",
-        "link": "https://www.lhi.is/vidburdur/hid-fullkomna-island/"
+        "link": "https://www.lhi.is/vidburdur/hid-fullkomna-island/",
+        "role_en": "Costumes",
+        "place_en": "Iceland University of the Arts, Laugarnes"
       },
       {
         "year": "2026",
@@ -129,46 +158,64 @@
           "credits": [
             {
               "role": "Höfundur og leikstjórn",
-              "name": "Tinna Tynes"
+              "name": "Tinna Tynes",
+              "role_en": "Writing and direction"
             },
             {
               "role": "Leikarar",
-              "name": "[Nafn] · [Nafn] · [Nafn]"
+              "name": "[Nafn] · [Nafn] · [Nafn]",
+              "role_en": "Cast",
+              "name_en": "[Name] · [Name] · [Name]"
             },
             {
               "role": "Leikmynd og búningar",
-              "name": "[Nafn]"
+              "name": "[Nafn]",
+              "role_en": "Set and costumes",
+              "name_en": "[Name]"
             },
             {
               "role": "Lýsing",
-              "name": "[Nafn]"
+              "name": "[Nafn]",
+              "role_en": "Lighting",
+              "name_en": "[Name]"
             },
             {
               "role": "Hljóðmynd",
-              "name": "[Nafn]"
+              "name": "[Nafn]",
+              "role_en": "Sound",
+              "name_en": "[Name]"
             },
             {
               "role": "Sérstakar þakkir",
-              "name": "Listaháskóli Íslands"
+              "name": "Listaháskóli Íslands",
+              "role_en": "Special thanks",
+              "name_en": "Iceland University of the Arts"
             }
           ],
           "photos": [
             "img/prufa/prufa-1.jpg",
             "img/prufa/prufa-2.jpg",
             "img/prufa/prufa-3.jpg"
-          ]
-        }
+          ],
+          "text_en": "This is a *sample* programme. Here you write a few words about the piece — where it came from, what it asks, or simply what you want the audience to keep in mind when the lights go down.\n\nA second part can tell of the process, thank people, or hint at what comes next. You change all of this in the admin, under Verk."
+        },
+        "role_en": "Writer and director",
+        "place_en": "Iceland University of the Arts, Laugarnes"
       }
-    ]
+    ],
+    "heading_en": "Work",
+    "intro_en": "Shows, roles and other things I have been part of."
   },
   "gallery": {
     "cue": "Q3",
     "heading": "Myndir",
-    "items": []
+    "items": [],
+    "heading_en": "Photos"
   },
   "quote": {
     "text": "Leikhús er staður þar sem allir í salnum ákveða að trúa sama hlutnum í klukkutíma.",
-    "by": "Tinna Tynes"
+    "by": "Tinna Tynes",
+    "text_en": "Theatre is a place where everyone in the room decides to believe the same thing for an hour."
   },
   "contact": {
     "cue": "Q4",
@@ -182,7 +229,9 @@
         "url": "https://www.instagram.com/tinnatynes/"
       }
     ],
-    "form": true
+    "form": true,
+    "heading_en": "Get in touch",
+    "text_en": "A project, a collaboration, a chat or an idea that needs a theatre maker? Drop me a line."
   },
   "google": {
     "script": "https://script.google.com/macros/s/AKfycbwszcKlW1wLuID922zlPX__vQaV0450mh16AzXUJ6GQF4AawBBVjEwM6pwIwdhcETVw/exec"
@@ -192,7 +241,10 @@
     "heading": "Á *döfinni*",
     "text": "Næstu sýningar og viðburðir.",
     "empty": "Ekkert á dagskrá í augnablikinu, en það breytist.",
-    "notify": true
+    "notify": true,
+    "heading_en": "Coming *up*",
+    "text_en": "Upcoming shows and events.",
+    "empty_en": "Nothing scheduled right now, but that will change."
   },
   "booking": {
     "cue": "Q",
@@ -215,7 +267,10 @@
     "gap": 15,
     "notice": 24,
     "ahead": 28,
-    "meet": true
+    "meet": true,
+    "heading_en": "Book a *time*",
+    "text_en": "A chat about a project, a collaboration or an idea. Pick a time that suits you; it goes straight into my calendar.",
+    "button_en": "Book a time"
   },
   "gift": {
     "line": "Gleðileg jól, *Tinna*.",
@@ -227,6 +282,7 @@
     "cue": "",
     "heading": "Umsagnir",
     "intro": "",
-    "items": []
+    "items": [],
+    "heading_en": "Reviews"
   }
 }

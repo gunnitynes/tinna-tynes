@@ -89,6 +89,9 @@ body.no-grain .grain { display: none; }
   position: fixed; inset: 0 0 auto 0; z-index: 60; height: 64px; padding: 0 var(--gut);
   display: flex; align-items: center; gap: 28px; mix-blend-mode: difference; color: #fff;
 }
+.bar::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--ink); border-bottom: 1px solid var(--rule); opacity: 0; transition: opacity .5s var(--ease); pointer-events: none; }
+.bar.is-solid { mix-blend-mode: normal; }
+.bar.is-solid::before { opacity: 1; }
 .bar__mark { font: 400 24px/1 var(--display); letter-spacing: -.01em; white-space: nowrap; }
 .bar__nav { display: flex; gap: 34px; margin-left: auto; }
 /* hover: the label rolls up and returns in the accent colour, same type; the section in view gets a dot */
