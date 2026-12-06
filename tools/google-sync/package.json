@@ -1,0 +1,6 @@
+{
+  "name": "tinna-tynes-google-sync",
+  "private": true,
+  "type": "module",
+  "dependencies": { "sharp": "^0.33.5" }
+}

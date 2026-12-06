@@ -1,0 +1,18 @@
+{
+  "updated": "2026-12-06T22:38:56.455Z",
+  "events": [
+    {
+      "key": "rrh0araaj83mu172es9ju3jbg0_1798401600000",
+      "seats": 30,
+      "left": 30,
+      "title": "Prufusýning (dæmi)",
+      "start": "2026-12-27T20:00:00",
+      "end": "2026-12-27T21:30:00",
+      "allDay": false,
+      "place": "Listaháskóli Íslands, Laugarnesi",
+      "link": "",
+      "note": "Dæmi um sýningu sem tekur við sætapöntunum. Línan hér fyrir neðan segir síðunni hve mörg sæti eru í boði. Eyddu þessum viðburði þegar þú setur inn alvöru sýningu.",
+      "prog": "prufusyning-daemi"
+    }
+  ]
+}

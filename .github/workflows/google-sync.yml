@@ -1,0 +1,42 @@
+# Copies Tinna's Drive pictures and upcoming shows into the site (see tools/google-sync/sync.mjs).
+# Runs once a day; "Run workflow" on the Actions tab runs it at once.
+name: Sækja úr Google
+
+on:
+  schedule:
+    - cron: '17 5 * * *'   # once a day, 05:17 Iceland time (UTC). More often: e.g. '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: google-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        run: npm install --prefix tools/google-sync --no-audit --no-fund --silent
+      - name: Sync
+        run: node tools/google-sync/sync.mjs
+      - name: Commit
+        run: |
+          git add -A data/drive.json data/events.json img/drive 2>/dev/null || true
+          if git diff --cached --quiet; then echo "Nothing new."; exit 0; fi
+          git config user.name "Tinna Tynes (Google)"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Úr Google: myndir og sýningar"
+          for i in 1 2 3; do git pull --rebase --quiet && git push --quiet && break; sleep 5; done
+          # a push from this job doesn't always start a Pages build by itself
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" >/dev/null || true
+        env:
+          GH_TOKEN: ${{ github.token }}

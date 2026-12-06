@@ -488,38 +488,31 @@
         } }, 'Sækja QR-kóða'), out))];
   }
 
-  /* pictures from her Drive folder "Vefsíða — myndir": they show on the site by themselves;
-     "Sækja inn" copies them into the list here so she can write captions and arrange them */
+  /* pictures from her Drive folder "Vefsíða — myndir": a GitHub job copies them into the site
+     once a day (img/drive + data/drive.json) and takes away the ones she removes, so they
+     show by themselves and load as fast as the rest of the site */
   function driveGroup() {
     const out = h('span', { class: 'hint', style: { margin: '0 0 0 12px' } });
-    const fetchPhotos = async () => {
-      const u = (get('google.script') || '').trim();
-      if (!SCRIPT_RE.test(u)) throw new Error('nolink');
-      const j = await fetch(u + '?a=photos', { cache: 'no-store' }).then(r => r.json());
-      if (!j.ok) throw new Error(j.error || 'no');
-      try { localStorage.setItem('tt-drive', JSON.stringify(j.photos)); } catch { }
-      return j.photos;
-    };
-    const fail = e => { out.textContent = e.message === 'nolink' ? 'Google-tengingin er ekki komin (sjá Google-flipann).' : 'Náði ekki í möppuna.'; };
+    const plural = n => `${n} mynd${n % 10 === 1 && n % 100 !== 11 ? '' : 'ir'}`;
     const look = h('button', { class: 'btn btn--small', onclick: async () => {
       out.textContent = 'Sæki…';
-      try { const ph = await fetchPhotos(); const have = new Set((get('gallery.items') || []).map(i => i.src)); const n = ph.filter(p => !have.has(p.src)).length;
-        out.textContent = `${ph.length} mynd${ph.length % 10 === 1 && ph.length % 100 !== 11 ? '' : 'ir'} í möppunni${n ? `, ${n} ekki í listanum hér` : ''}.`; sendPreview(); } catch (e) { fail(e); }
-    } }, 'Skoða möppuna');
-    const pull = h('button', { class: 'btn btn--small', onclick: async () => {
-      out.textContent = 'Sæki…';
       try {
-        const ph = await fetchPhotos(), items = get('gallery.items') || [], have = new Set(items.map(i => i.src));
-        const add = ph.filter(p => !have.has(p.src)).map(p => ({ src: p.src, caption: p.caption || '', credit: p.credit || '' }));
-        if (!add.length) { out.textContent = 'Allar myndirnar úr möppunni eru þegar hér.'; return; }
-        set('gallery.items', [...items, ...add], { instant: true, rerender: true });
-        toast(`${add.length} mynd${add.length === 1 ? '' : 'ir'} úr Drive komnar í listann.`);
-      } catch (e) { fail(e); }
-    } }, 'Sækja inn í listann');
+        const u = (get('google.script') || '').trim();
+        if (!SCRIPT_RE.test(u)) throw new Error('nolink');
+        const [j, here] = await Promise.all([
+          fetch(u + '?a=photos', { cache: 'no-store' }).then(r => r.json()),
+          fetch('../data/drive.json', { cache: 'no-store' }).then(r => (r.ok ? r.json() : { photos: [] })).catch(() => ({ photos: [] })),
+        ]);
+        if (!j.ok) throw new Error(j.error || 'no');
+        const n = j.photos.length, on = (here.photos || []).length;
+        out.textContent = `${plural(n)} í möppunni, ${plural(on)} á síðunni${n !== on ? ' — hitt kemur í næstu uppfærslu (einu sinni á dag)' : ''}.`;
+      } catch (e) { out.textContent = e.message === 'nolink' ? 'Google-tengingin er ekki komin (sjá Google-flipann).' : 'Náði ekki í möppuna.'; }
+    } }, 'Skoða möppuna');
     return group('Úr Google Drive',
-      toggle('gallery.drive', 'Sýna myndir úr Drive-möppunni „Vefsíða — myndir“', { hint: 'Settu mynd í möppuna (í símanum eða tölvunni) og hún birtist aftast í Myndum innan 10 mínútna. Nafn skrárinnar verður myndatextinn: „03 Frumsýning — ljósm. Jón Jónsson.jpg“ → texti „Frumsýning“, ljósmyndari Jón Jónsson; talan ræður röðinni. Eyddu mynd úr möppunni og hún hverfur. Viltu raða þeim sjálf eða breyta texta: „Sækja inn í listann“.' }),
-      h('div', { style: { margin: '2px 0 4px' } }, look, pull, out));
+      toggle('gallery.drive', 'Sýna myndir úr Drive-möppunni „Vefsíða — myndir“', { hint: 'Settu mynd í möppuna (í símanum eða tölvunni) og hún birtist aftast í Myndum innan sólarhrings; síðan geymir sitt eigið afrit svo hún opnast hratt. Nafn skrárinnar verður myndatextinn: „03 Frumsýning — ljósm. Jón Jónsson.jpg“ → texti „Frumsýning“, ljósmyndari Jón Jónsson; talan ræður röðinni. Eyddu mynd úr möppunni og hún hverfur af síðunni innan sólarhrings. Myndir sem þú vilt raða sjálf eða skrifa texta við setur þú beint inn hér fyrir neðan.' }),
+      h('div', { style: { margin: '2px 0 4px' } }, look, out));
   }
+
   function galleryGrid() {
     const wrap = h('div', { class: 'group' });
     let sel = -1, dragFrom = null;

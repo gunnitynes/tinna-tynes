@@ -1,0 +1,34 @@
+{
+  "photos": [
+    {
+      "id": "1FhQdGn8uSxnI3eUx3GgC811f141VBjLD",
+      "src": "img/drive/1FhQdGn8uSxnI3eUx3GgC811f141VBjLD-1280.webp",
+      "full": "img/drive/1FhQdGn8uSxnI3eUx3GgC811f141VBjLD-2000.webp",
+      "srcset": "img/drive/1FhQdGn8uSxnI3eUx3GgC811f141VBjLD-640.webp 640w, img/drive/1FhQdGn8uSxnI3eUx3GgC811f141VBjLD-1280.webp 1280w, img/drive/1FhQdGn8uSxnI3eUx3GgC811f141VBjLD-2000.webp 1600w",
+      "w": 1600,
+      "h": 1100,
+      "caption": "Prufumynd — æfing",
+      "credit": ""
+    },
+    {
+      "id": "1lkhIi7Nuvd3Q-biBK-6hQonUiiExofFt",
+      "src": "img/drive/1lkhIi7Nuvd3Q-biBK-6hQonUiiExofFt-1280.webp",
+      "full": "img/drive/1lkhIi7Nuvd3Q-biBK-6hQonUiiExofFt-2000.webp",
+      "srcset": "img/drive/1lkhIi7Nuvd3Q-biBK-6hQonUiiExofFt-640.webp 640w, img/drive/1lkhIi7Nuvd3Q-biBK-6hQonUiiExofFt-1280.webp 1280w, img/drive/1lkhIi7Nuvd3Q-biBK-6hQonUiiExofFt-2000.webp 1600w",
+      "w": 1600,
+      "h": 1100,
+      "caption": "Prufumynd — frumsýning",
+      "credit": ""
+    },
+    {
+      "id": "1DCcLsF4bK-B3ZnLT-3KZR-WY-IxBur5-",
+      "src": "img/drive/1DCcLsF4bK-B3ZnLT-3KZR-WY-IxBur5--1280.webp",
+      "full": "img/drive/1DCcLsF4bK-B3ZnLT-3KZR-WY-IxBur5--2000.webp",
+      "srcset": "img/drive/1DCcLsF4bK-B3ZnLT-3KZR-WY-IxBur5--640.webp 640w, img/drive/1DCcLsF4bK-B3ZnLT-3KZR-WY-IxBur5--1280.webp 1280w, img/drive/1DCcLsF4bK-B3ZnLT-3KZR-WY-IxBur5--2000.webp 1600w",
+      "w": 1600,
+      "h": 1100,
+      "caption": "Prufumynd — baksviðs",
+      "credit": ""
+    }
+  ]
+}

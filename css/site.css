@@ -1,4 +1,15 @@
 /* Tinna Tynes — a stage at night. Colours come from data/site.json (theme) via CSS variables. */
+
+/* the type lives with the site (fonts/, Latin with all Icelandic letters, from Fontsource; OFL).
+   A face is only downloaded when something on the page uses it. Instrument Serif draws ð like a ∂,
+   so ð and Ð come from Cormorant (that file holds only those two letters). */
+@font-face { font-family: "Cormorant"; src: url(../fonts/cormorant-eth.woff2) format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; unicode-range: U+00D0, U+00F0; }
+@font-face { font-family: "Cormorant"; src: url(../fonts/cormorant-eth-italic.woff2) format("woff2"); font-weight: 100 900; font-style: italic; font-display: swap; unicode-range: U+00D0, U+00F0; }
+@font-face { font-family: "Instrument Serif"; src: url(../fonts/instrument-serif.woff2) format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Instrument Serif"; src: url(../fonts/instrument-serif-italic.woff2) format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "Inter Tight"; src: url(../fonts/inter-tight.woff2) format("woff2"); font-weight: 300 600; font-style: normal; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url(../fonts/jetbrains-mono.woff2) format("woff2"); font-weight: 400 500; font-style: normal; font-display: swap; }
+@font-face { font-family: "Space Grotesk"; src: url(../fonts/space-grotesk.woff2) format("woff2"); font-weight: 400 700; font-style: normal; font-display: swap; }
 :root {
   --ink: #0c0a09;
   --ink-2: #15120f;

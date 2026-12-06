@@ -35,7 +35,21 @@
   const bookingUrl = d => { const u = ((d.booking || {}).url || '').trim(); return /^https:\/\/(calendar\.google\.com\/calendar\/appointments\/|calendar\.app\.google\/)/.test(u) ? u : ''; };
   const bookingEmbed = u => /^https:\/\/calendar\.google\.com\/calendar\/appointments\//.test(u) ? u + (u.includes('?') ? (/[?&]gv=true/.test(u) ? '' : '&gv=true') : '?gv=true') : '';
   const EVENTS = {};   // script url → promise of events (fetched once per page)
-  const getEvents = src => (EVENTS[src] = EVENTS[src] || fetch(src + '?a=events').then(r => r.json()).then(j => (j && j.ok ? j.events : Promise.reject(j))).catch(() => null));
+  const liveEvents = src => fetch(src + '?a=events').then(r => r.json()).then(j => (j && j.ok ? j.events : Promise.reject(j))).catch(() => null);
+  // the shows come first from the copy in data/events.json (no wait on Google); once the page is
+  // up and idle, her script is asked for the live list (seats left can change by the minute) and
+  // the list is drawn again if anything differs
+  const getEvents = src => (EVENTS[src] = EVENTS[src] || (window.TT_EVENTS || Promise.resolve(null)).then(s => (s && Array.isArray(s.events) ? s.events : liveEvents(src))));
+  let LIVE_ASKED = false;
+  function refreshEvents(src) {
+    if (LIVE_ASKED || !src) return; LIVE_ASKED = true;
+    idle(() => Promise.all([getEvents(src), liveEvents(src)]).then(([had, live]) => {
+      if (!live || JSON.stringify(had) === JSON.stringify(live)) return;
+      EVENTS[src] = Promise.resolve(live); loadEvents(); showNight();
+    }), 2500);
+  }
+  // run when the browser has nothing better to do (after the opening has drawn)
+  const idle = (fn, wait = 0) => setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(() => fn(), { timeout: 4000 }) : fn()), wait);
   // her calendar speaks Iceland time, which is UTC all year
   const at = s => Date.parse(String(s) + (/[zZ]|[+-]\d\d:?\d\d$/.test(String(s)) ? '' : 'Z'));
   // ?nu=2026-12-27T19:30 pretends it is that moment (to see show night before it happens)
@@ -250,6 +264,12 @@
       </section>`;
     },
     gallery(g) {
+      // pictures copied from Drive come in three sizes; the browser takes the one the screen needs
+      const galImg = (i, sizes) => {
+        const r = i.w && i.h ? i.w / i.h : 0;
+        const sz = sizes || (r ? `min(${(r * 66).toFixed(1)}vh, ${Math.round(700 * r)}px)` : '');
+        return `src="${esc(i.src)}"${i.srcset ? ` srcset="${esc(i.srcset)}"${sz ? ` sizes="${sz}"` : ''}` : ''}${r ? ` width="${i.w}" height="${i.h}"` : ''} alt="${esc(i.caption || '')}" loading="lazy" decoding="async"`;
+      };
       const items = (g.items || []).filter(i => i.src);
       if (!items.length) return '';
       if (g.layout === 'free' && window.Collage) {
@@ -257,7 +277,7 @@
         const P = Collage.place(items), H = Collage.height(P) + 4;
         const order = items.map((_, k) => k).sort((a, b) => P[a].y - P[b].y || P[a].x - P[b].x);   // reading order, for phones
         const figs = order.map(k => { const i = items[k], p = P[k];
-          return `<figure class="gal__item gal__item--free" data-k="${k}" style="--x:${p.x.toFixed(2)};--y:${p.y.toFixed(2)};--w:${p.w.toFixed(2)};--r:${p.r.toFixed(4)};z-index:${Math.round(p.z) || 1}"><div class="gal__frame"><img src="${esc(i.src)}" alt="${esc(i.caption || '')}" loading="lazy" data-gal></div>
+          return `<figure class="gal__item gal__item--free" data-k="${k}" style="--x:${p.x.toFixed(2)};--y:${p.y.toFixed(2)};--w:${p.w.toFixed(2)};--r:${p.r.toFixed(4)};z-index:${Math.round(p.z) || 1}"><div class="gal__frame"><img ${galImg(i, `${p.w.toFixed(1)}vw`)} data-gal></div>
           ${i.caption || i.credit ? `<figcaption class="mono"><span>${esc(i.caption || '')}</span><span>${esc(i.credit ? '© ' + i.credit : '')}</span></figcaption>` : ''}</figure>`; }).join('');
         return `<section class="sec gal gal--free" id="gallery" data-sec>
         ${cueHtml(g, 'Q3')}
@@ -265,7 +285,7 @@
         <div class="gal__board"><div class="gal__stage" id="galStage" style="--h:${H.toFixed(2)}">${figs}</div></div>
       </section>`;
       }
-      const figs = items.map((i, k) => `<figure class="gal__item" data-k="${k}"><div class="gal__frame"><img src="${esc(i.src)}" alt="${esc(i.caption || '')}" loading="lazy" data-gal></div>
+      const figs = items.map((i, k) => `<figure class="gal__item" data-k="${k}"><div class="gal__frame"><img ${galImg(i)} data-gal></div>
         <figcaption class="mono"><span><span class="n">${String(k + 1).padStart(2, '0')}</span> ${esc(i.caption || '')}</span><span>${esc(i.credit ? '© ' + i.credit : '')}</span></figcaption></figure>`).join('');
       return `<section class="sec gal" id="gallery" data-sec>
         ${cueHtml(g, 'Q3')}
@@ -338,6 +358,7 @@
   function loadEvents() {
     const list = $('#evList'); if (!list) return;
     const src = list.dataset.src;
+    refreshEvents(src);
     getEvents(src).then(all => {
       const evs = all && all.filter(e => at(e.end) > now());
       if (!document.body.contains(list)) return;
@@ -481,41 +502,14 @@
     }));
   }
 
-  /* pictures she drops in her Drive folder join the gallery. The last list is kept in the
-     browser, so a visit shows it at once and fetches the new one for the next visit; the first
-     visit waits for it a moment. Pictures already in the gallery (imported in the admin) are
-     not shown twice. */
-  const DRIVE_KEY = 'tt-drive';
-  function drivePhotos(d) {
-    const src = scriptUrl(d), g = d.gallery || {};
-    if (!src || g.drive === false) return Promise.resolve(d);
-    const BASE = { ...d, gallery: { ...g } };   // without any Drive pictures, to merge a newer list into
-    let cached = null; try { cached = JSON.parse(localStorage.getItem(DRIVE_KEY) || 'null'); } catch { }
-    const fresh = fetch(src + '?a=photos').then(r => r.json()).then(j => {
-      if (!j || !j.ok) return null;
-      try { localStorage.setItem(DRIVE_KEY, JSON.stringify(j.photos)); } catch { }
-      return j.photos;
-    }).catch(() => null);
-    let late = false;
-    const key = ph => (ph || []).map(p => p && p.src).join('|');
-    const got = cached ? Promise.resolve(cached) : Promise.race([fresh, new Promise(r => setTimeout(() => { late = true; r(null); }, 1800))]);
-    // her script can be slow to wake: if the list comes after the page is up, and the visitor is
-    // still near the top, the page is drawn again with the pictures (as the admin preview does)
-    fresh.then(function redraw(ph) {
-      if (Array.isArray(ph) && !booted) return setTimeout(() => redraw(ph), 300);   // the page is still being drawn
-      if (!Array.isArray(ph) || !DATA || scrollY > innerHeight * 1.5) return;
-      if (cached && key(cached) === key(ph)) return;   // nothing changed in her folder
-      if (!cached && (!late || !ph.length)) return;    // came in time: already drawn
-      const next = mergeDrive({ ...BASE }, ph);
-      const y = scrollY; boot(next);
-      requestAnimationFrame(() => { if (lenis) lenis.scrollTo(y, { immediate: true, force: true }); else scrollTo(0, y); });
-    });
-    return got.then(ph => mergeDrive(d, ph));
-  }
+  /* pictures she drops in her Drive folder join the gallery. A GitHub job copies them into the
+     site (img/drive, in three sizes) and lists them in data/drive.json, so nothing waits on
+     Google; a picture taken out of the folder leaves the site the same way. */
+  const drivePhotos = d => (window.TT_DRIVE || Promise.resolve(null)).then(j => mergeDrive(d, j && j.photos));
   function mergeDrive(d, ph) {
     if (!Array.isArray(ph) || !ph.length || (d.gallery || {}).drive === false) return d;
     const g = d.gallery = { ...(d.gallery || {}) }, have = new Set((g.items || []).map(i => i.src));
-    g.items = [...(g.items || []), ...ph.filter(p => p && p.src && !have.has(p.src)).map(p => ({ src: p.src, caption: p.caption || '', credit: p.credit || '' }))];
+    g.items = [...(g.items || []), ...ph.filter(p => p && p.src && !have.has(p.src)).map(p => ({ src: p.src, full: p.full, srcset: p.srcset, w: p.w, h: p.h, caption: p.caption || '', credit: p.credit || '' }))];
     return d;
   }
 
@@ -947,7 +941,7 @@
     let k = 0, items = [];
     const show = i => {
       k = (i + items.length) % items.length; const it = items[k];
-      const img = $('img', box); img.src = it.src; img.alt = it.caption || '';
+      const img = $('img', box); img.src = it.full || it.src; img.alt = it.caption || '';
       $('.lb__cap', box).textContent = `${String(k + 1).padStart(2, '0')} / ${String(items.length).padStart(2, '0')}  ${it.caption || ''}${it.credit ? '  © ' + it.credit : ''}`;
     };
     const open = i => { items = ((DATA.gallery || {}).items || []).filter(x => x.src); show(i); box.classList.add('on'); lenis && lenis.stop(); };
@@ -989,7 +983,7 @@
       L.stop = true; out.textContent = '100';
       $('.loader__cue').innerHTML = '<b>Q1</b> — GO';
       // the count reaches 100, then the dark lifts off the page: a plain fade
-      const tl = gsap.timeline({ delay: .3, onComplete: () => { $('#loader').style.display = 'none'; } });
+      const tl = gsap.timeline({ delay: .12, onComplete: () => { $('#loader').style.display = 'none'; } });
       tl.to('.loader__inner', { opacity: 0, duration: .45, ease: 'power2.in' })
         .add(() => reveal(false), '-=.05')
         .to('#loader', { opacity: 0, duration: 1.2, ease: 'power2.inOut' }, '<');
@@ -1012,9 +1006,11 @@
       let rw = innerWidth; addEventListener('resize', () => { heroHeight(); if (!journey) return; journey.resize(); if (innerWidth !== rw) { rw = innerWidth; ScrollTrigger.refresh(); } });
       if (FINE) addEventListener('pointermove', e => { if (journey && scrollY < innerHeight * 8) journey.look(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); }, { passive: true });
       // the journey paints its words into textures, so repaint once the real fonts are in
-      const faces = ['400 100px "Cormorant"', 'italic 400 100px "Cormorant"', '400 100px "Instrument Serif"', 'italic 400 100px "Instrument Serif"', '400 100px "Space Grotesk"', '400 100px "JetBrains Mono"', '500 40px "JetBrains Mono"'];
-      (document.fonts ? Promise.all(faces.map(f => document.fonts.load(f))).then(() => document.fonts.ready) : Promise.resolve()).then(() => { if (journey) journey.size(); ScrollTrigger.refresh(); loaded('type', 10); });
+      const faces = [...((DATA.theme || {}).type === 'grotesk' ? ['400 100px "Space Grotesk"'] : []),'400 100px "Cormorant"', 'italic 400 100px "Cormorant"', '400 100px "Instrument Serif"', 'italic 400 100px "Instrument Serif"', '400 100px "JetBrains Mono"', '500 40px "JetBrains Mono"'];
+      (document.fonts ? Promise.all(faces.map(f => document.fonts.load(f, 'Ððabc'))).then(() => document.fonts.ready) : Promise.resolve()).then(() => { if (journey) journey.size(); ScrollTrigger.refresh(); loaded('type', 10); });
       animate(); loaded('scene', 17); intro();
+      // once the opening is up and the browser is idle: keep the heavy parts for the next visit (sw.js)
+      if (!PREVIEW && 'serviceWorker' in navigator && location.protocol === 'https:') idle(() => navigator.serviceWorker.register('sw.js').catch(() => { }), 3000);
     } else {
       animate();
     }
@@ -1027,7 +1023,8 @@
     addEventListener('message', e => {
       if (e.origin !== location.origin || !e.data || e.data.type !== "tt:draft" || !e.data.data) return;
       const y = scrollY, focus = e.data.focus;
-      let dd = e.data.data; try { dd = mergeDrive(dd, JSON.parse(localStorage.getItem(DRIVE_KEY) || 'null')); } catch { }
+      (window.TT_DRIVE || Promise.resolve(null)).then(j => {
+      const dd = mergeDrive(e.data.data, j && j.photos);
       boot(dd);
       requestAnimationFrame(() => {
         let top = y;
@@ -1038,10 +1035,11 @@
         }
         if (lenis) lenis.scrollTo(top, { immediate: true, force: true }); else scrollTo(0, top);
       });
+      });
     });
     parent.postMessage({ type: 'tt:ready' }, location.origin);
   } else {
-    fetch('data/site.json', { cache: 'no-store' }).then(r => r.json()).then(d => { loaded('data', 15); return d; }).then(drivePhotos).then(boot).catch(err => {
+    (window.TT_DATA || fetch('data/site.json', { cache: 'no-store' }).then(r => r.json())).then(d => { loaded('data', 15); return d; }).then(drivePhotos).then(boot).catch(err => {
       document.body.classList.remove('is-loading'); $('#loader').style.display = 'none'; if (window.TT_LOAD) TT_LOAD.stop = true;
       console.error(err);
     });
