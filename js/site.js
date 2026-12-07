@@ -1291,13 +1291,11 @@
     });
   }
 
-  // the page is up at once; only the bar and the line under the name settle in. No loader: nothing waits.
+  // the page is up at once and nothing on it moves into place: the bar and the foot of the opening are where they stay. No loader.
   function intro() {
     document.body.classList.remove('is-loading');
     if (lenis) lenis.stop();
     gift().then(() => { if (lenis) lenis.start(); });
-    if (!hasGsap || REDUCED || PREVIEW) return;
-    gsap.from('.hero__foot > *, .bar', { y: 16, opacity: 0, duration: .9, ease: 'power3.out', stagger: .06 });
   }
 
   /* the corridor (three.js, the heaviest part of the site) is fetched only after the page is up.
@@ -1348,7 +1346,7 @@
       (document.fonts ? Promise.all(faces.map(f => document.fonts.load(f, 'Ððabc'))).then(() => document.fonts.ready) : Promise.resolve()).then(() => { if (journey) journey.size(); else drawName(); ScrollTrigger.refresh(); loaded('type', 10); });
       animate(); intro();
       // the page is drawn: now fetch the corridor (in the admin's preview too, so she sees the real thing)
-      requestAnimationFrame(() => setTimeout(loadJourney, 60));
+      requestAnimationFrame(loadJourney);
       // one visit, counted by her own script: no cookies, nothing that names the visitor
       if (!PREVIEW && window.TTC) TTC.count(scriptUrl(DATA), document.documentElement.classList.contains('has-gift') ? '/jol' : '/');
       // once the opening is up and the browser is idle: keep the heavy parts for the next visit (sw.js)
