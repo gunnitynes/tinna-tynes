@@ -6,7 +6,7 @@
    - the page itself, its code and its content (html, css, js, data/): always fresh from the
      site; the copy is used only when there is no network
    The editor (/admin/) and its preview are never touched. Bump VERSION to drop every copy. */
-const VERSION = 'tt-1';
+const VERSION = 'tt-2';
 const KEEP = VERSION + '-keep', PAGE = VERSION + '-page';
 
 self.addEventListener('install', () => self.skipWaiting());
@@ -28,7 +28,8 @@ async function keptFresh(e) {
   return fresh;
 }
 async function fresh(req) {
-  try { return put(PAGE, req, await fetch(req)); }
+  // ask the site every time (a quick 'not changed' when nothing did): never yesterday's look on a first visit
+  try { return put(PAGE, req, await fetch(req, req.mode === 'navigate' ? undefined : { cache: 'no-cache' })); }
   catch (err) { const hit = await caches.match(req, { ignoreSearch: req.mode === 'navigate' }); if (hit) return hit; throw err; }
 }
 

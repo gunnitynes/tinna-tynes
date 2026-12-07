@@ -86,7 +86,7 @@ body.no-grain .grain { display: none; }
 
 /* ── header bar ─────────────────────────────────────── */
 .bar {
-  position: fixed; inset: 0 0 auto 0; z-index: 60; height: 64px; padding: 0 var(--gut);
+  position: fixed; inset: 0 0 auto 0; z-index: 60; height: 52px; padding: 0 var(--gut);
   display: flex; align-items: center; gap: 28px; mix-blend-mode: difference; color: #fff;
 }
 .bar::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--ink); border-bottom: 1px solid var(--rule); opacity: 0; transition: opacity .5s var(--ease); pointer-events: none; }
@@ -102,7 +102,9 @@ body.no-grain .grain { display: none; }
 .bar__nav a:hover .roll > span:first-child { transform: translateY(-100%); }
 .bar__nav a:hover .roll > span + span { transform: translate(-50%, 0); }
 .bar__nav a::after { content: ""; position: absolute; left: 50%; bottom: -2px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: currentColor; transform: scale(0); transition: transform .5s var(--ease); }
-.bar__nav a.is-active::after { transform: scale(1); }
+.bar__nav a::after { content: none; }
+.bar__nav a.is-active .roll > span:first-child { color: var(--accent); transition: color .35s, transform .65s var(--ease); }
+.bar.is-solid .bar__nav a.is-active .roll > span:first-child { color: var(--accent); }
 .bar__menu { display: none; width: 40px; height: 40px; position: relative; margin-left: auto; }
 .bar__menu span { position: absolute; left: 9px; right: 9px; height: 1px; background: #fff; transition: transform .5s var(--ease); }
 .bar__menu span:first-child { top: 16px; } .bar__menu span:last-child { top: 23px; }
@@ -286,7 +288,7 @@ main { position: relative; z-index: 2; }
 
 /* ── phones ─────────────────────────────────────────── */
 @media (max-width: 860px) {
-  .bar { height: 56px; }
+  .bar { height: 48px; }
   .bar__nav { display: none; }
   .bar__mark { font-size: 21px; }
   .bar__menu { display: block; }
@@ -616,3 +618,32 @@ html.has-gift .gift { display: grid; }
 .bar__lang { margin-left: auto; margin-right: 18px; font-size: 11px; letter-spacing: .16em; color: var(--dim); padding: 6px 2px; border-bottom: 1px solid transparent; transition: color .3s, border-color .3s; }
 .bar__lang:hover { color: var(--paper); border-color: var(--accent); }
 @media (min-width: 861px) { .bar__lang { order: 3; margin: 0 0 0 28px; } }
+
+/* ── her own chapters (kaflar): text, text + picture, a big sentence, a list, a video ── */
+.chap__text { max-width: 62ch; font-size: clamp(17px, 1.3vw, 20px); color: color-mix(in srgb, var(--paper) 82%, transparent); }
+.chap__text p { margin: 0 0 1em; }
+.chap__text--wide { columns: 2 30ch; column-gap: clamp(28px, 4vw, 64px); max-width: none; }
+.chap__btn { margin-top: clamp(18px, 2vw, 28px); gap: 10px; }
+.chap__btn i { font-style: normal; color: var(--accent); }
+.chap__split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(28px, 5vw, 90px); align-items: center; }
+.chap__split--flip .chap__fig { order: 2; }
+.chap__fig { margin: 0; }
+.chap__fig img { width: 100%; height: auto; display: block; border-radius: 4px; }
+.chap__fig figcaption { margin-top: 10px; color: var(--dim); font: 500 11px/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; }
+.chap__list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+.chap__list li { display: grid; grid-template-columns: 90px minmax(0, 1fr) auto; gap: 24px; align-items: baseline; padding: clamp(18px, 2vw, 28px) 0; border-bottom: 1px solid var(--rule); }
+.chap__list .chap__n { color: var(--dim); font-size: 12px; letter-spacing: .14em; }
+.chap__list b { display: block; font: 400 clamp(24px, 2.6vw, 40px)/1.1 var(--display); letter-spacing: var(--display-track); }
+.chap__list b em { font-style: italic; color: var(--accent); }
+.chap__list p { margin: 8px 0 0; color: var(--dim); max-width: 60ch; }
+.chap__list a { color: var(--accent); font: 500 12px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; }
+.chap__video { position: relative; aspect-ratio: 16 / 9; background: #000; border-radius: 4px; overflow: hidden; }
+.chap__video iframe, .chap__video video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.chap__cap { margin-top: 14px; color: var(--dim); max-width: 60ch; }
+.chap--statement .cue { justify-content: center; }
+.chap--statement .cue::after { content: none; }
+@media (max-width: 860px) {
+  .chap__split { grid-template-columns: 1fr; }
+  .chap__split--flip .chap__fig { order: 0; }
+  .chap__list li { grid-template-columns: 1fr; gap: 6px; }
+}

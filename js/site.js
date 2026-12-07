@@ -83,7 +83,7 @@
      lets go it is exactly where the copy was; the hero hides, the rest of the section follows. */
   let LANDING = false;
   const LIFT = .55;   // as the line is written in, the heading rises by this share of the line's height
-  const LAND_LEN = 1.1, WRITE = .6;   // the landing's pin, in screens; the share of it that writes the line (the rest is the beat)
+  const LAND_LEN = .85, WRITE = .55;   // the landing's pin, in screens; the share of it that writes the line (the rest is the beat)
   // the scroll position where the landing's heading sits at the top, under the bar, with the rest of the section below it
   function landTop() {
     if (!LAND_ST) return 0;
@@ -188,15 +188,16 @@
     if (!journey) $('#journey').innerHTML = `<div class="j-flat"><span>${esc(h.first || '')}</span><em>${esc(h.last || '')}</em></div>`;
 
     // sections in the chosen order
-    const order = (d.sections || []).filter(s => s.show !== false && d[s.id]);
+    const chap = id => /^k-/.test(id) ? (d.chapters || []).find(c => c && c.id === id) : null;
+    const order = (d.sections || []).filter(s => s.show !== false && (d[s.id] || chap(s.id)));
     const out = [];
     const navItems = [];
     CUE = 0;
     for (const s of order) {
-      const html = SECTION[s.id] && SECTION[s.id](d[s.id], d);
+      const c = chap(s.id), html = c ? SECTION.chapter(c, d) : SECTION[s.id] && SECTION[s.id](d[s.id], d);
       if (!html) continue;
       out.push(html);
-      if (NAMES[s.id]) navItems.push({ id: s.id, label: d[s.id].heading || s.id });
+      if ((NAMES[s.id] || (c && c.type !== 'statement')) && s.nav !== false) navItems.push({ id: s.id, label: (c ? c.menuLabel || c.heading : d[s.id].heading) || s.id });
     }
     $('#sections').innerHTML = out.join('');
     // the journey lands on the first section: it sits right under the hero, waiting
@@ -372,6 +373,36 @@
           <iframe class="book__frame" data-src="${esc(embed)}" title="${esc(String(b.heading || T('Bókun', 'Booking')).replace(/\*/g, ''))}" loading="lazy"></iframe></div>`
         : `<a class="hero__go book__go" href="${esc(url)}" target="_blank" rel="noopener"><span>${esc(b.button || T('Bóka tíma', 'Book a time'))}</span><i>→</i></a>`}
       </section>`;
+    },
+    // a chapter she made herself; the kinds: text, image (text + picture), statement (one big sentence), list, video
+    chapter(c) {
+      const id = esc(c.id), t = c.type || 'text';
+      const btn = c.button && c.button.label && usableUrl(c.button.url) ? `<a class="pill chap__btn" href="${esc(c.button.url)}" target="_blank" rel="noopener" data-fade>${esc(c.button.label)} <i>↗</i></a>` : '';
+      if (t === 'statement') {
+        if (!c.text) return '';
+        return `<section class="sec quote chap chap--statement" id="${id}" data-sec>
+          ${c.heading ? cueHtml(c, 'K') : ''}
+          <blockquote class="quote__text" data-read style="margin:0 auto">${readWords(c.text)}</blockquote>
+          ${c.by ? `<div class="quote__by mono">— ${esc(c.by)}</div>` : ''}
+        </section>`;
+      }
+      const head = `${cueHtml(c, 'K')}<div class="work__head"><h2 class="h2" data-split>${rich(c.heading || '')}</h2>${c.intro ? `<p class="work__intro${String(c.intro).length < 60 ? ' work__intro--line' : ''}" data-fade>${esc(c.intro)}</p>` : ''}</div>`;
+      const text = c.text ? `<div class="chap__text${t === 'text' && c.wide ? ' chap__text--wide' : ''}" data-fade>${paras(c.text)}</div>` : '';
+      let body = '';
+      if (t === 'image') {
+        body = c.image ? `<div class="chap__split${c.flip ? ' chap__split--flip' : ''}">
+            <figure class="chap__fig" data-fade><img src="${esc(c.image)}" alt="${esc(c.alt || c.caption || '')}" loading="lazy" decoding="async">${c.caption ? `<figcaption>${esc(c.caption)}</figcaption>` : ''}</figure>
+            <div>${text}${btn}</div></div>` : `${text}${btn}`;
+      } else if (t === 'list') {
+        const items = (c.items || []).filter(i => i && (i.title || i.text));
+        body = `${text}${items.length ? `<ul class="chap__list" data-stagger>${items.map((i, k) => `<li><span class="chap__n mono">${esc(i.year || String(k + 1).padStart(2, '0'))}</span><div><b>${rich(i.title || '')}</b>${i.text ? `<p>${esc(i.text)}</p>` : ''}</div>${usableUrl(i.link) ? `<a href="${esc(i.link)}" target="_blank" rel="noopener">${T('Skoða', 'View')} ↗</a>` : '<span></span>'}</li>`).join('')}</ul>` : ''}${btn}`;
+      } else if (t === 'video') {
+        const v = window.TTC && TTC.video(c.video);
+        const player = v && v.src ? `<iframe data-src="${esc(v.src)}" title="${esc(String(c.heading || '').replace(/\*/g, ''))}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe>`
+          : v && v.file ? `<video src="${esc(v.file)}" controls playsinline preload="metadata"></video>` : '';
+        body = `${player ? `<div class="chap__video" data-fade>${player}</div>` : ''}${c.text ? `<div class="chap__cap" data-fade>${paras(c.text)}</div>` : ''}${btn}`;
+      } else body = `${text}${btn}`;
+      return `<section class="sec chap chap--${esc(t)}" id="${id}" data-sec>${head}${body}</section>`;
     },
     quote(q) {
       if (!q.text) return '';
@@ -878,7 +909,7 @@
 
       // past the opening, the bar sits on its own black ground, so the menu never runs into the page's words
       const bar = $('.bar');
-      if (bar) ScrollTrigger.create({ start: () => HERO_ST ? HERO_ST.end - 2 : $('.hero').offsetHeight * .6, end: 'max', onToggle: s => bar.classList.toggle('is-solid', s.isActive) });
+      if (bar && (DATA.theme || {}).solidBar !== false) ScrollTrigger.create({ start: () => HERO_ST ? HERO_ST.end - 2 : $('.hero').offsetHeight * .6, end: 'max', onToggle: s => bar.classList.toggle('is-solid', s.isActive) });
 
       // reading progress, a hairline along the top
       gsap.fromTo('#progress', { scaleX: 0 }, { scaleX: 1, ease: 'none', scrollTrigger: { start: 0, end: 'max', scrub: true } });
@@ -914,9 +945,9 @@
         const pieces = rest.flatMap(el => el.matches('.about') ? $$('.about__body > *, .facts > li', el) : [el])
           .map(el => ({ el, r: el.getBoundingClientRect() })).sort((a, b) => (a.r.top - b.r.top) || (a.r.left - b.r.left)).map(o => o.el);
         pieces.forEach((el, k) => {
-          const st = () => LAND_ST.end + innerHeight * (.03 + .07 * k);
-          gsap.fromTo(el, { opacity: 0, y: 46, filter: 'blur(8px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', ease: 'power2.out',
-            scrollTrigger: { start: st, end: () => st() + innerHeight * .42, scrub: .9, invalidateOnRefresh: true } });
+          const st = () => LAND_ST.end - innerHeight * .04 + innerHeight * .045 * k;
+          gsap.fromTo(el, { opacity: 0, y: 34, filter: 'blur(6px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', ease: 'power2.out',
+            scrollTrigger: { start: st, end: () => st() + innerHeight * .26, scrub: .7, invalidateOnRefresh: true } });
         });
         if (cue) gsap.to(cue, { opacity: 0, ease: 'none', scrollTrigger: { start: () => LAND_ST.end, end: () => LAND_ST.end + (landTop() - LAND_ST.end) * .6, scrub: true } });
       }
@@ -1059,7 +1090,7 @@
     });
   }
   // Um mig on the beat: its heading and line alone on the screen, the rest waits for scrolling
-  const beatY = () => Math.round(LAND_ST.start + (LAND_ST.end - LAND_ST.start) * (WRITE + .2));
+  const beatY = () => Math.round(LAND_ST.start + (LAND_ST.end - LAND_ST.start) * (WRITE + .12));
   // does a trip from here to y pass through the opening's words?
   const throughWords = y => !!(journey && HERO_ST && LANDING && Math.min(scrollY, y) < HERO_ST.end - 2 && Math.abs(y - scrollY) > 40);
 

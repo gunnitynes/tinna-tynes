@@ -19,7 +19,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/site.css?v=20261207a">
 <!-- start the slow parts at once instead of one after another: the 3D library (otherwise found only
      after journey.js has arrived) and the content (otherwise asked for only after all the code has run) -->
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js" crossorigin>
@@ -116,9 +116,9 @@
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/SplitText.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.3.15/dist/lenis.min.js"></script>
 <!-- modules run in order, after the page: the journey (three.js) first, then the site -->
-<script src="js/common.js"></script>
-<script src="js/collage.js"></script>
-<script type="module" src="js/journey.js"></script>
-<script type="module" src="js/site.js"></script>
+<script src="js/common.js?v=20261207a"></script>
+<script src="js/collage.js?v=20261207a"></script>
+<script type="module" src="js/journey.js?v=20261207a"></script>
+<script type="module" src="js/site.js?v=20261207a"></script>
 </body>
 </html>

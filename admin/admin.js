@@ -205,7 +205,7 @@
           h('span', { class: 't' }, o.title(item, i) || 'Nýtt', o.sub ? h('small', {}, o.sub(item)) : null),
           h('button', { class: 'mini', title: 'Upp', onclick: e => { e.stopPropagation(); move(i, i - 1); } }, '↑'),
           h('button', { class: 'mini', title: 'Niður', onclick: e => { e.stopPropagation(); move(i, i + 1); } }, '↓'),
-          h('button', { class: 'mini', title: 'Eyða', onclick: e => { e.stopPropagation(); if (confirm('Eyða þessu?')) { arr.splice(i, 1); openSet.clear(); changed({ instant: true }); draw(); } } }, '✕'));
+          h('button', { class: 'mini', title: 'Eyða', onclick: e => { e.stopPropagation(); if (confirm('Eyða þessu?')) { const [gone] = arr.splice(i, 1); o.onremove && o.onremove(gone); openSet.clear(); changed({ instant: true }); draw(); } } }, '✕'));
         head.addEventListener('click', () => { openSet.has(i) ? openSet.delete(i) : openSet.add(i); card.classList.toggle('closed'); });
         const body = h('div', { class: 'item__body' }, o.fields(`${path}.${i}`, item, () => draw()));
         card.append(head, body);
@@ -242,8 +242,6 @@
         area('hero.line', 'Línan þín (birtist orð fyrir orð)', { rows: 3, hint: 'Hvert orð hangir eitt og sér á leiðinni, til skiptis vinstra og hægra megin. Settu *stjörnur* utan um orð til að lita það og stækka. 8–16 orð er fallegast; fleiri orð = lengra ferðalag.' })),
       group('Orðin í veggjunum og borðanum', marqueeField()),
       group('Leiðbeining', flag('hero.hint', 'Sýna „Skrunaðu ↓ eða smelltu“ og „Sleppa“', { hint: 'Litlu orðin neðst á opnuninni: vísbending um að skruna, og hnappur sem stekkur beint á Um mig.' })),
-      group('Jólakveðjan', h('p', { class: 'hint', style: { margin: '0 0 10px' } }, 'Sést bara á slóðinni tinnatynes.com/jol, áður en síðan opnast. *Stjörnur* lita orð.'),
-        text('gift.date', 'Dagsetning', { placeholder: '24 · 12 · 2026' }), text('gift.line', 'Kveðjan', { big: true }), area('gift.sub', 'Undir', { rows: 2 }), text('gift.from', 'Frá', { placeholder: 't.d. Gunnar' })),
       group('Opnunin', toggle('loader.show', 'Sýna talninguna áður en síðan opnast', { hint: 'Talning upp í 100 sem fylgir því sem síðan er búin að hlaða, svo fer tjaldið frá. Slökktu ef þú vilt að síðan opnist beint.' }), text('loader.line', 'Texti meðan talið er')),
     ],
     about: () => [
@@ -307,6 +305,7 @@
     ],
     google: () => googlePanel(),
     stats: () => statsPanel(),
+    chapters: () => chaptersPanel(),
     order: () => [
       h('h2', {}, 'Röð kafla'), h('p', { class: 'lede' }, 'Dragðu kaflana í þá röð sem þú vilt. Slökktu á kafla til að fela hann.'),
       orderList(),
@@ -316,6 +315,9 @@
       group('Letur', typeChoices()),
       group('Litir', color('theme.accent', 'Áherslulitur', SWATCH_ACCENT), color('theme.ink', 'Bakgrunnur', ['#0c0a09', '#0a0d14', '#140a0c', '#0b120e', '#17130f']), color('theme.paper', 'Letur', ['#efe7dc', '#ffffff', '#f4efe6', '#e6e1ff'])),
       group('Áferð', toggle('theme.grain', 'Filmukorn yfir öllu')),
+      group('Valmyndin efst',
+        toggle('theme.solidBar', 'Svartur borði undir valmyndinni', { hint: 'Eftir opnunina fær valmyndin svartan grunn svo hún blandist ekki textanum fyrir neðan. Slökktu til að hafa hana gegnsæja alla leið.' }),
+        h('p', { class: 'hint', style: { margin: '10px 0 0' } }, 'Hvaða kaflar eru í valmyndinni velurðu undir Röð kafla.')),
     ],
     meta: () => [
       h('h2', {}, 'Leit & deiling'), h('p', { class: 'lede' }, 'Hvernig síðan birtist í Google og þegar henni er deilt.'),
@@ -446,12 +448,79 @@
     return box;
   }
 
+  /* ── her own chapters: she can grow the site ── */
+  const CHAP_TYPES = { text: 'Texti', image: 'Texti og mynd', statement: 'Stór setning', list: 'Listi', video: 'Myndband' };
+  const CHAP_HINTS = {
+    text: 'Fyrirsögn og texti. Gott fyrir t.d. Kennsla, Nám, Um verkefnið.',
+    image: 'Mynd á annarri hliðinni, texti á hinni.',
+    statement: 'Ein setning, stór, sem lýsist upp orð fyrir orð (eins og tilvitnunin).',
+    list: 'Lína fyrir línu með ári: t.d. Verðlaun, Námskeið, Sýningar í vinnslu, Fjölmiðlar.',
+    video: 'YouTube- eða Vimeo-myndband með texta undir.',
+  };
+  const plain = s => String(s || '').replace(/\*/g, '').trim();
+  function addChapter(type) {
+    const id = 'k-' + Math.random().toString(36).slice(2, 7);
+    const c = { id, type, cue: '', heading: type === 'statement' ? '' : CHAP_TYPES[type], intro: '', text: '' };
+    if (type === 'list') c.items = [{ year: '', title: '', text: '', link: '' }];
+    if (!Array.isArray(DRAFT.chapters)) DRAFT.chapters = [];
+    DRAFT.chapters.push(c);
+    const at = DRAFT.sections.findIndex(s => s.id === 'contact');
+    DRAFT.sections.splice(at < 0 ? DRAFT.sections.length : at, 0, { id, show: true });
+    CHAP_OPEN.clear(); CHAP_OPEN.add(DRAFT.chapters.length - 1);
+    changed({ instant: true }); renderPanel(); sendPreview(id);
+    toast('Nýr kafli bættist við, rétt fyrir ofan Samband. Færðu hann til undir Röð kafla.');
+  }
+  const CHAP_OPEN = new Set();
+  function chapterFields(p, c) {
+    const t = c.type || 'text', si = (get('sections') || []).findIndex(s => s.id === c.id);
+    const button = () => group('Hnappur (valfrjálst)', text(p + '.button.label', 'Texti á hnappi', { placeholder: 't.d. Lesa meira' }), text(p + '.button.url', 'Slóð', { type: 'url', placeholder: 'https://' }));
+    const out = [
+      h('p', { class: 'hint', style: { margin: '0 0 10px' } }, CHAP_TYPES[t] + ': ' + CHAP_HINTS[t]),
+      si >= 0 ? toggle(`sections.${si}.show`, 'Sýna þennan kafla') : null,
+      si >= 0 && t !== 'statement' ? toggle(`sections.${si}.nav`, 'Í valmyndinni efst') : null,
+      text(p + '.cue', 'Merki', { note: 'eins og ljósa-„cue“, t.d. Q7 (autt = sjálfvirkt)' }),
+      text(p + '.heading', t === 'statement' ? 'Smá fyrirsögn (valfrjálst)' : 'Fyrirsögn', { big: t !== 'statement', hint: t === 'statement' ? null : '*Stjörnur* utan um orð lita þau.' }),
+      t !== 'statement' ? text(p + '.menuLabel', 'Styttra heiti í valmyndinni (valfrjálst)') : null,
+      t !== 'statement' ? text(p + '.intro', 'Undirfyrirsögn (valfrjálst)', { hint: 'Ein lína við hlið fyrirsagnarinnar.' }) : null,
+    ];
+    if (t === 'statement') out.push(area(p + '.text', 'Setningin', { rows: 3, hint: '*Stjörnur* utan um orð lita þau.' }), text(p + '.by', 'Eftir (valfrjálst)'));
+    if (t === 'text') out.push(area(p + '.text', 'Texti', { rows: 8, hint: 'Auð lína á milli = ný efnisgrein.' }), flag(p + '.wide', 'Tveir dálkar (fyrir langan texta)'), button());
+    if (t === 'image') out.push(image(p + '.image', 'Mynd'), text(p + '.caption', 'Myndatexti (valfrjálst)'), area(p + '.text', 'Texti', { rows: 6 }), flag(p + '.flip', 'Myndin hægra megin'), button());
+    if (t === 'list') out.push(area(p + '.text', 'Texti fyrir ofan listann (valfrjálst)', { rows: 3 }),
+      group('Línur', list(p + '.items', {
+        title: i => plain(i.title), sub: i => i.year || '', blank: () => ({ year: '', title: '', text: '', link: '' }), addLabel: 'Bæta við línu',
+        fields: q => [text(q + '.year', 'Ár eða merki', { placeholder: '2026' }), text(q + '.title', 'Heiti'), area(q + '.text', 'Lýsing (valfrjálst)', { rows: 2 }), text(q + '.link', 'Hlekkur (valfrjálst)', { type: 'url', placeholder: 'https://' })],
+      })), button());
+    if (t === 'video') out.push(text(p + '.video', 'Slóð myndbandsins', { type: 'url', placeholder: 'https://www.youtube.com/watch?v=…', hint: 'YouTube eða Vimeo. Afritaðu slóðina úr vafranum.' }), area(p + '.text', 'Texti undir (valfrjálst)', { rows: 3 }), button());
+    out.push(h('div', { style: { display: 'flex', gap: '8px', marginTop: '12px' } }, h('button', { class: 'btn btn--small', onclick: () => sendPreview(c.id) }, 'Sjá á síðunni →')));
+    return out.filter(Boolean);
+  }
+  function chaptersPanel() {
+    return [
+      h('h2', {}, 'Nýir kaflar'),
+      h('p', { class: 'lede' }, 'Hér stækkarðu síðuna. Veldu tegund og nýr kafli birtist, með sama útliti og hinir. Þú raðar honum og felur undir Röð kafla, og getur alltaf eytt honum (✕).'),
+      group('Bæta við kafla', h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '8px' } },
+        Object.entries(CHAP_TYPES).map(([k, l]) => h('button', { class: 'btn', title: CHAP_HINTS[k], onclick: () => addChapter(k) }, '+ ' + l)))),
+      (get('chapters') || []).length
+        ? group('Þínir kaflar', list('chapters', {
+          _open: CHAP_OPEN,
+          title: c => plain(c.heading) || plain(c.text).slice(0, 40) || 'Nýr kafli', sub: c => CHAP_TYPES[c.type] + ((get('sections') || []).some(s => s.id === c.id && s.show === false) ? ' · falinn' : ''),
+          thumb: c => c.type === 'image' && c.image ? c.image : null,
+          blank: null, fields: (p, c) => chapterFields(p, c),
+          onremove: c => { DRAFT.sections = DRAFT.sections.filter(s => s.id !== c.id); setTimeout(() => { renderPanel(); sendPreview(); }, 0); },
+        }))
+        : h('p', { class: 'hint' }, 'Engir nýir kaflar enn.'),
+    ];
+  }
+
   function orderList() {
     const NAMES = { about: 'Um mig', work: 'Verk', reviews: 'Umsagnir', events: 'Á döfinni', gallery: 'Myndir', booking: 'Bókanir', quote: 'Tilvitnun', contact: 'Samband' };
-    return list('sections', {
-      title: s => NAMES[s.id] || s.id, sub: s => s.show === false ? 'falið' : '', blank: null,
-      fields: p => [toggle(p + '.show', 'Sýna þennan kafla')],
-    });
+    const chapName = id => { const c = (get('chapters') || []).find(c => c.id === id); return c ? (plain(c.heading) || CHAP_TYPES[c.type] || 'Nýr kafli') + ' · þinn kafli' : null; };
+    return h('div', {}, list('sections', {
+      title: s => NAMES[s.id] || chapName(s.id) || s.id,
+      sub: s => s.show === false ? 'falið' : s.nav === false && s.id !== 'quote' ? 'ekki í valmynd' : '', blank: null,
+      fields: (p, s) => [toggle(p + '.show', 'Sýna þennan kafla'), s.id === 'quote' ? null : toggle(p + '.nav', 'Í valmyndinni efst', { hint: 'Slökktu til að kaflinn sé á síðunni en ekki í valmyndinni.' })].filter(Boolean),
+    }), h('p', { class: 'hint', style: { margin: '14px 0 0' } }, 'Viltu fleiri kafla? Farðu í Nýir kaflar.'));
   }
 
   // a drop-down
@@ -821,6 +890,7 @@
     { id: 'hero', label: 'Forsíða', focus: 'hero' }, { id: 'about', label: 'Um mig', focus: 'about' }, { id: 'work', label: 'Verk', focus: 'work' }, { id: 'reviews', label: 'Umsagnir', focus: 'reviews' },
     { id: 'gallery', label: 'Myndir', focus: 'gallery' }, { id: 'quote', label: 'Tilvitnun', focus: 'quote' }, { id: 'contact', label: 'Samband', focus: 'contact' },
     { id: 'google', label: 'Google', focus: 'booking' },
+    { id: 'chapters', label: 'Nýir kaflar' },
     null, { id: 'order', label: 'Röð kafla' }, { id: 'look', label: 'Útlit' }, { id: 'meta', label: 'Leit & deiling' }, { id: 'stats', label: 'Tölfræði' }, { id: 'history', label: 'Saga' }, { id: 'account', label: 'Aðgangur' },
   ];
   const TABS_BY = Object.fromEntries(TABS.filter(Boolean).map(t => [t.id, t]));
@@ -968,7 +1038,10 @@
     d.booking = { heading: 'Bókaðu *tíma*', text: '', url: '', button: 'Bóka tíma', own: true, title: 'Spjall', minutes: 30, days: [1, 2, 3, 4, 5], from: '10:00', to: '16:00', gap: 15, notice: 24, ahead: 390, meet: true, ...(d.booking || {}) };
     d.reviews = d.reviews || { cue: '', heading: 'Umsagnir', intro: '', items: [] };
     const ids = ['about', 'work', 'reviews', 'events', 'gallery', 'booking', 'quote', 'contact'];
-    d.sections = (d.sections || []).filter(s => ids.includes(s.id));
+    d.chapters = (Array.isArray(d.chapters) ? d.chapters : []).filter(c => c && /^k-/.test(c.id));
+    const mine = d.chapters.map(c => c.id);
+    d.sections = (d.sections || []).filter(s => ids.includes(s.id) || mine.includes(s.id));
+    mine.forEach(id => { if (!d.sections.some(s => s.id === id)) { const at = d.sections.findIndex(s => s.id === 'contact'); d.sections.splice(at < 0 ? d.sections.length : at, 0, { id, show: true }); } });
     ids.forEach((id, k) => { if (d.sections.some(s => s.id === id)) return; const before = ids[k - 1], at = d.sections.findIndex(s => s.id === before); d.sections.splice(at < 0 ? d.sections.length : at + 1, 0, { id, show: true }); });
     return d;
   }
