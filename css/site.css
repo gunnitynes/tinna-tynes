@@ -540,7 +540,8 @@ button.pill:hover { background: var(--paper); color: var(--ink); }
 }
 
 /* ── link preview + skip ── */
-.hero__mid { display: inline-flex; align-items: center; gap: 18px; justify-self: center; }
+.hero__mid { display: none; align-items: center; gap: 18px; justify-self: center; }
+body.show-hint .hero__mid { display: inline-flex; }
 .hero__skip { background: none; border: 0; padding: 6px 0; color: var(--dim); font-size: 11px; letter-spacing: .16em; text-transform: uppercase; cursor: pointer; border-bottom: 1px solid var(--rule); transition: color .3s, border-color .3s; }
 .hero__skip:hover { color: var(--paper); border-color: var(--accent); }
 .hero__skip i { font-style: normal; color: var(--accent); }

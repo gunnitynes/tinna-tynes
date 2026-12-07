@@ -241,6 +241,7 @@
         text('hero.place', 'Staður', { placeholder: 'Reykjavík' }),
         area('hero.line', 'Línan þín (birtist orð fyrir orð)', { rows: 3, hint: 'Hvert orð hangir eitt og sér á leiðinni, til skiptis vinstra og hægra megin. Settu *stjörnur* utan um orð til að lita það og stækka. 8–16 orð er fallegast; fleiri orð = lengra ferðalag.' })),
       group('Orðin í veggjunum og borðanum', marqueeField()),
+      group('Leiðbeining', flag('hero.hint', 'Sýna „Skrunaðu ↓ eða smelltu“ og „Sleppa“', { hint: 'Litlu orðin neðst á opnuninni: vísbending um að skruna, og hnappur sem stekkur beint á Um mig.' })),
       group('Jólakveðjan', h('p', { class: 'hint', style: { margin: '0 0 10px' } }, 'Sést bara á slóðinni tinnatynes.com/jol, áður en síðan opnast. *Stjörnur* lita orð.'),
         text('gift.date', 'Dagsetning', { placeholder: '24 · 12 · 2026' }), text('gift.line', 'Kveðjan', { big: true }), area('gift.sub', 'Undir', { rows: 2 }), text('gift.from', 'Frá', { placeholder: 't.d. Gunnar' })),
       group('Opnunin', toggle('loader.show', 'Sýna talninguna áður en síðan opnast', { hint: 'Talning upp í 100 sem fylgir því sem síðan er búin að hlaða, svo fer tjaldið frá. Slökktu ef þú vilt að síðan opnist beint.' }), text('loader.line', 'Texti meðan talið er')),
@@ -380,7 +381,7 @@
         h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 14px' } },
           text('booking.from', 'Fyrsti tími', { type: 'time' }), text('booking.to', 'Síðasti tími endar', { type: 'time' }),
           text('booking.minutes', 'Lengd (mín)', { type: 'number' }), text('booking.gap', 'Bil við aðra viðburði (mín)', { type: 'number' }),
-          text('booking.notice', 'Fyrirvari (klst)', { type: 'number' }), text('booking.ahead', 'Hversu langt fram (dagar)', { type: 'number' })),
+          text('booking.notice', 'Fyrirvari (klst)', { type: 'number' }), text('booking.ahead', 'Hversu langt fram (dagar)', { type: 'number', hint: 'Mest 400. 390 dagar er rúmt ár.' })),
         text('booking.title', 'Heiti viðburðarins í dagatalinu'),
         toggle('booking.meet', 'Google Meet-hlekkur í boðinu'),
         text('booking.url', 'Varaleið: slóð á bókunarsíðu Google', { type: 'url', placeholder: 'https://calendar.google.com/calendar/appointments/schedules/…', hint: 'Löng slóð = bókunarsíðan birtist inni á vefnum. Stutt slóð (calendar.app.google/…) = hnappur sem opnar hana.' }),
@@ -964,7 +965,7 @@
     if (!Array.isArray(d.hero.marquee)) d.hero.marquee = [d.hero.role, 'Skrif', 'Leikstjórn', 'Búningar', 'Sviðslistir'].filter(Boolean);
     d.google = d.google || { script: '' };
     d.events = d.events || { heading: 'Á *döfinni*', text: '', empty: 'Ekkert á dagskrá í augnablikinu.' };
-    d.booking = { heading: 'Bókaðu *tíma*', text: '', url: '', button: 'Bóka tíma', own: true, title: 'Spjall', minutes: 30, days: [1, 2, 3, 4, 5], from: '10:00', to: '16:00', gap: 15, notice: 24, ahead: 28, meet: true, ...(d.booking || {}) };
+    d.booking = { heading: 'Bókaðu *tíma*', text: '', url: '', button: 'Bóka tíma', own: true, title: 'Spjall', minutes: 30, days: [1, 2, 3, 4, 5], from: '10:00', to: '16:00', gap: 15, notice: 24, ahead: 390, meet: true, ...(d.booking || {}) };
     d.reviews = d.reviews || { cue: '', heading: 'Umsagnir', intro: '', items: [] };
     const ids = ['about', 'work', 'reviews', 'events', 'gallery', 'booking', 'quote', 'contact'];
     d.sections = (d.sections || []).filter(s => ids.includes(s.id));

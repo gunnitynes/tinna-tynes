@@ -42,7 +42,8 @@
       "Directing",
       "Costumes",
       "Performing arts"
-    ]
+    ],
+    "hint": false
   },
   "sections": [
     {
@@ -266,7 +267,7 @@
     "to": "16:00",
     "gap": 15,
     "notice": 24,
-    "ahead": 28,
+    "ahead": 390,
     "meet": true,
     "heading_en": "Book a *time*",
     "text_en": "A chat about a project, a collaboration or an idea. Pick a time that suits you; it goes straight into my calendar.",

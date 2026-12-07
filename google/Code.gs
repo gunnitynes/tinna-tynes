@@ -179,7 +179,7 @@ function rules_() {
   const days = (Array.isArray(b.days) ? b.days : [1, 2, 3, 4, 5]).map(Number).filter(x => x >= 0 && x <= 6);
   return {
     on: b.own !== false, days, from: hm(b.from, 600), to: hm(b.to, 960),
-    minutes: n(b.minutes, 10, 240, 30), gap: n(b.gap, 0, 120, 15), notice: n(b.notice, 0, 24 * 21, 24), ahead: n(b.ahead, 1, 90, 28),
+    minutes: n(b.minutes, 10, 240, 30), gap: n(b.gap, 0, 120, 15), notice: n(b.notice, 0, 24 * 21, 24), ahead: n(b.ahead, 1, 400, 28),
     meet: b.meet !== false, title: String(b.title || 'Spjall').slice(0, 80),
   };
 }
@@ -188,16 +188,20 @@ function busy_(from, to) {
   const items = [{ id: 'primary' }];
   const shows = CalendarApp.getCalendarsByName(CONFIG.calendarName)[0];
   if (shows) items.push({ id: shows.getId() });
-  const r = Calendar.Freebusy.query({ timeMin: from.toISOString(), timeMax: to.toISOString(), items });
-  const out = [];
-  Object.keys(r.calendars || {}).forEach(k => (r.calendars[k].busy || []).forEach(b => out.push([new Date(b.start).getTime(), new Date(b.end).getTime()])));
+  // asked in pieces of 60 days: a year ahead is more than one free/busy question may cover
+  const out = [], step = 60 * 864e5;
+  for (let t = from.getTime(); t < to.getTime(); t += step) {
+    const r = Calendar.Freebusy.query({ timeMin: new Date(t).toISOString(), timeMax: new Date(Math.min(t + step, to.getTime())).toISOString(), items });
+    Object.keys(r.calendars || {}).forEach(k => (r.calendars[k].busy || []).forEach(b => out.push([new Date(b.start).getTime(), new Date(b.end).getTime()])));
+  }
   return out;
 }
 function slots_(useCache) {
   const cache = CacheService.getScriptCache();
   if (useCache) { const hit = cache.get('slots'); if (hit) return JSON.parse(hit); }
   const R = rules_();
-  const out = { ok: true, on: R.on, minutes: R.minutes, meet: R.meet, title: R.title, tz: CONFIG.tz, slots: [] };
+  // days: [["2027-01-04", [600, 630, …]], …] — minutes after midnight (Iceland = UTC); short enough to cache a year of them
+  const out = { ok: true, on: R.on, minutes: R.minutes, meet: R.meet, title: R.title, tz: CONFIG.tz, days: [] };
   if (R.on && R.days.length) {
     const now = Date.now(), first = now + R.notice * 36e5;
     const t0 = new Date(); const day0 = Date.UTC(t0.getUTCFullYear(), t0.getUTCMonth(), t0.getUTCDate());   // Iceland is UTC
@@ -206,12 +210,14 @@ function slots_(useCache) {
     for (let k = 0; k <= R.ahead; k++) {
       const day = day0 + k * 864e5;
       if (R.days.indexOf(new Date(day).getUTCDay()) < 0) continue;
+      const free = [];
       for (let m = R.from; m + R.minutes <= R.to; m += R.minutes) {
         const s = day + m * 6e4, e = s + len;
         if (s < first) continue;
         if (busy.some(b => s - gap < b[1] && e + gap > b[0])) continue;
-        out.slots.push(new Date(s).toISOString());
+        free.push(m);
       }
+      if (free.length) out.days.push([new Date(day).toISOString().slice(0, 10), free]);
     }
   }
   cache.put('slots', JSON.stringify(out), 60);
@@ -235,7 +241,9 @@ function book_(d) {
   lock.waitLock(15000);
   try {
     const free = slots_(false);                       // fresh: someone may have just taken it
-    if (free.slots.indexOf(iso) < 0) return { ok: false, error: 'taken' };
+    const t = new Date(iso), key = iso.slice(0, 10), mins = t.getUTCHours() * 60 + t.getUTCMinutes();
+    const open = free.days.some(x => x[0] === key && x[1].indexOf(mins) >= 0) && t.getUTCSeconds() === 0;
+    if (!open) return { ok: false, error: 'taken' };
     const R = rules_(), end = new Date(start.getTime() + R.minutes * 6e4);
     const ev = {
       summary: R.title,

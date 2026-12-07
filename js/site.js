@@ -236,6 +236,7 @@
   function staticWords(d) {
     const set = (sel, is, en, attr) => { const el = $(sel); if (!el) return; const v = T(is, en); attr ? el.setAttribute(attr, v) : (el.textContent = v); };
     set('.hero__hint', 'Skrunaðu ↓ eða smelltu', 'Scroll ↓ or click');
+    document.body.classList.toggle('show-hint', (d.hero || {}).hint === true);
     const sk = $('#skip'); if (sk) sk.firstChild.data = T('Sleppa ', 'Skip ');
     const go = $('.hero__foot .hero__go span'); if (go) go.textContent = String((d.contact || {}).heading || T('Hafðu samband', 'Get in touch')).replace(/\*/g, '');
     set('.bar__mark', 'Efst á síðu', 'Top of page', 'aria-label');
@@ -682,7 +683,8 @@
     const load = () => fetch(src + '?a=slots').then(r => r.json()).then(j => { if (!j || !j.ok) throw 0; S = j; draw(); }).catch(fail);
     function draw() {
       const by = {};
-      S.slots.forEach(x => { const d = new Date(x); (by[dayKey(d)] = by[dayKey(d)] || []).push(d); });
+      if (Array.isArray(S.days)) S.days.forEach(([k, ms]) => { by[k] = ms.map(m => new Date(Date.parse(k + 'T00:00:00Z') + m * 6e4)); });
+      else (S.slots || []).forEach(x => { const d = new Date(x); (by[dayKey(d)] = by[dayKey(d)] || []).push(d); });
       const keys = Object.keys(by).sort();
       if (!S.on || !keys.length) {
         box.innerHTML = `<div class="bk__empty"><p>${T('Engir lausir tímar næstu vikurnar.', 'No open times in the coming weeks.')}</p><a class="hero__go" href="#contact" data-link><span>${T('Sendu mér frekar línu', 'Send me a line instead')}</span><i>→</i></a></div>`;
@@ -870,8 +872,9 @@
       // on a phone the text is only a few lines tall, so the same reading would be over in one flick:
       // there the whole section is the trigger, and the words come in over most of a screen and a half of scrolling
       const readIn = (el, st) => gsap.fromTo($$('.word', el), { opacity: 0, z: -260, rotateX: 50, transformPerspective: 700 }, { opacity: 1, z: 0, rotateX: 0, stagger: .1, ease: 'none', scrollTrigger: { scrub: true, ...st } });
-      mm.add('(min-width: 861px)', () => $$('[data-read]').forEach(el => readIn(el, { trigger: el, start: 'top 62%', end: 'bottom 28%' })));
-      mm.add('(max-width: 860px)', () => $$('[data-read]').forEach(el => { const sec = el.closest('.quote') || el; readIn(el, { trigger: sec, start: sec === el ? 'top 88%' : 'top 70%', end: sec === el ? 'bottom 30%' : 'bottom 75%' }); }));
+      // finished while the whole text is still on the screen (it used to end with the text half gone)
+      mm.add('(min-width: 861px)', () => $$('[data-read]').forEach(el => readIn(el, { trigger: el, start: 'top 92%', end: 'bottom 64%' })));
+      mm.add('(max-width: 860px)', () => $$('[data-read]').forEach(el => { const sec = el.closest('.quote') || el; readIn(el, { trigger: sec === el ? el : $('.quote__text', sec) || el, start: 'top 92%', end: 'bottom 66%' }); }));
 
       // past the opening, the bar sits on its own black ground, so the menu never runs into the page's words
       const bar = $('.bar');
