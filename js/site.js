@@ -200,7 +200,7 @@
     journey = window.Journey && !REDUCED ? window.Journey.build($('#journey'), { first: h.first || '', last: h.last || '', meta: [h.role, h.place].filter(Boolean).join('  /  '), words, tags, gate,
       snap: () => LANDING ? snapSection($('.sec--landing'), $('.hero')) : null, onLand }) : null;
     // no WebGL: the name, plainly
-    if (!journey) $('#journey').innerHTML = `<div class="j-flat"><span>${esc(h.first || '')}</span><em>${esc(h.last || '')}</em>${REDUCED && h.line ? `<p class="j-flat__line">${rich(h.line)}</p>` : ''}</div>`;
+    if (!journey) $('#journey').innerHTML = `<div class="j-flat"><span>${esc(h.first || '')}</span><em>${esc(h.last || '')}</em>${h.line ? `<p class="j-flat__line">${rich(h.line)}</p>` : ''}</div>`;
 
     // sections in the chosen order
     const chap = id => /^k-/.test(id) ? (d.chapters || []).find(c => c && c.id === id && shown(c)) : null;
@@ -1287,38 +1287,40 @@
     });
   }
 
+  // the page is up at once; only the bar and the line under the name settle in. No loader: nothing waits.
   function intro() {
-    const body = document.body;
-    const reveal = (fast) => {
-      body.classList.remove('is-loading');
-      if (lenis) lenis.start();
-      if (!hasGsap || REDUCED) return;   // calm: the page is simply there
-      const tl = gsap.timeline();
-      tl.from('#journey', { opacity: 0, scale: 1.25, duration: 2.4, ease: 'expo.out' }, fast ? 0 : .05)
-        .from('.hero__foot > *, .bar', { y: 24, opacity: 0, duration: 1, ease: 'power3.out', stagger: .08 }, '-=1.4');
-    };
-    // the count has been running since the first paint (index.html); it opens when it reaches 100
-    const L = window.TT_LOAD;
-    const show = L && (DATA.loader || {}).show !== false && !REDUCED && !PREVIEW && hasGsap;
-    if (!show) { if (L) L.stop = true; $('#loader').style.display = 'none'; document.documentElement.classList.remove('has-loader'); if (lenis) lenis.stop(); gift().then(() => { if (lenis) lenis.start(); reveal(true); }); return; }
+    document.body.classList.remove('is-loading');
     if (lenis) lenis.stop();
-    $('#loaderLine').textContent = (DATA.loader || {}).line || '';
-    const out = $('#count');
-    gift().then(() => new Promise(res => { const wait = () => (L.shown >= 100 ? res() : setTimeout(wait, 60)); wait(); })).then(() => {
-      L.stop = true; out.textContent = '100';
-      $('.loader__cue').innerHTML = '<b>Q1</b> — GO';
-      // the count reaches 100, then the dark lifts off the page: a plain fade
-      const tl = gsap.timeline({ delay: .12, onComplete: () => { $('#loader').style.display = 'none'; } });
-      tl.to('.loader__inner', { opacity: 0, duration: .45, ease: 'power2.in' })
-        .add(() => reveal(false), '-=.05')
-        .to('#loader', { opacity: 0, duration: 1.2, ease: 'power2.inOut' }, '<');
-    });
+    gift().then(() => { if (lenis) lenis.start(); });
+    if (!hasGsap || REDUCED || PREVIEW) return;
+    gsap.from('.hero__foot > *, .bar', { y: 16, opacity: 0, duration: .9, ease: 'power3.out', stagger: .06 });
+  }
+
+  /* the corridor (three.js, the heaviest part of the site) is fetched only after the page is up.
+     When it is ready, and the visitor is still at the opening, the page is drawn again with it, and
+     the corridor fades in over the name. Anyone who has already scrolled on keeps the plain opening. */
+  let RAW = null, JOURNEY_ASKED = false;
+  function loadJourney() {
+    if (REDUCED || JOURNEY_ASKED || window.Journey) return; JOURNEY_ASKED = true;
+    const url = new URL('journey.js' + new URL(import.meta.url).search, import.meta.url).href;
+    import(url).then(() => {
+      if (!window.Journey || !RAW) return;
+      if (scrollY > innerHeight * .25 || document.querySelector('.vb.on, .lb.on, .sheet.on, html.has-gift')) return;
+      const hero = $('.hero'), flat = $('#journey .j-flat');
+      const veil = flat ? flat.cloneNode(true) : null;
+      if (veil) { veil.classList.add('j-veil'); hero.append(veil); }
+      boot(RAW);
+      if (journey) journey.size();
+      if (hasGsap) gsap.fromTo('#journey', { opacity: 0, scale: 1.06 }, { opacity: 1, scale: 1, duration: 1.8, ease: 'power2.out' });
+      if (veil) requestAnimationFrame(() => requestAnimationFrame(() => { veil.classList.add('out'); setTimeout(() => veil.remove(), 1600); }));
+    }).catch(e => console.warn('corridor', e));
   }
 
   const loaded = (k, w) => { if (window.TT_LOAD) TT_LOAD.done(k, w); };
 
   /* ── boot ───────────────────────────────────────────── */
   function boot(d) {
+    RAW = d;
     if (ctx) { ctx.revert(); ctx = null; }
     render(d);
     loadEvents(); lazyFrames(); audioPlayers(); calmSwitch(); contactForm(); booking(); cvButton(); showNight(); notifyForm();
@@ -1333,7 +1335,9 @@
       // the journey paints its words into textures, so repaint once the real fonts are in
       const faces = [...((DATA.theme || {}).type === 'grotesk' ? ['400 100px "Space Grotesk"'] : []),'400 100px "Cormorant"', 'italic 400 100px "Cormorant"', '400 100px "Instrument Serif"', 'italic 400 100px "Instrument Serif"', '400 100px "JetBrains Mono"', '500 40px "JetBrains Mono"'];
       (document.fonts ? Promise.all(faces.map(f => document.fonts.load(f, 'Ððabc'))).then(() => document.fonts.ready) : Promise.resolve()).then(() => { if (journey) journey.size(); ScrollTrigger.refresh(); loaded('type', 10); });
-      animate(); loaded('scene', 17); intro();
+      animate(); intro();
+      // the page is drawn: now fetch the corridor (in the admin's preview too, so she sees the real thing)
+      requestAnimationFrame(() => setTimeout(loadJourney, 60));
       // one visit, counted by her own script: no cookies, nothing that names the visitor
       if (!PREVIEW && window.TTC) TTC.count(scriptUrl(DATA), document.documentElement.classList.contains('has-gift') ? '/jol' : '/');
       // once the opening is up and the browser is idle: keep the heavy parts for the next visit (sw.js)
@@ -1346,7 +1350,6 @@
 
   if (PREVIEW) {
     // the admin sends drafts; we re-render in place and keep the scroll position
-    $('#loader').style.display = 'none';
     addEventListener('message', e => {
       if (e.origin !== location.origin || !e.data || e.data.type !== "tt:draft" || !e.data.data) return;
       const y = scrollY, focus = e.data.focus;
@@ -1368,7 +1371,7 @@
     parent.postMessage({ type: 'tt:ready' }, location.origin);
   } else {
     (window.TT_DATA || fetch('data/site.json', { cache: 'no-store' }).then(r => r.json())).then(d => { loaded('data', 15); return d; }).then(drivePhotos).then(boot).catch(err => {
-      document.body.classList.remove('is-loading'); $('#loader').style.display = 'none'; if (window.TT_LOAD) TT_LOAD.stop = true;
+      document.body.classList.remove('is-loading');
       console.error(err);
     });
   }

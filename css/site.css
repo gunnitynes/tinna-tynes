@@ -684,7 +684,12 @@ html.has-gift .gift { display: grid; }
 .aud__t { color: var(--dim); min-width: 4.5ch; text-align: right; }
 
 /* the calm opening: the name and her line, still */
-.calm .j-flat { font-size: clamp(72px, 14.5vw, 230px); }
+.j-flat { font-size: clamp(72px, 14.5vw, 230px); }
+.j-veil { z-index: 2; pointer-events: none; transition: opacity 1.4s ease; }
+.j-veil.out { opacity: 0; }
+html:not(.calm) .j-flat__line { animation: jLine 1s .1s cubic-bezier(.2, .7, .1, 1) both; }
+.j-veil .j-flat__line { animation: none; }
+@keyframes jLine { from { opacity: 0; transform: translateY(14px); } }
 .j-flat > em { padding-right: .1em; }
 .j-flat__line { margin: .6em 0 0; max-width: 30ch; font: 400 clamp(20px, 2vw, 30px)/1.25 var(--display); letter-spacing: 0; color: color-mix(in srgb, var(--paper) 80%, transparent); }
 .j-flat__line em { color: var(--accent); }

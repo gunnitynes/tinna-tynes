@@ -255,7 +255,6 @@
         area('hero.line', 'Línan þín (birtist orð fyrir orð)', { rows: 3, hint: 'Hvert orð hangir eitt og sér á leiðinni, til skiptis vinstra og hægra megin. Settu *stjörnur* utan um orð til að lita það og stækka. 8–16 orð er fallegast; fleiri orð = lengra ferðalag.' })),
       group('Orðin í veggjunum og borðanum', marqueeField()),
       group('Leiðbeining', flag('hero.hint', 'Sýna „Skrunaðu ↓ eða smelltu“ og „Sleppa“', { hint: 'Litlu orðin neðst á opnuninni: vísbending um að skruna, og hnappur sem stekkur beint á Um mig.' })),
-      group('Opnunin', toggle('loader.show', 'Sýna talninguna áður en síðan opnast', { hint: 'Talning upp í 100 sem fylgir því sem síðan er búin að hlaða, svo fer tjaldið frá. Slökktu ef þú vilt að síðan opnist beint.' }), text('loader.line', 'Texti meðan talið er')),
     ],
     about: () => [
       h('h2', {}, 'Um mig'), h('p', { class: 'lede' }, 'Settu *stjörnur* utan um orð til að skáletra þau í lit.'),
