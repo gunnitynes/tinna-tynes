@@ -17,8 +17,8 @@
     "grain": true
   },
   "loader": {
-    "show": true,
-    "line": "Ljósin slökkt. Tjaldið upp.",
+    "show": false,
+    "line": "Augnarblik...",
     "line_en": "House lights down. Curtain up."
   },
   "hero": {
@@ -211,7 +211,8 @@
     "cue": "Q3",
     "heading": "Myndir",
     "items": [],
-    "heading_en": "Photos"
+    "heading_en": "Photos",
+    "layout": "run"
   },
   "quote": {
     "text": "Leikhús er staður þar sem allir í salnum ákveða að trúa sama hlutnum í klukkutíma.",
@@ -248,7 +249,6 @@
     "empty_en": "Nothing scheduled right now, but that will change."
   },
   "booking": {
-    "cue": "Q",
     "heading": "Bókaðu *tíma*",
     "text": "Spjall um verkefni, samstarf eða hugmynd. Veldu tíma sem hentar, hann fer beint í dagatalið mitt.",
     "url": "https://calendar.google.com/calendar/appointments/schedules/AcZssZ3rJ3q-3Y5VDKzN4JMQ1OJDthIGMYRL7Uowv0WTxxv1VRd75LCejWaMSL23rmbBeD5T7U-mjYM9?gv=true",
@@ -269,6 +269,7 @@
     "notice": 24,
     "ahead": 390,
     "meet": true,
+    "cue": "Q",
     "heading_en": "Book a *time*",
     "text_en": "A chat about a project, a collaboration or an idea. Pick a time that suits you; it goes straight into my calendar.",
     "button_en": "Book a time"
