@@ -202,7 +202,8 @@
     // no WebGL: the name, plainly
     NAME_H = h;
     // waiting for the corridor: her name drawn exactly where the corridor will hold it, so it arrives around the name unnoticed
-    if (!journey) $('#journey').innerHTML = !REDUCED && !window.Journey && !JFAIL ? '<canvas class="j-name"></canvas>' : flatHtml(h);
+    // (the canvas drawn by the page itself is kept, so there is never a frame without the name)
+    if (!journey) { if (!REDUCED && !window.Journey && !JFAIL) { if (!$('#journey > .j-name')) $('#journey').innerHTML = '<canvas class="j-name"></canvas>'; } else $('#journey').innerHTML = flatHtml(h); }
     drawName();
 
     // sections in the chosen order
@@ -1307,30 +1308,8 @@
   /* her name as the corridor's camera sees it at the start (same numbers as journey.js: the name
      hangs 430 and 470 ahead, 150 units tall, lens 72° or 84° on tall screens, a breath of fog) */
   function drawName() {
-    const cv = $('#journey .j-name'); if (!cv || !NAME_H) return;
-    const W = cv.parentNode.clientWidth || innerWidth, H = cv.parentNode.clientHeight || innerHeight, r = Math.min(devicePixelRatio || 1, 2);
-    cv.width = Math.round(W * r); cv.height = Math.round(H * r);
-    const x = cv.getContext('2d'); x.scale(r, r);
-    const st = getComputedStyle(document.body), root = getComputedStyle(document.documentElement);
-    const v = (n, dflt) => (st.getPropertyValue(n) || root.getPropertyValue(n) || dflt).trim();
-    const ink = v('--ink', '#0c0a09'), paper = v('--paper', '#efe7dc'), accent = v('--accent', '#ff5a36'), display = v('--display', '"Instrument Serif", serif');
-    const A = 300, FS = 220, PAD = FS * .25, CH = Math.ceil(FS * 1.25), HW = 150;
-    const tanH = Math.tan((W / H < .8 ? 84 : 72) * Math.PI / 360);
-    const rgb = c => { const t = document.createElement('i'); t.style.color = c; document.body.append(t); const m = getComputedStyle(t).color.match(/[\d.]+/g).map(Number); t.remove(); return m; };
-    const lin = c => { c /= 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; }, srgb = c => 255 * (c <= .0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - .055);
-    const fogged = (col, d) => { const t = Math.min(1, Math.max(0, (d - 260) / 2040)), f = t * t * (3 - 2 * t), a = rgb(col), b = rgb(ink); return `rgb(${[0, 1, 2].map(i => Math.round(srgb(lin(a[i]) * (1 - f) + lin(b[i]) * f))).join(',')})`; };
-    for (const s of [{ t: NAME_H.first, x: -.36 * A, y: .2 * A, d: 430, right: false, lean: false }, { t: NAME_H.last, x: .36 * A, y: -.24 * A, d: 470, right: true, lean: true }]) {
-      if (!s.t) continue;
-      const font = sz => `${s.lean ? 'italic ' : ''}400 ${sz}px ${display}`;
-      x.font = font(FS); const cw = Math.max(4, Math.ceil(x.measureText(s.t).width + PAD * 2)), u = HW / CH;   // world units per texture pixel
-      const k = (H / 2) / (s.d * tanH);                                                                        // screen px per world unit at that distance
-      const left = s.right ? s.x - cw * u + 2 * PAD * u : s.x;                                                // where the letters start, in the world
-      const fr = Math.min(1, Math.max(0, (880 - s.d) / 470));
-      x.globalAlpha = fr * fr * (3 - 2 * fr);
-      x.fillStyle = fogged(s.lean ? accent : paper, s.d);
-      x.font = font(FS * u * k); x.textBaseline = 'middle';
-      x.fillText(s.t, W / 2 + left * k, H / 2 - (s.y - .02 * HW) * k);
-    }
+    const cv = $('#journey .j-name'); if (!cv || !NAME_H || !window.TTName) return;
+    TTName(cv, NAME_H.first, NAME_H.last);
   }
   function loadJourney() {
     if (REDUCED || JOURNEY_ASKED || window.Journey) return; JOURNEY_ASKED = true;
