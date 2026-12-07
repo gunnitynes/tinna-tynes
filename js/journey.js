@@ -318,7 +318,7 @@ function build(root, o) {
     const gd = gateD + z;                           // how far the page is
     // the page grows slowly out of the dark over the whole end of the corridor, and the light sinks as it comes
     const sn = clamp((2600 - gd) / Math.max(1, 2600 - fill - 60)), seen = sn * sn * (3 - 2 * sn);
-    const lo = clamp((gd - fill - 80) / Math.max(1, 2500 - fill)), lightOut = lo * lo * (3 - 2 * lo);
+    const lo = clamp((gd - fill - 40) / Math.max(1, 1700 - fill)), lightOut = lo * lo * (3 - 2 * lo);   // full until ~1700 away, out just before the page fills the screen
     for (const it of items) {
       if (it.light) {
         it.m.position.set(0, 0, Math.max(z - 2700, -gateD - 900)); it.m.material.opacity = lightOut * clamp((-z - 180) / 440); it.m.visible = it.m.material.opacity > .002;

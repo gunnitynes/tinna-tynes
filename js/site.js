@@ -32,6 +32,9 @@
     link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 17 17 7M8 7h9v9"/></svg>',
   };
   const iconFor = (label, url) => { const s = (label + ' ' + url).toLowerCase(); return s.includes('instagram') ? ICONS.instagram : s.includes('tiktok') ? ICONS.tiktok : ICONS.link; };
+  // the email address, scrambled (reversed, then base64) so it never sits in the page as text
+  const mailKey = e => { try { return btoa(unescape(encodeURIComponent(String(e || '').split('').reverse().join('')))); } catch { return ''; } };
+  const mailOf = k => { try { return decodeURIComponent(escape(atob(k))).split('').reverse().join(''); } catch { return ''; } };
   const usableUrl = u => { try { const x = new URL(u); return x.pathname.replace(/\/+$/, '').length > 0 || x.search; } catch { return false; } };
 
   /* ── Google ───────────────────────────────────────────
@@ -238,7 +241,7 @@
     $('#sheetNav').innerHTML = navItems.map(it => `<a href="#${it.id}" data-link data-nav="${it.id}">${plain(it.label)}</a>`).join('') + calmBtn;
 
     const c = d.contact || {};
-    const footLinks = [c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : '', ...(c.links || []).filter(l => l.label && usableUrl(l.url)).map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`)];
+    const footLinks = [c.email ? `<a href="#contact" data-mail="${mailKey(c.email)}">${T('Tölvupóstur', 'Email')}</a>` : '', ...(c.links || []).filter(l => l.label && usableUrl(l.url)).map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`)];
     $('#footLinks').innerHTML = footLinks.filter(Boolean).join('') + calmBtn;
     $('#footName').textContent = fullName;
     $('#year').textContent = new Date().getFullYear();
@@ -428,12 +431,12 @@
     contact(c) {
       const links = (c.links || []).filter(l => l.label && usableUrl(l.url));
       const pills = [
-        c.email ? `<button class="pill" data-copy="${esc(c.email)}">${ICONS.mail} ${T('Afrita netfang', 'Copy email')}</button>` : '',
+        c.email ? `<button class="pill" data-copy-mail="${mailKey(c.email)}">${ICONS.mail} ${T('Afrita netfang', 'Copy email')}</button>` : '',
         c.phone ? `<a class="pill" href="tel:${esc(c.phone.replace(/\s/g, ''))}">${ICONS.phone} ${esc(c.phone)}</a>` : '',
         ...links.map(l => `<a class="pill" href="${esc(l.url)}" target="_blank" rel="noopener">${iconFor(l.label, l.url)} ${esc(l.label)}</a>`),
       ].join('');
       // the heading is the link: write to her, or else open her first profile
-      const go = c.email ? { href: `mailto:${c.email}`, show: c.email, ext: false }
+      const go = c.email ? { href: '#contact', mail: mailKey(c.email), show: T('Senda tölvupóst', 'Send an email'), ext: false }
         : links[0] ? { href: links[0].url, show: links[0].url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''), ext: true } : null;
       const head = `<h2 class="h2" data-split>${rich(c.heading || '')}</h2>`;
       const formOn = c.form !== false && scriptUrl(DATA);
@@ -448,7 +451,7 @@
       return `<section class="sec contact" id="contact" data-sec>
         ${cueHtml(c, 'Q4')}
         ${c.text ? `<p class="contact__text" data-fade>${esc(c.text)}</p>` : ''}
-        ${go ? `<a class="contact__link" href="${esc(go.href)}"${go.ext ? ' target="_blank" rel="noopener"' : ''}>
+        ${go ? `<a class="contact__link" href="${esc(go.href)}"${go.mail ? ` data-mail="${go.mail}"` : ''}${go.ext ? ' target="_blank" rel="noopener"' : ''}>
             ${head}<span class="contact__arrow" aria-hidden="true"><i>→</i></span>
             <span class="contact__addr mono">${esc(go.show)}</span>
           </a>` : head}
@@ -914,7 +917,7 @@
         f.reset(); msg.textContent = T('Takk! Skilaboðin eru komin til mín.', 'Thank you! Your message has reached me.'); msg.className = 'cform__msg mono is-ok';
       } catch (err) {
         const wait = err && err.message === 'wait';
-        msg.innerHTML = wait ? T('Bíddu aðeins áður en þú sendir aftur.', 'Wait a moment before sending again.') : `${T('Það tókst ekki að senda.', 'The message did not go through.')}${c.email ? ` ${T('Sendu frekar póst á', 'Email me instead at')} <a href="mailto:${esc(c.email)}">${esc(c.email)}</a>.` : ''}`;
+        msg.innerHTML = wait ? T('Bíddu aðeins áður en þú sendir aftur.', 'Wait a moment before sending again.') : `${T('Það tókst ekki að senda.', 'The message did not go through.')}${c.email ? ` <a href="#contact" data-mail="${mailKey(c.email)}">${T('Sendu frekar tölvupóst', 'Send an email instead')}</a>.` : ''}`;
         msg.className = 'cform__msg mono is-err';
       }
       btn.disabled = false;
@@ -1177,10 +1180,15 @@
   const throughWords = y => !!(journey && HERO_ST && LANDING && Math.min(scrollY, y) < HERO_ST.end - 2 && Math.abs(y - scrollY) > 40);
 
   function links() {
+    // a person about to use the address gets the real link (status bar, right-click "copy address", long-press)
+    const arm = e => { const a = e.target.closest && e.target.closest('a[data-mail]'); if (a && !a.href.startsWith('mailto:')) a.href = 'mailto:' + mailOf(a.dataset.mail); };
+    ['pointerover', 'focusin', 'touchstart'].forEach(ev => document.addEventListener(ev, arm, { passive: true }));
     document.addEventListener('click', e => {
-      const cp = e.target.closest('[data-copy]');
+      const ml = e.target.closest('a[data-mail]');
+      if (ml) { e.preventDefault(); location.href = 'mailto:' + mailOf(ml.dataset.mail); return; }
+      const cp = e.target.closest('[data-copy], [data-copy-mail]');
       if (cp) {
-        navigator.clipboard && navigator.clipboard.writeText(cp.dataset.copy);
+        navigator.clipboard && navigator.clipboard.writeText(cp.dataset.copyMail ? mailOf(cp.dataset.copyMail) : cp.dataset.copy);
         let t = $('.copied'); if (!t) { t = document.createElement('div'); t.className = 'copied mono'; document.body.appendChild(t); }
         t.textContent = T('Netfang afritað', 'Email copied'); t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 1800);
         return;
