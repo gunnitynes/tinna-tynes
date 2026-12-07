@@ -33,6 +33,8 @@
  *   POST {a:'hit'}   → one visit: page, the site that sent them, phone/computer, language. No cookies,
  *                      no address, nothing that names the visitor (tab "Heimsóknir").
  *   GET  ?a=stats    → totals of the last 30 days for the admin (no single visit, no addresses).
+ *   GET  ?a=past     → shows that have ended (last four years), one line per title: how many nights,
+ *                      first and last, where. The admin offers each one as a new line in Verk.
  *
  * Run `setupExtras` once to create the photo folder, the CV doc and a sample show (all samples,
  * named as such, for her to replace). Run `setupProgramme` once for the guestbook and the
@@ -88,6 +90,7 @@ function doGet(e) {
   if (a === 'unsub') return unsubscribe_(e.parameter.k);
   if (a === 'stats') { try { return json_(stats_()); } catch (err) { return json_({ ok: false, error: String(err.message || err) }); } }
   if (a === 'slots') { try { return json_(slots_(true)); } catch (err) { return json_({ ok: false, error: String(err.message || err) }); } }
+  if (a === 'past') { try { return json_(past_()); } catch (err) { return json_({ ok: false, error: String(err.message || err) }); } }
   if (a !== 'events') return json_({ ok: false, error: 'unknown' });
 
   const cache = CacheService.getScriptCache();
@@ -735,6 +738,32 @@ function stats_() {
 }
 
 /* ---------- helpers ---------- */
+/* ---------- shows that have ended: offered to the admin as works ---------- */
+function past_() {
+  const cache = CacheService.getScriptCache(), hit = cache.get('past');
+  if (hit) return JSON.parse(hit);
+  const cal = calendar_(), now = new Date(), tz = Session.getScriptTimeZone();
+  const since = new Date(now.getTime() - 4 * 365 * 864e5);
+  const by = {};
+  cal.getEvents(since, now).forEach(ev => {
+    if (ev.getEndTime() > now) return;
+    const title = String(ev.getTitle() || '').trim(); if (!title) return;
+    const k = title.toLowerCase().replace(/\s+/g, ' ');
+    const day = Utilities.formatDate(ev.getStartTime(), tz, 'yyyy-MM-dd');
+    const g = by[k] = by[k] || { title: title, first: day, last: day, count: 0, places: {}, prog: '' };
+    g.count++; if (day < g.first) g.first = day; if (day > g.last) g.last = day;
+    const pl = String(ev.getLocation() || '').trim(); if (pl) g.places[pl] = (g.places[pl] || 0) + 1;
+    if (!g.prog) g.prog = progSafe_(ev);
+  });
+  const shows = Object.keys(by).map(k => {
+    const g = by[k], places = Object.keys(g.places).sort((a, b) => g.places[b] - g.places[a]);
+    return { title: g.title, first: g.first, last: g.last, count: g.count, place: places[0] || '', prog: g.prog };
+  }).sort((a, b) => (a.last < b.last ? 1 : -1)).slice(0, 80);
+  const out = { ok: true, shows: shows };
+  cache.put('past', JSON.stringify(out), 3600);
+  return out;
+}
+
 function calendar_() {
   const found = CalendarApp.getCalendarsByName(CONFIG.calendarName);
   if (found.length) return found[0];

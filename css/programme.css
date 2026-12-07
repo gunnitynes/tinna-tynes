@@ -120,3 +120,14 @@ button.pill, a.pill { background: transparent; color: var(--paper); }
 .pg-rev blockquote em { font-style: italic; color: var(--accent); }
 .pg-rev figcaption { margin-top: 14px; color: var(--dim); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; }
 .pg-rev figcaption a { color: var(--paper); }
+
+/* a work's own page (verk/): its buttons side by side, and the way to the works on either side */
+.pg-more--row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.pg-pager { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; border-top: 1px solid var(--rule); margin: 0 0 clamp(40px, 6vw, 90px); padding-top: 28px; }
+.pg-pager a { display: grid; gap: 10px; text-decoration: none; color: var(--paper); }
+.pg-pager__next { text-align: right; justify-items: end; }
+.pg-pager .mono { color: var(--dim); transition: color .3s; }
+.pg-pager b { font: 400 clamp(26px, 3.4vw, 52px)/1.05 var(--display); letter-spacing: var(--display-track); }
+.pg-pager b em { font-style: italic; color: var(--accent); }
+.pg-pager a:hover .mono { color: var(--accent); }
+@media (max-width: 760px) { .pg-pager { grid-template-columns: 1fr; } .pg-pager__next { text-align: left; justify-items: start; } }

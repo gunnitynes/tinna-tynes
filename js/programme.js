@@ -1,10 +1,13 @@
 /* Tinna Tynes — a programme (leikskrá) for one work: leikskra/?v=slug
+   The same file draws a work's own page, verk/?v=slug (from the Verk list on the site): the work
+   itself — her words about it, video, photos, reviews, credits — and the next show, without the guestbook.
    Everything comes from data/site.json → work.items[].programme; the next performance and the
    guestbook come from her Google script. ?preview = admin live preview (drafts by postMessage).
    The audience reaches it from a QR code in the theatre, or from the site. */
 (() => {
   const Q = new URLSearchParams(location.search);
   const PREVIEW = Q.has('preview');
+  const WORKMODE = /\/verk\/(index\.html)?$/.test(location.pathname);
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -44,10 +47,11 @@
     LANG = FORCE_LANG || (window.TTC ? TTC.pickLang(d) : 'is');
     if (window.TTC) d = TTC.localize(d, LANG);
     document.documentElement.lang = LANG;
-    $('#homeFoot').textContent = T('← Á vefinn', '← To the site'); $('.pg-bar .mono').textContent = T('Leikskrá', 'Programme');
+    $('#homeFoot').textContent = T('← Á vefinn', '← To the site'); $('.pg-bar .mono').textContent = WORKMODE ? T('Verk', 'Work') : T('Leikskrá', 'Programme');
     DATA = d; theme(d);
     const h = d.hero || {}, name = `${h.first || ''} ${h.last || ''}`.trim() || 'Tinna Tynes';
     $('#home').textContent = name; $('#pgYear').textContent = `© ${new Date().getFullYear()} ${name}`;
+    if (WORKMODE) return renderWork(d, name);
     const works = ((d.work || {}).items || []).filter(i => i && i.title && i.programme && i.programme.on);
     WORK = works.find(i => progSlug(i) === SLUG) || null;
     const pg = $('#pg');
@@ -95,6 +99,56 @@
         <div class="pg-wall" id="gbWall"><p class="mono pg-gb__wait">${T('Sæki orðin…', 'Loading…')}</p></div>
       </section>` : ''}`;
     reveal(); nextShow(); guestbook();
+    if (location.hash) { const t = document.getElementById(location.hash.slice(1)); if (t) setTimeout(() => t.scrollIntoView(), 60); }
+  }
+
+  /* a work's own page */
+  function renderWork(d, name) {
+    const revsOf = w => (((d.reviews || {}).items) || []).filter(r => r && String(r.quote || '').trim() && r.work && slug(r.work) === slug(w.title));
+    const shown = o => PREVIEW || !o || !o.from || !(Date.parse(String(o.from).slice(0, 10) + 'T00:00:00Z') > now());
+    const hasPage = w => w.page !== false && !!(String(w.text || '').trim() || ((w.programme || {}).photos || []).length || ((w.programme || {}).credits || []).some(c => c && (c.role || c.name))
+      || w.video || (w.programme && w.programme.on) || revsOf(w).length);
+    const works = ((d.work || {}).items || []).filter(i => i && i.title && shown(i) && hasPage(i));
+    const listed = works.filter(i => !i.hidden);
+    WORK = works.find(i => progSlug(i) === SLUG) || null;
+    const pg = $('#pg');
+    if (!WORK) {
+      document.title = `${T('Verk', 'Work')} — ${name}`;
+      pg.innerHTML = `<section class="pg-cover pg-cover--list"><p class="mono pg-kicker">${T('Verk', 'Work')}</p>
+        <h1 class="pg-title">${listed.length ? T('Veldu <em>verk</em>', 'Choose a <em>work</em>') : T('Ekkert <em>verk</em> hér', 'No <em>work</em> here')}</h1>
+        ${listed.length ? `<ul class="pg-index">${listed.map(i => `<li><a href="?v=${encodeURIComponent(progSlug(i))}"><span class="mono">${esc(i.year)}</span><b>${rich(i.title)}</b><i>→</i></a></li>`).join('')}</ul>` : ''}
+        <p class="pg-lead"><a class="pg-link" href="../#work">${T('Á vefinn', 'To the site')} →</a></p></section>`;
+      return;
+    }
+    const w = WORK, p = w.programme || {};
+    document.title = `${plain(w.title)} — ${name}`;
+    $('meta[property="og:title"]').content = `${plain(w.title)} — ${name}`;
+    if (window.TTC) TTC.count(scriptUrl(d), '/verk/' + SLUG);
+    const photos = (p.photos || []).filter(Boolean).map(s => /^(https?:|data:|blob:|\/)/.test(s) ? s : '../' + s);
+    if (photos[0]) $('meta[property="og:image"]').content = new URL(photos[0], location.href).href;
+    const credits = (p.credits || []).filter(c => c && (c.role || c.name));
+    const vid = w.video && window.TTC ? TTC.video(w.video) : null;
+    const revs = revsOf(w);
+    const k = listed.indexOf(w), prev = k > 0 ? listed[k - 1] : null, next = k >= 0 && k < listed.length - 1 ? listed[k + 1] : null;
+    const words = String(w.text || '').trim();
+    const pager = (x, dir) => x ? `<a class="pg-pager__${dir}" href="?v=${encodeURIComponent(progSlug(x))}"><span class="mono">${dir === 'prev' ? '← ' + T('Fyrra verk', 'Previous') : T('Næsta verk', 'Next') + ' →'}</span><b>${rich(x.title)}</b></a>` : '<span></span>';
+    pg.innerHTML = `
+      <section class="pg-cover">
+        <p class="mono pg-kicker"><span>${T('Verk', 'Work')}</span>${w.year ? `<span>${esc(w.year)}</span>` : ''}</p>
+        <h1 class="pg-title">${rich(w.title)}</h1>
+        <p class="pg-sub">${[w.role, w.place].filter(Boolean).map(esc).join(' · ')}</p>
+        <div class="pg-next" id="pgNext"></div>
+        ${words || vid || photos.length ? `<a class="pg-down mono" href="#texti">${words ? T('Lesa', 'Read') : T('Skoða', 'View')} ↓</a>` : ''}
+      </section>
+      ${words ? `<section class="pg-text" id="texti">${paras(words)}</section>` : '<span id="texti"></span>'}
+      ${vid ? `<section class="pg-video">${vid.file ? `<video src="${esc(vid.file)}" controls playsinline preload="metadata"></video>` : `<iframe src="${esc(vid.src)}" loading="lazy" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen title="${esc(plain(w.title))}"></iframe>`}</section>` : ''}
+      ${photos.length ? `<section class="pg-photos">${photos.map((s, n) => `<figure class="pg-ph pg-ph--${n % 3}"><img src="${esc(s)}" alt="" loading="lazy"></figure>`).join('')}</section>` : ''}
+      ${revs.length ? `<section class="pg-revs"><h2 class="pg-h2">${T('Umsagnir', 'Reviews')}</h2>${revs.map(r => `<figure class="pg-rev"><blockquote>${rich(r.quote)}</blockquote><figcaption class="mono">${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">— ${esc(r.source || '')} ↗</a>` : `— ${esc(r.source || '')}`}</figcaption></figure>`).join('')}</section>` : ''}
+      ${credits.length ? `<section class="pg-credits"><h2 class="pg-h2">${T('Aðstandendur', 'Credits')}</h2>
+        <ol class="pg-roll">${credits.map(c => `<li><span class="mono">${esc(c.role)}</span><b>${esc(c.name)}</b></li>`).join('')}</ol></section>` : ''}
+      ${p.on || w.link ? `<p class="pg-more pg-more--row">${p.on ? `<a class="pill" href="../leikskra/?v=${encodeURIComponent(progSlug(w))}">${T('Leikskrá og gestabók', 'Programme and guestbook')} →</a>` : ''}${w.link ? `<a class="pill" href="${esc(w.link)}" target="_blank" rel="noopener">${T('Nánar um verkið', 'More about the work')} ↗</a>` : ''}</p>` : ''}
+      ${listed.length > 1 ? `<nav class="pg-pager">${pager(prev, 'prev')}${pager(next, 'next')}</nav>` : ''}`;
+    reveal(); nextShow();
     if (location.hash) { const t = document.getElementById(location.hash.slice(1)); if (t) setTimeout(() => t.scrollIntoView(), 60); }
   }
 
@@ -166,6 +220,6 @@
     parent.postMessage({ type: 'tt:ready' }, location.origin);
   } else {
     fetch('../data/site.json', { cache: 'no-store' }).then(r => r.json()).then(render)
-      .catch(() => { $('#pg').innerHTML = '<p class="pg-wait mono">Gat ekki opnað leikskrána. / Could not open the programme.</p>'; });
+      .catch(() => { $('#pg').innerHTML = (WORKMODE ? '<p class="pg-wait mono">Gat ekki opnað síðuna. / Could not open the page.</p>' : '<p class="pg-wait mono">Gat ekki opnað leikskrána. / Could not open the programme.</p>'); });
   }
 })();

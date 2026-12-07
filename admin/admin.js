@@ -99,10 +99,23 @@
     await idb.put(path, blob);
     return path;
   }
+  // a sound file for a Hljóð chapter: kept as it is (no shrinking), in audio/
+  async function addAudio(file) {
+    if (!file || !(/^audio\//.test(file.type) || /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac)$/i.test(file.name))) { toast('Þetta er ekki hljóðskrá.', true); return null; }
+    if (file.size > 20e6) { toast('Skráin er of stór (yfir 20 MB). Vistaðu hana sem mp3, eða settu hana á SoundCloud og límdu hlekkinn.', true); return null; }
+    const ext = ((file.name.match(/\.(\w+)$/) || [, 'mp3'])[1]).toLowerCase();
+    const base = slug(file.name.replace(/\.[^.]+$/, '')) || 'hljod';
+    const taken = p => PENDING.has(p) || JSON.stringify(DRAFT).includes(`"${p}"`);
+    let path = `audio/${base}.${ext}`, n = 2;
+    while (taken(path)) path = `audio/${base}-${n++}.${ext}`;
+    PENDING.set(path, { blob: file, url: URL.createObjectURL(file), b64: await blobB64(file) });
+    await idb.put(path, file);
+    return path;
+  }
   const srcUrl = p => !p ? '' : PENDING.has(p) ? PENDING.get(p).url : /^(https?:|data:|blob:)/.test(p) ? p : '../' + p;
-  function pickFiles(multiple) {
+  function pickFiles(multiple, accept) {
     return new Promise(res => {
-      const inp = $('#fileIn'); inp.multiple = !!multiple; inp.value = '';
+      const inp = $('#fileIn'); inp.multiple = !!multiple; inp.value = ''; inp.accept = accept || 'image/*';
       inp.onchange = () => res([...inp.files]); inp.click();
     });
   }
@@ -205,7 +218,7 @@
           h('span', { class: 't' }, o.title(item, i) || 'Nýtt', o.sub ? h('small', {}, o.sub(item)) : null),
           h('button', { class: 'mini', title: 'Upp', onclick: e => { e.stopPropagation(); move(i, i - 1); } }, '↑'),
           h('button', { class: 'mini', title: 'Niður', onclick: e => { e.stopPropagation(); move(i, i + 1); } }, '↓'),
-          h('button', { class: 'mini', title: 'Eyða', onclick: e => { e.stopPropagation(); if (confirm('Eyða þessu?')) { const [gone] = arr.splice(i, 1); o.onremove && o.onremove(gone); openSet.clear(); changed({ instant: true }); draw(); } } }, '✕'));
+          o.noDelete ? null : h('button', { class: 'mini', title: 'Eyða', onclick: e => { e.stopPropagation(); if (confirm('Eyða þessu?')) { const [gone] = arr.splice(i, 1); o.onremove && o.onremove(gone); openSet.clear(); changed({ instant: true }); draw(); } } }, '✕'));
         head.addEventListener('click', () => { openSet.has(i) ? openSet.delete(i) : openSet.add(i); card.classList.toggle('closed'); });
         const body = h('div', { class: 'item__body' }, o.fields(`${path}.${i}`, item, () => draw()));
         card.append(head, body);
@@ -262,12 +275,15 @@
       h('h2', {}, 'Verk'), h('p', { class: 'lede' }, 'Sýningar og verkefni, eins og leikskrá. Þegar músin fer yfir línu rennur heiti verksins yfir hana.'),
       group('Fyrirsögn', text('work.cue', 'Merki'), text('work.heading', 'Fyrirsögn'), area('work.intro', 'Stuttur inngangur', { rows: 2 })),
       group('Sýnishorn (showreel)', text('work.reel', 'Hlekkur á myndband', { type: 'url', placeholder: 'https://youtu.be/… eða https://vimeo.com/…', hint: 'YouTube eða Vimeo. Þá birtist hnappur við Verk og myndbandið spilast beint á síðunni.' }), text('work.reelLabel', 'Texti á hnappi', { placeholder: 'Sýnishorn' })),
+      group('Úr dagatalinu', pastShows()),
       group('Listinn', list('work.items', {
         title: i => i.title, sub: i => [i.year, i.role].filter(Boolean).join(' · '),
         blank: () => ({ year: String(new Date().getFullYear()), title: '', role: '', place: '', link: '' }), addLabel: 'Bæta við verki',
         fields: (p, item, redraw) => [text(p + '.title', 'Heiti verks'), text(p + '.year', 'Ár'), text(p + '.role', 'Hlutverk þitt'), text(p + '.place', 'Staður / leikhús'), text(p + '.link', 'Hlekkur (valfrjálst)', { type: 'url', placeholder: 'https://' }),
           text(p + '.video', 'Myndband (valfrjálst)', { type: 'url', placeholder: 'https://youtu.be/…', hint: 'YouTube eða Vimeo: „Horfa“ spilar það beint á síðunni (og í leikskránni ef hún er á).' }),
           flag(p + '.hidden', 'Fela í Verk-listanum', { hint: 'Verkið sést þá ekki í listanum, en leikskráin þess virkar áfram (t.d. fyrir sýningu sem er ekki komin upp).' }),
+          text(p + '.from', 'Birta frá (valfrjálst)', { type: 'date', hint: 'Verkið birtist í Verk þennan dag, t.d. daginn sem það er tilkynnt. Forskoðunin sýnir það alltaf. Ekki leyndarmál: það er samt í gögnum síðunnar.' }),
+          ...workPageFields(p, redraw),
           ...programmeFields(p, redraw)],
       })),
     ],
@@ -316,6 +332,7 @@
       group('Litir', color('theme.accent', 'Áherslulitur', SWATCH_ACCENT), color('theme.ink', 'Bakgrunnur', ['#0c0a09', '#0a0d14', '#140a0c', '#0b120e', '#17130f']), color('theme.paper', 'Letur', ['#efe7dc', '#ffffff', '#f4efe6', '#e6e1ff'])),
       group('Áferð', toggle('theme.grain', 'Filmukorn yfir öllu')),
       group('Valmyndin efst',
+        toggle('theme.calmLink', 'Sýna „Kyrr útgáfa“ neðst á síðunni', { hint: 'Gestir geta slökkt á hreyfingunum (ganginum, orðunum sem fljúga) og fengið síðuna kyrra. Tæki sem biðja um minni hreyfingu fá hana alltaf kyrra.' }),
         toggle('theme.solidBar', 'Svartur borði undir valmyndinni', { hint: 'Eftir opnunina fær valmyndin svartan grunn svo hún blandist ekki textanum fyrir neðan. Slökktu til að hafa hana gegnsæja alla leið.' }),
         h('p', { class: 'hint', style: { margin: '10px 0 0' } }, 'Hvaða kaflar eru í valmyndinni velurðu undir Röð kafla.')),
     ],
@@ -449,19 +466,21 @@
   }
 
   /* ── her own chapters: she can grow the site ── */
-  const CHAP_TYPES = { text: 'Texti', image: 'Texti og mynd', statement: 'Stór setning', list: 'Listi', video: 'Myndband' };
+  const CHAP_TYPES = { text: 'Texti', image: 'Texti og mynd', statement: 'Stór setning', list: 'Listi', video: 'Myndband', audio: 'Hljóð' };
   const CHAP_HINTS = {
     text: 'Fyrirsögn og texti. Gott fyrir t.d. Kennsla, Nám, Um verkefnið.',
     image: 'Mynd á annarri hliðinni, texti á hinni.',
     statement: 'Ein setning, stór, sem lýsist upp orð fyrir orð (eins og tilvitnunin).',
     list: 'Lína fyrir línu með ári: t.d. Verðlaun, Námskeið, Sýningar í vinnslu, Fjölmiðlar.',
     video: 'YouTube- eða Vimeo-myndband með texta undir.',
+    audio: 'Hljóðverk, upplestur, útvarpsleikrit: þín eigin skrá (spilast í spilara í stíl síðunnar), eða SoundCloud / Spotify.',
   };
   const plain = s => String(s || '').replace(/\*/g, '').trim();
   function addChapter(type) {
     const id = 'k-' + Math.random().toString(36).slice(2, 7);
     const c = { id, type, cue: '', heading: type === 'statement' ? '' : CHAP_TYPES[type], intro: '', text: '' };
     if (type === 'list') c.items = [{ year: '', title: '', text: '', link: '' }];
+    if (type === 'audio') c.tracks = [{ title: '', src: '', note: '' }];
     if (!Array.isArray(DRAFT.chapters)) DRAFT.chapters = [];
     DRAFT.chapters.push(c);
     const at = DRAFT.sections.findIndex(s => s.id === 'contact');
@@ -491,9 +510,30 @@
         title: i => plain(i.title), sub: i => i.year || '', blank: () => ({ year: '', title: '', text: '', link: '' }), addLabel: 'Bæta við línu',
         fields: q => [text(q + '.year', 'Ár eða merki', { placeholder: '2026' }), text(q + '.title', 'Heiti'), area(q + '.text', 'Lýsing (valfrjálst)', { rows: 2 }), text(q + '.link', 'Hlekkur (valfrjálst)', { type: 'url', placeholder: 'https://' })],
       })), button());
+    if (t === 'audio') out.push(area(p + '.text', 'Texti fyrir ofan (valfrjálst)', { rows: 3 }),
+      group('Hljóðin', list(p + '.tracks', {
+        title: x => plain(x.title) || (x.src ? String(x.src).split('/').pop() : ''), sub: x => /soundcloud/i.test(x.src || '') ? 'SoundCloud' : /spotify/i.test(x.src || '') ? 'Spotify' : /^audio\//.test(x.src || '') ? 'þín skrá' : '',
+        blank: () => ({ title: '', src: '', note: '' }), addLabel: 'Bæta við hljóði',
+        fields: q => [text(q + '.title', 'Heiti'), audioField(q + '.src'), area(q + '.note', 'Lýsing (valfrjálst)', { rows: 2 })],
+      })), button());
     if (t === 'video') out.push(text(p + '.video', 'Slóð myndbandsins', { type: 'url', placeholder: 'https://www.youtube.com/watch?v=…', hint: 'YouTube eða Vimeo. Afritaðu slóðina úr vafranum.' }), area(p + '.text', 'Texti undir (valfrjálst)', { rows: 3 }), button());
+    out.push(text(p + '.from', 'Birta frá (valfrjálst)', { type: 'date', hint: 'Kaflinn birtist á síðunni þennan dag. Forskoðunin sýnir hann alltaf. Ekki leyndarmál: hann er samt í gögnum síðunnar.' }));
     out.push(h('div', { style: { display: 'flex', gap: '8px', marginTop: '12px' } }, h('button', { class: 'btn btn--small', onclick: () => sendPreview(c.id) }, 'Sjá á síðunni →')));
     return out.filter(Boolean);
+  }
+  // a sound: a link (SoundCloud, Spotify, a file somewhere) or her own file, uploaded with the site
+  function audioField(path) {
+    const wrap = h('div', {});
+    const draw = () => {
+      const cur = get(path) || '';
+      wrap.innerHTML = '';
+      wrap.append(text(path, 'Hljóðið', { shared: true, placeholder: 'https://soundcloud.com/… eða Spotify-hlekkur', hint: 'Límdu hlekk á SoundCloud eða Spotify, eða hladdu upp þinni eigin skrá (mp3, m4a eða wav, mest 20 MB).' }),
+        h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', margin: '-4px 0 14px' } },
+          h('button', { class: 'btn btn--small', onclick: async () => { const [f] = await pickFiles(false, 'audio/*,.mp3,.m4a,.wav,.aac,.ogg'); if (!f) return; const p = await addAudio(f); if (p) { set(path, p, { instant: true }); draw(); } } }, cur && /^audio\//.test(cur) ? 'Skipta um skrá' : 'Hlaða upp skrá'),
+          PENDING.has(cur) ? h('span', { class: 'hint', style: { margin: 0 } }, 'ný skrá · fer upp þegar þú birtir') : null));
+    };
+    draw();
+    return wrap;
   }
   function chaptersPanel() {
     return [
@@ -504,7 +544,7 @@
       (get('chapters') || []).length
         ? group('Þínir kaflar', list('chapters', {
           _open: CHAP_OPEN,
-          title: c => plain(c.heading) || plain(c.text).slice(0, 40) || 'Nýr kafli', sub: c => CHAP_TYPES[c.type] + ((get('sections') || []).some(s => s.id === c.id && s.show === false) ? ' · falinn' : ''),
+          title: c => plain(c.heading) || plain(c.text).slice(0, 40) || 'Nýr kafli', sub: c => CHAP_TYPES[c.type] + ((get('sections') || []).some(s => s.id === c.id && s.show === false) ? ' · falinn' : c.from && c.from > new Date().toISOString().slice(0, 10) ? ` · birtist ${c.from.slice(8, 10)}.${c.from.slice(5, 7)}.` : ''),
           thumb: c => c.type === 'image' && c.image ? c.image : null,
           blank: null, fields: (p, c) => chapterFields(p, c),
           onremove: c => { DRAFT.sections = DRAFT.sections.filter(s => s.id !== c.id); setTimeout(() => { renderPanel(); sendPreview(); }, 0); },
@@ -517,7 +557,7 @@
     const NAMES = { about: 'Um mig', work: 'Verk', reviews: 'Umsagnir', events: 'Á döfinni', gallery: 'Myndir', booking: 'Bókanir', quote: 'Tilvitnun', contact: 'Samband' };
     const chapName = id => { const c = (get('chapters') || []).find(c => c.id === id); return c ? (plain(c.heading) || CHAP_TYPES[c.type] || 'Nýr kafli') + ' · þinn kafli' : null; };
     return h('div', {}, list('sections', {
-      title: s => NAMES[s.id] || chapName(s.id) || s.id,
+      noDelete: true, title: s => NAMES[s.id] || chapName(s.id) || s.id,
       sub: s => s.show === false ? 'falið' : s.nav === false && s.id !== 'quote' ? 'ekki í valmynd' : '', blank: null,
       fields: (p, s) => [toggle(p + '.show', 'Sýna þennan kafla'), s.id === 'quote' ? null : toggle(p + '.nav', 'Í valmyndinni efst', { hint: 'Slökktu til að kaflinn sé á síðunni en ekki í valmyndinni.' })].filter(Boolean),
     }), h('p', { class: 'hint', style: { margin: '14px 0 0' } }, 'Viltu fleiri kafla? Farðu í Nýir kaflar.'));
@@ -545,6 +585,45 @@
   const slugOf = s => String(s || '').toLowerCase().replace(/\*/g, '').replace(/[þæðöáéíóúý]/g, c => SLUG_MAP[c]).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
   const progSlugAt = p => get(p + '.programme.slug') || slugOf(get(p + '.title'));
   let PROG_V = null;   // the preview shows this programme instead of the front page
+  function previewWork(v) {
+    PROG_V = v; previewReady = false;
+    frame().src = '../verk/?preview&v=' + encodeURIComponent(v);
+  }
+  // shows in her calendar that have ended, not yet in Verk: one click makes each a line
+  let PAST = null;
+  function pastShows() {
+    const box = h('div', {});
+    const u = (get('google.script') || '').trim();
+    if (!SCRIPT_RE.test(u)) return h('p', { class: 'hint', style: { margin: 0 } }, 'Þegar Google-tengingin er komin finnur stjórnborðið hér sýningar sem eru liðnar og býðst til að setja þær í Verk.');
+    const MON = ['jan.', 'feb.', 'mars', 'apríl', 'maí', 'júní', 'júlí', 'ágúst', 'sept.', 'okt.', 'nóv.', 'des.'];
+    const when = s => { const [y, m] = s.split('-'); return `${MON[+m - 1]} ${y}`; };
+    const draw = () => {
+      box.innerHTML = '';
+      if (PAST === 'wait') return box.append(h('p', { class: 'hint', style: { margin: 0 } }, 'Sæki liðnar sýningar úr dagatalinu…'));
+      if (!Array.isArray(PAST)) return box.append(h('p', { class: 'hint', style: { margin: 0 } }, PAST && PAST.error === 'unknown' ? 'Þetta þarf nýjustu útgáfuna af Google-tengingunni.' : 'Gat ekki sótt sýningarnar núna.'));
+      const items = get('work.items') || [], ks = new Set(items.flatMap(i => [slugOf(i.title), i.programme && i.programme.slug].filter(Boolean))), gone = get('work.dismissed') || [];
+      const fresh = PAST.filter(s => !ks.has(slugOf(s.title)) && !(s.prog && ks.has(s.prog)) && !gone.includes(slugOf(s.title)));
+      if (!fresh.length) return box.append(h('p', { class: 'hint', style: { margin: 0 } }, 'Allar liðnar sýningar í dagatalinu „Sýningar“ eru komnar í Verk.'));
+      box.append(h('p', { class: 'hint', style: { margin: '0 0 10px' } }, 'Sýningar í dagatalinu „Sýningar“ sem eru búnar. Einn smellur setur verkið efst í Verk, með ári, heiti og stað; þú bætir hlutverkinu við.'));
+      fresh.forEach(s => box.append(h('div', { class: 'past' },
+        h('div', { class: 'past__t' }, h('b', {}, s.title), h('small', {}, [s.count === 1 ? '1 sýning' : `${s.count} sýningar`, s.first.slice(0, 7) === s.last.slice(0, 7) ? when(s.last) : `${when(s.first)} – ${when(s.last)}`, s.place].filter(Boolean).join(' · '))),
+        h('button', { class: 'btn btn--small btn--accent', onclick: () => {
+          const y1 = s.first.slice(0, 4), y2 = s.last.slice(0, 4);
+          const arr = get('work.items') || [];
+          arr.unshift({ year: y1 === y2 ? y2 : `${y1}–${y2.slice(2)}`, title: s.title, role: '', place: s.place || '', link: '' });
+          if (!get('work.items')) set('work.items', arr, { instant: true }); else changed({ instant: true });
+          toast(`„${s.title}“ er komið efst í Verk. Bættu hlutverkinu þínu við.`); renderPanel();
+        } }, '+ Í Verk'),
+        h('button', { class: 'btn btn--small', title: 'Ekki bjóða þessa sýningu aftur', onclick: () => { set('work.dismissed', [...gone, slugOf(s.title)], { instant: true }); draw(); } }, 'Hunsa'))));
+    };
+    if (PAST == null) {
+      PAST = 'wait';
+      fetch(u + '?a=past', { cache: 'no-store' }).then(r => r.json()).then(j => { PAST = j && j.ok ? j.shows : { error: (j && j.error) || 'no' }; })
+        .catch(() => { PAST = { error: 'net' }; }).then(() => { if (TAB === 'work') renderPanel(); });
+    }
+    draw();
+    return box;
+  }
   function previewProgramme(v) {
     PROG_V = v; previewReady = false;
     frame().src = '../leikskra/?preview&v=' + encodeURIComponent(v);
@@ -576,25 +655,10 @@
     });
     if (!on) return [head];
     const v = progSlugAt(p), url = `${SITE}/leikskra/?v=${v}`;
-    // photos: chosen from the pictures in Myndir (and any already chosen)
-    const chosen = () => get(p + '.programme.photos') || [];
-    const pool = [...new Set([...(get('gallery.items') || []).map(i => i.src).filter(Boolean), ...chosen()])];
-    const pics = h('div', { class: 'pg-pick' }, ...pool.map(src => {
-      const b = h('button', { class: 'pg-pick__i' + (chosen().includes(src) ? ' on' : ''), style: { backgroundImage: `url("${srcUrl(src)}")` }, title: 'Velja / afvelja',
-        onclick: () => { const c = chosen(); set(p + '.programme.photos', c.includes(src) ? c.filter(x => x !== src) : [...c, src], { instant: true }); b.classList.toggle('on'); b.dataset.n = ''; num(); } });
-      return b;
-    }));
-    const num = () => { const c = chosen(); [...pics.children].forEach((b, k) => { const i = c.indexOf(pool[k]); b.dataset.n = i < 0 ? '' : String(i + 1); }); };
-    num();
     const out = h('span', { class: 'hint', style: { margin: '0 0 0 10px' } });
     return [head, h('div', { class: 'pg-box' },
-      text(p + '.programme.slug', 'Slóð', { placeholder: slugOf(get(p + '.title')), hint: `${SITE}/leikskra/?v=${v} — breyttu bara ef þú vilt aðra slóð; QR-kóðar sem þú hefur prentað vísa á þá gömlu.` }),
-      area(p + '.programme.text', 'Texti frá þér', { rows: 6, hint: 'Fyrsta efnisgreinin verður stór. Auð lína = ný efnisgrein. *Stjörnur* lita orð.' }),
-      h('div', { class: 'f' }, h('span', {}, 'Myndir', h('small', {}, 'smelltu til að velja, í þeirri röð sem þú vilt')), pool.length ? pics : h('p', { class: 'hint', style: { margin: 0 } }, 'Settu myndir fyrst inn í Myndir; þá getur þú valið þær hér.')),
-      h('div', { class: 'f' }, h('span', {}, 'Aðstandendur'), list(p + '.programme.credits', {
-        title: c => c.name, sub: c => c.role, blank: () => ({ role: '', name: '' }), addLabel: 'Bæta við línu',
-        fields: q => [text(q + '.role', 'Hlutverk', { placeholder: 'Leikstjórn' }), text(q + '.name', 'Nafn / nöfn', { placeholder: 'Nafn · Nafn' })],
-      })),
+      text(p + '.programme.slug', 'Slóð', { placeholder: slugOf(get(p + '.title')), hint: `${SITE}/leikskra/?v=${v} — breyttu bara ef þú vilt aðra slóð; QR-kóðar sem þú hefur prentað vísa á þá gömlu. Síða verksins notar sömu slóð: /verk/?v=${v}` }),
+      area(p + '.programme.text', 'Texti frá þér', { rows: 6, hint: 'Fyrir áhorfendur í salnum. Fyrsta efnisgreinin verður stór. Auð lína = ný efnisgrein. *Stjörnur* lita orð. Myndirnar og aðstandendurnir koma af síðu verksins hér fyrir ofan.' }),
       toggle(p + '.programme.guestbook', 'Gestabók („Orð úr salnum“)', { hint: 'Áhorfendur skilja eftir orð sem birtast strax. Þú færð póst við hvert. Til að fela eitt: flipinn „Gestabók“ í skjalinu „Vefsíða — skilaboð“ → taktu hakið úr „Birta“.' }),
       h('p', { class: 'hint', style: { margin: '4px 0 10px' } }, 'Sýningar í dagatalinu „Sýningar“ tengjast leikskránni sjálfar ef heitið byrjar eins og heiti verksins (eða með línunni „Leikskrá: ' + v + '“ í lýsingunni). Þá birtist næsta sýning í leikskránni, og daginn eftir fá þau sem tóku frá sæti þakkarpóst með hlekk á gestabókina.'),
       h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' } },
@@ -605,6 +669,33 @@
           try { const blob = await qrPng(url, get(p + '.title')); const a = h('a', { href: URL.createObjectURL(blob), download: `leikskra-${v}-qr.png` }); document.body.append(a); a.click(); a.remove(); out.textContent = 'QR-kóðinn er kominn í niðurhal. Birtu síðuna áður en þú prentar.'; }
           catch { out.textContent = 'Tókst ekki að búa til QR-kóða.'; }
         } }, 'Sækja QR-kóða'), out))];
+  }
+
+  // a work's own page (verk/?v=slug): her words about it, the photos, the credits; video and reviews come from elsewhere
+  function workPageFields(p, redraw) {
+    const v = progSlugAt(p);
+    // photos: chosen from the pictures in Myndir (and any already chosen)
+    const chosen = () => get(p + '.programme.photos') || [];
+    const pool = [...new Set([...(get('gallery.items') || []).map(i => i.src).filter(Boolean), ...chosen()])];
+    const pics = h('div', { class: 'pg-pick' }, ...pool.map(src => {
+      const b = h('button', { class: 'pg-pick__i' + (chosen().includes(src) ? ' on' : ''), style: { backgroundImage: `url("${srcUrl(src)}")` }, title: 'Velja / afvelja',
+        onclick: () => { const c = chosen(); set(p + '.programme.photos', c.includes(src) ? c.filter(x => x !== src) : [...c, src], { instant: true }); b.classList.toggle('on'); b.dataset.n = ''; num(); } });
+      return b;
+    }));
+    const num = () => { const c = chosen(); [...pics.children].forEach((b, k) => { const i = c.indexOf(pool[k]); b.dataset.n = i < 0 ? '' : String(i + 1); }); };
+    num();
+    return [h('div', { class: 'pg-box pg-box--work' },
+      h('div', { class: 'pg-box__h' }, 'Síða verksins'),
+      toggle(p + '.page', 'Sér síða fyrir verkið', { hint: `Þegar eitthvað er komið hér (texti, myndir, aðstandendur), myndband eða umsögn um verkið, fær það sína eigin síðu: ${SITE}/verk/?v=${v}. Línan í Verk opnar hana.` }),
+      area(p + '.text', 'Um verkið', { rows: 5, hint: 'Fyrsta efnisgreinin verður stór. Auð lína = ný efnisgrein. *Stjörnur* lita orð.' }),
+      h('div', { class: 'f' }, h('span', {}, 'Myndir', h('small', {}, 'smelltu til að velja, í þeirri röð sem þú vilt')), pool.length ? pics : h('p', { class: 'hint', style: { margin: 0 } }, 'Settu myndir fyrst inn í Myndir; þá getur þú valið þær hér.')),
+      h('div', { class: 'f' }, h('span', {}, 'Aðstandendur'), list(p + '.programme.credits', {
+        title: c => c.name, sub: c => c.role, blank: () => ({ role: '', name: '' }), addLabel: 'Bæta við línu',
+        fields: q => [text(q + '.role', 'Hlutverk', { placeholder: 'Leikstjórn' }), text(q + '.name', 'Nafn / nöfn', { placeholder: 'Nafn · Nafn' })],
+      })),
+      h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+        h('button', { class: 'btn btn--small', onclick: () => previewWork(v) }, 'Forskoða síðuna'),
+        h('a', { class: 'btn btn--small', href: `${SITE}/verk/?v=${v}`, target: '_blank', rel: 'noopener' }, 'Opna ↗')))];
   }
 
   /* pictures from her Drive folder "Vefsíða — myndir": a GitHub job copies them into the site
@@ -747,7 +838,7 @@
     const used = new Set();
     JSON.stringify(DRAFT).replace(/"(img\/[^"]+)"/g, (_, p) => used.add(p));
     if (token() && !LIB) { try { const r = await gh(`/contents/img?ref=${repo().branch}`); LIB = r.filter(f => f.type === 'file' && /\.(jpe?g|png|gif|webp|svg|avif)$/i.test(f.name)).map(f => f.path); } catch { LIB = []; } }
-    return [...new Set([...PENDING.keys(), ...(LIB || []), ...used])];
+    return [...new Set([...[...PENDING.keys()].filter(p => p.startsWith('img/')), ...(LIB || []), ...used])];
   }
 
   function historyList() {
@@ -901,6 +992,7 @@
       const num = t.focus ? String(++n).padStart(2, '0') : '';
       nav.append(h('button', { class: t.id === TAB ? 'on' : '', onclick: () => { TAB = t.id; store.set(LS.tab, TAB); renderTabs(); renderPanel(); if (t.focus) sendPreview(t.focus); } }, h('span', { class: 'n' }, num), t.label));
     });
+    const on = $('.on', nav); if (on && matchMedia('(max-width: 720px)').matches) requestAnimationFrame(() => on.scrollIntoView({ inline: 'center', block: 'nearest' }));
   }
   function renderPanel() {
     const p = $('#panel'); const y = p.scrollTop;
@@ -1005,7 +1097,7 @@
       if (BASE_SHA && remote.sha !== BASE_SHA && !confirm('Síðunni var breytt annars staðar síðan þú opnaðir stjórnborðið. Viltu samt birta þína útgáfu (hin hverfur, en er áfram í Sögu)?')) throw new Error('hætt við — engu var breytt');
       const commit = await gh(`/git/commits/${head}`);
       const json = JSON.stringify(clean(DRAFT), null, 2) + '\n';
-      const used = new Set(); json.replace(/"(img\/[^"]+)"/g, (_, p) => used.add(p));
+      const used = new Set(); json.replace(/"((?:img|audio)\/[^"]+)"/g, (_, p) => used.add(p));
       const tree = [];
       for (const [path, p] of PENDING) {
         if (!used.has(path)) continue; // picked then removed again: don't upload
@@ -1018,7 +1110,7 @@
       const nc = await gh('/git/commits', { method: 'POST', body: JSON.stringify({ message: msg.trim() || 'Breytingar á síðunni', tree: nt.sha, parents: [head] }) });
       await gh(`/git/refs/heads/${R.branch}`, { method: 'PATCH', body: JSON.stringify({ sha: nc.sha }) });
       BASE_SHA = dataBlob.sha; BASE = JSON.stringify(DRAFT);
-      for (const p of PENDING.keys()) if (used.has(p)) (LIB = LIB || []).push(p);
+      for (const p of PENDING.keys()) if (used.has(p) && p.startsWith('img/')) (LIB = LIB || []).push(p);
       PENDING.clear(); await idb.clear();
       saveDraft(); status();
       toast('Birt! Síðan uppfærist eftir u.þ.b. mínútu.');

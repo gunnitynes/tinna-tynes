@@ -8,7 +8,12 @@
   // *word* → italic accent; keeps everything else as text
   const rich = s => esc(s).replace(/\*([^*]+)\*/g, '<em>$1</em>');
   const paras = s => String(s || '').split(/\n\s*\n/).map(p => p.trim()).filter(Boolean).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
-  const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // calm: no corridor, no flying words, no smooth-scroll; everything simply there. The visitor's own
+  // choice (the switch in the footer, kept in this browser; ?calm=1 / ?calm=0), or the device asking for less motion
+  const CALM = (() => { try { const q = new URLSearchParams(location.search).get('calm'); if (q === '1' || q === '0') localStorage.setItem('tt.calm', q); return localStorage.getItem('tt.calm') === '1'; } catch { return false; } })();
+  const OS_CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const REDUCED = CALM || OS_CALM;
+  document.documentElement.classList.toggle('calm', REDUCED);
   const FINE = matchMedia('(hover: hover) and (pointer: fine)').matches;
   const hasGsap = !!window.gsap;
   if (hasGsap) gsap.registerPlugin(ScrollTrigger, SplitText);
@@ -58,11 +63,16 @@
   // ?nu=2026-12-27T19:30 pretends it is that moment (to see show night before it happens)
   const NU = (() => { const q = new URLSearchParams(location.search).get('nu'); const t = q ? at(q) : NaN; return isFinite(t) ? t - Date.now() : 0; })();
   const now = () => Date.now() + NU;
+  const shown = o => PREVIEW || !o || !o.from || !(Date.parse(String(o.from).slice(0, 10) + 'T00:00:00Z') > now());
   // the same slug as her script: lower case, Icelandic letters spelled out
   const SLUG_MAP = { 'þ': 'th', 'æ': 'ae', 'ð': 'd', 'ö': 'o', 'á': 'a', 'é': 'e', 'í': 'i', 'ó': 'o', 'ú': 'u', 'ý': 'y' };
   const slug = s => String(s || '').toLowerCase().replace(/\*/g, '').replace(/[þæðöáéíóúý]/g, c => SLUG_MAP[c]).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
   const progSlug = i => (i.programme && i.programme.slug) || slug(i.title);
   const progUrl = (s, hash = '') => `leikskra/?v=${encodeURIComponent(s)}${hash}`;
+  const workUrl = s => `verk/?v=${encodeURIComponent(s)}`;
+  // a work gets its own page when there is something to put on it
+  const hasPage = (i, d) => i.page !== false && !!(String(i.text || '').trim() || ((i.programme || {}).photos || []).length || ((i.programme || {}).credits || []).some(c => c && (c.role || c.name))
+    || i.video || (i.programme && i.programme.on) || (((d || {}).reviews || {}).items || []).some(r => r && r.work && slug(r.work) === slug(i.title) && String(r.quote || '').trim()));
   const progOf = (d, e) => {
     const ps = (((d || {}).work || {}).items || []).filter(i => i && i.title && i.programme && i.programme.on).map(progSlug);
     if (e.prog && ps.includes(e.prog)) return e.prog;
@@ -182,13 +192,13 @@
     const firstSec = (d.sections || []).find(s => s.show !== false && d[s.id] && NAMES[s.id]);
     const gate = firstSec ? { cue: cueLabel(d[firstSec.id], 1), label: String(d[firstSec.id].heading || '').replace(/\*/g, '') } : { cue: '', label: '' };
     if (journey) journey.destroy();
-    journey = window.Journey ? window.Journey.build($('#journey'), { first: h.first || '', last: h.last || '', meta: [h.role, h.place].filter(Boolean).join('  /  '), words, tags, gate,
+    journey = window.Journey && !REDUCED ? window.Journey.build($('#journey'), { first: h.first || '', last: h.last || '', meta: [h.role, h.place].filter(Boolean).join('  /  '), words, tags, gate,
       snap: () => LANDING ? snapSection($('.sec--landing'), $('.hero')) : null, onLand }) : null;
     // no WebGL: the name, plainly
-    if (!journey) $('#journey').innerHTML = `<div class="j-flat"><span>${esc(h.first || '')}</span><em>${esc(h.last || '')}</em></div>`;
+    if (!journey) $('#journey').innerHTML = `<div class="j-flat"><span>${esc(h.first || '')}</span><em>${esc(h.last || '')}</em>${REDUCED && h.line ? `<p class="j-flat__line">${rich(h.line)}</p>` : ''}</div>`;
 
     // sections in the chosen order
-    const chap = id => /^k-/.test(id) ? (d.chapters || []).find(c => c && c.id === id) : null;
+    const chap = id => /^k-/.test(id) ? (d.chapters || []).find(c => c && c.id === id && shown(c)) : null;
     const order = (d.sections || []).filter(s => s.show !== false && (d[s.id] || chap(s.id)));
     const out = [];
     const navItems = [];
@@ -224,11 +234,12 @@
     const plain = s => esc(String(s).replace(/\*/g, ''));
     // desktop: the label rolls up and comes back in the accent colour
     $('#nav').innerHTML = navItems.map(it => `<a href="#${it.id}" data-link data-nav="${it.id}"><span class="roll"><span>${plain(it.label)}</span><span aria-hidden="true">${plain(it.label)}</span></span></a>`).join('');
-    $('#sheetNav').innerHTML = navItems.map(it => `<a href="#${it.id}" data-link data-nav="${it.id}">${plain(it.label)}</a>`).join('');
+    const calmBtn = (d.theme || {}).calmLink !== false && !OS_CALM ? `<button type="button" class="calm-switch mono" data-calm aria-pressed="${CALM}">${CALM ? T('Full útgáfa', 'Full version') : T('Kyrr útgáfa', 'Calm version')}</button>` : '';
+    $('#sheetNav').innerHTML = navItems.map(it => `<a href="#${it.id}" data-link data-nav="${it.id}">${plain(it.label)}</a>`).join('') + calmBtn;
 
     const c = d.contact || {};
     const footLinks = [c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : '', ...(c.links || []).filter(l => l.label && usableUrl(l.url)).map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`)];
-    $('#footLinks').innerHTML = footLinks.filter(Boolean).join('');
+    $('#footLinks').innerHTML = footLinks.filter(Boolean).join('') + calmBtn;
     $('#footName').textContent = fullName;
     $('#year').textContent = new Date().getFullYear();
   }
@@ -277,24 +288,24 @@
         ${(a.cv !== false && scriptUrl(DATA)) || a.kit !== false ? `<div class="about__cv" data-fade>${a.cv !== false && scriptUrl(DATA) ? `<button type="button" class="pill cvbtn" data-cv><span>${esc(a.cvLabel || T('Ferilskrá', 'CV'))}</span><i class="mono">PDF ↓</i></button>` : ''}${a.kit !== false ? `<a class="pill cvbtn" href="kynning/${LANG === 'en' ? '?lang=en' : ''}"><span>${esc(a.kitLabel || T('Kynning', 'Press kit'))}</span><i class="mono">A4 ↗</i></a>` : ''}</div>` : ''}
       </section>`;
     },
-    work(w) {
+    work(w, d) {
       // what the link leads to, in a word
       const goWord = u => /spotify|podcast|soundcloud|anchor\.fm|apple\.com\/.*podcast/i.test(u) ? T('Hlusta', 'Listen') : /youtu|vimeo|tiktok/i.test(u) ? T('Horfa', 'Watch') : /\.pdf($|\?)/i.test(u) ? T('Lesa', 'Read') : /instagram/i.test(u) ? T('Myndir', 'Photos') : T('Skoða', 'View');
-      const items = (w.items || []).filter(i => i.title && !i.hidden);
+      const items = (w.items || []).filter(i => i.title && !i.hidden && shown(i));
       if (!items.length) return '';
       // her showreel, if she has one: it plays right here
       const reel = w.reel && window.TTC && TTC.video(w.reel) ? `<a class="pill work__reel" href="${esc(w.reel)}" data-video data-fade><span class="work__play" aria-hidden="true">▶</span> ${esc(w.reelLabel || T('Sýnishorn', 'Showreel'))}</a>` : '';
       const rows = items.map(i => {
-        const prog = i.programme && i.programme.on, vid = !prog && i.video && window.TTC && TTC.video(i.video);
-        const href = prog ? progUrl(progSlug(i)) : vid ? i.video : i.link;
+        const page = hasPage(i, d), prog = !page && i.programme && i.programme.on, vid = !page && !prog && i.video && window.TTC && TTC.video(i.video);
+        const href = page ? workUrl(progSlug(i)) : prog ? progUrl(progSlug(i)) : vid ? i.video : i.link;
         const plainT = esc(String(i.title).replace(/\*/g, ''));
         const runOne = `<span>${plainT}</span><i>${esc(i.role || i.year || '')}</i>`;
         const inner = `<span class="work__year">${esc(i.year)}</span>
           <span class="work__title">${rich(i.title)}</span>
           <span class="work__meta"><span class="work__role">${esc(i.role)}</span><span class="work__place">${esc(i.place)}</span></span>
-          ${href ? `<span class="work__go" data-magnet><span class="work__golabel">${esc(prog ? T('Leikskrá', 'Programme') : vid ? T('Horfa', 'Watch') : goWord(i.link))}</span><span class="work__gocirc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></span></span>` : '<span></span>'}
+          ${href ? `<span class="work__go" data-magnet><span class="work__golabel">${esc(page ? T('Skoða', 'View') : prog ? T('Leikskrá', 'Programme') : vid ? T('Horfa', 'Watch') : goWord(i.link))}</span><span class="work__gocirc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></span></span>` : '<span></span>'}
           <span class="work__run" aria-hidden="true"><span class="work__runin">${runOne.repeat(6)}</span></span>`;
-        return `<li class="work__row">${href ? `<a href="${esc(href)}"${prog ? '' : vid ? ' data-video' : ' target="_blank" rel="noopener"'}>${inner}</a>` : `<div>${inner}</div>`}</li>`;
+        return `<li class="work__row">${href ? `<a href="${esc(href)}"${page || prog ? '' : vid ? ' data-video' : ' target="_blank" rel="noopener"'}>${inner}</a>` : `<div>${inner}</div>`}</li>`;
       }).join('');
       return `<section class="sec" id="work" data-sec>
         ${cueHtml(w, 'Q2')}
@@ -375,7 +386,7 @@
       </section>`;
     },
     // a chapter she made herself; the kinds: text, image (text + picture), statement (one big sentence), list, video
-    chapter(c) {
+    chapter(c, d) {
       const id = esc(c.id), t = c.type || 'text';
       const btn = c.button && c.button.label && usableUrl(c.button.url) ? `<a class="pill chap__btn" href="${esc(c.button.url)}" target="_blank" rel="noopener" data-fade>${esc(c.button.label)} <i>↗</i></a>` : '';
       if (t === 'statement') {
@@ -401,6 +412,9 @@
         const player = v && v.src ? `<iframe data-src="${esc(v.src)}" title="${esc(String(c.heading || '').replace(/\*/g, ''))}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe>`
           : v && v.file ? `<video src="${esc(v.file)}" controls playsinline preload="metadata"></video>` : '';
         body = `${player ? `<div class="chap__video" data-fade>${player}</div>` : ''}${c.text ? `<div class="chap__cap" data-fade>${paras(c.text)}</div>` : ''}${btn}`;
+      } else if (t === 'audio') {
+        const tracks = (c.tracks || []).filter(x => x && String(x.src || '').trim()).map(x => audioHtml(x, d)).join('');
+        body = `${text}${tracks ? `<div class="aud-list" data-stagger>${tracks}</div>` : ''}${btn}`;
       } else body = `${text}${btn}`;
       return `<section class="sec chap chap--${esc(t)}" id="${id}" data-sec>${head}${body}</section>`;
     },
@@ -457,10 +471,10 @@
       list.innerHTML = evs.map(e => {
         const s = new Date(e.start), t = e.allDay ? '' : `${T('kl.', 'at')} ${String(s.getHours()).padStart(2, '0')}:${String(s.getMinutes()).padStart(2, '0')}`;
         return `<li class="ev__row">
-          <span class="ev__date">${tonightWord(e)}<b>${s.getDate()}</b><span class="mono">${MONTHS[s.getMonth()]} ${s.getFullYear() !== new Date().getFullYear() ? s.getFullYear() : ''}</span></span>
+          <span class="ev__date">${tonightWord(e) || soonWord(e)}<b>${s.getDate()}</b><span class="mono">${MONTHS[s.getMonth()]} ${s.getFullYear() !== new Date().getFullYear() ? s.getFullYear() : ''}</span></span>
           <span class="ev__main"><span class="ev__title">${esc(e.title)}</span><span class="ev__meta mono">${[DAYS[s.getDay()], t, e.place].filter(Boolean).map(esc).join('  ·  ')}</span>${e.note ? `<span class="ev__note">${esc(e.note)}</span>` : ''}
-            <span class="ev__tools mono"><button type="button" data-ics="${esc(e.key)}">${T('+ Í dagatalið', '+ Add to calendar')}</button><button type="button" data-share="${esc(e.key)}">${T('Deila', 'Share')} ↗</button></span></span>
-          <span class="ev__act">${e.seats > 0 ? `<span class="ev__left mono${e.left > 0 ? '' : ' is-full'}">${e.left > 0 ? seatsText(e.left) : T('Uppselt', 'Sold out')}</span>${e.left > 0 ? `<button type="button" class="pill ev__res" data-res="${esc(e.key)}">${T('Taka frá sæti', 'Reserve seats')}</button>` : `<button type="button" class="pill ev__res ev__wl" data-res="${esc(e.key)}">${T('Biðlisti', 'Waiting list')}</button>`}` : ''}${progOf(DATA, e) ? `<a class="pill ev__go" href="${esc(progUrl(progOf(DATA, e)))}">${T('Leikskrá', 'Programme')}</a>` : ''}${e.link ? `<a class="pill ev__go" href="${esc(e.link)}" target="_blank" rel="noopener">${T('Nánar', 'More')} ↗</a>` : ''}</span>
+            <span class="ev__tools mono"><button type="button" data-ics="${esc(e.key)}">${T('+ Í dagatalið', '+ Add to calendar')}</button><a href="${esc(gcalUrl(e))}" target="_blank" rel="noopener">${T('Google dagatal', 'Google Calendar')} ↗</a><button type="button" data-share="${esc(e.key)}">${T('Deila', 'Share')} ↗</button></span></span>
+          <span class="ev__act">${e.seats > 0 ? `<span class="ev__left mono${e.left > 0 ? '' : ' is-full'}">${e.left > 0 ? seatsText(e.left) : T('Uppselt', 'Sold out')}</span>${e.left > 0 ? `<button type="button" class="pill ev__res" data-res="${esc(e.key)}">${T('Taka frá sæti', 'Reserve seats')}</button>` : `<button type="button" class="pill ev__res ev__wl" data-res="${esc(e.key)}">${T('Biðlisti', 'Waiting list')}</button>`}` : ''}${progOf(DATA, e) ? `<a class="pill ev__go" href="${esc(progUrl(progOf(DATA, e)))}">${T('Leikskrá', 'Programme')}</a>` : ''}${e.link ? `<a class="pill ev__go${TIX.test(e.link) ? ' ev__tix' : ''}" href="${esc(e.link)}" target="_blank" rel="noopener">${TIX.test(e.link) ? T('Miðar', 'Tickets') : T('Nánar', 'More')} ↗</a>` : ''}</span>
           ${e.seats > 0 && e.left > 0 ? `<form class="res" data-key="${esc(e.key)}" hidden novalidate>
             <label><span class="mono">${T('Nafn', 'Name')}</span><input name="name" autocomplete="name" required maxlength="80"></label>
             <label><span class="mono">${T('Netfang', 'Email')}</span><input name="email" type="email" autocomplete="email" required maxlength="120"></label>
@@ -503,6 +517,20 @@
     return null;
   }
   const hhmm = ms => { const d = new Date(ms); return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
+  // a link to a box office reads "Miðar" (tickets), not "Nánar"
+  const TIX = /(^|\.|\/\/)(tix\.is|midi\.is|tiketti\.is|eventbrite\.|ticketmaster\.|dice\.fm|universe\.com|harpa\.is|leikhusid\.is|borgarleikhus\.is|tjarnarbio\.is|salurinn\.is|mak\.is|ticketsource\.|billetto\.)|\/(mi[dð]ar|tickets?|mida(sala)?)\b/i;
+  // within two weeks the date says how soon: today, tomorrow, in 5 days (Iceland keeps UTC)
+  function soonWord(e) {
+    const day = ms => Math.floor(ms / 864e5), n = day(at(e.start)) - day(now());
+    if (!(n >= 0 && n <= 13)) return '';
+    return `<i class="ev__now ev__soon mono">${n === 0 ? T('Í dag', 'Today') : n === 1 ? T('Á morgun', 'Tomorrow') : T(`Eftir ${n} daga`, `In ${n} days`)}</i>`;
+  }
+  function gcalUrl(e) {
+    const z = s => new Date(at(s)).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+    const d8 = s => String(s).slice(0, 10).replace(/-/g, '');
+    const q = new URLSearchParams({ action: 'TEMPLATE', text: String(e.title || '').replace(/\*/g, ''), dates: e.allDay ? `${d8(e.start)}/${d8(e.end)}` : `${z(e.start)}/${z(e.end)}`, location: e.place || '', details: (e.note ? e.note + '\n\n' : '') + location.origin + '/' });
+    return 'https://calendar.google.com/calendar/render?' + q;
+  }
   function tonightWord(e) {
     const n = NIGHT && NIGHT.e.key === e.key && NIGHT.e.start === e.start ? NIGHT.mode : '';
     return n === 'soon' ? `<i class="ev__now mono">${T('Í kvöld', 'Tonight')}</i>` : n === 'live' ? `<i class="ev__now mono is-live">${T('Í gangi', 'On now')}</i>` : '';
@@ -810,6 +838,58 @@
   }
 
   // the booking page only loads once someone comes near it
+  // a sound: her own file plays in a player drawn like the rest of the site; SoundCloud and Spotify in theirs
+  function audioHtml(x, d) {
+    const u = String(x.src || '').trim(), name = String(x.title || '').replace(/\*/g, ''), title = rich(x.title || '');
+    const note = x.note ? `<span class="aud__note">${esc(x.note)}</span>` : '';
+    const sp = u.match(/open\.spotify\.com\/(?:intl-[\w-]+\/)?(track|episode|show|album|playlist)\/(\w+)/i);
+    const col = String(((d || DATA || {}).theme || {}).accent || '#ff5a36').replace('#', '');
+    const head = x.title ? `<b class="aud__title">${title}</b>` : '';
+    if (/^https:\/\/(on\.|m\.)?soundcloud\.com\//i.test(u)) return `<div class="aud aud--embed">${head}${note}<iframe data-src="https://w.soundcloud.com/player/?url=${encodeURIComponent(u)}&color=%23${esc(col)}&auto_play=false&hide_related=true&show_comments=false&show_reposts=false&show_teaser=false&visual=false" height="120" allow="autoplay" title="${esc(name || 'SoundCloud')}"></iframe></div>`;
+    if (sp) return `<div class="aud aud--embed">${head}${note}<iframe data-src="https://open.spotify.com/embed/${sp[1].toLowerCase()}/${sp[2]}?theme=0" height="${/track|episode/i.test(sp[1]) ? 152 : 352}" allow="encrypted-media; clipboard-write" title="${esc(name || 'Spotify')}"></iframe></div>`;
+    if (/^(audio\/|blob:|https?:\/\/.+\.(mp3|m4a|aac|wav|ogg|oga|opus|flac)(\?|#|$))/i.test(u)) return `<div class="aud" data-aud>
+      <button type="button" class="aud__play" aria-label="${T('Spila', 'Play')}${name ? ': ' + esc(name) : ''}"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="aud__i-play" d="M8 5.5v13l10.5-6.5z"/><path class="aud__i-pause" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg></button>
+      <span class="aud__main"><b class="aud__title">${title || esc(T('Hljóð', 'Sound'))}</b>${note}<span class="aud__bar" role="slider" aria-label="${T('Staða', 'Position')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"><i></i></span></span>
+      <span class="aud__t mono">0:00</span><audio preload="metadata" src="${esc(u)}"></audio></div>`;
+    return usableUrl(u) ? `<div class="aud aud--link">${head}${note}<a class="pill" href="${esc(u)}" target="_blank" rel="noopener">${T('Hlusta', 'Listen')} ↗</a></div>` : '';
+  }
+  function audioPlayers() {
+    if (window.__ttAud) return; window.__ttAud = true;
+    const fmt = s => (isFinite(s) && s > 0 ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '0:00');
+    const sync = box => {
+      const a = $('audio', box), p = a.duration ? a.currentTime / a.duration : 0, bar = $('.aud__bar', box);
+      box.classList.toggle('is-on', !a.paused);
+      $('.aud__bar i', box).style.transform = `scaleX(${p})`; bar.setAttribute('aria-valuenow', Math.round(p * 100));
+      $('.aud__t', box).textContent = !a.paused || a.currentTime ? fmt(a.currentTime) : fmt(a.duration);
+      $('.aud__play', box).setAttribute('aria-label', a.paused ? T('Spila', 'Play') : T('Stöðva', 'Pause'));
+    };
+    // media events do not bubble, but they pass the document on the way down
+    ['play', 'pause', 'timeupdate', 'loadedmetadata', 'ended'].forEach(ev => document.addEventListener(ev, e => { const box = e.target.closest && e.target.closest('[data-aud]'); if (box) sync(box); }, true));
+    const seek = (a, f) => { if (a.duration) a.currentTime = Math.max(0, Math.min(1, f)) * a.duration; };
+    document.addEventListener('click', e => {
+      const box = e.target.closest('[data-aud]'); if (!box) return;
+      const a = $('audio', box), bar = e.target.closest('.aud__bar');
+      if (bar) { const r = bar.getBoundingClientRect(); seek(a, (e.clientX - r.left) / r.width); return; }
+      if (e.target.closest('.aud__play')) {
+        if (a.paused) { $$('audio').forEach(o => o !== a && o.pause()); a.play().catch(() => { }); } else a.pause();
+      }
+    });
+    document.addEventListener('keydown', e => {
+      const bar = e.target.closest && e.target.closest('.aud__bar'); if (!bar || !/^Arrow(Left|Right)$/.test(e.key)) return;
+      const a = $('audio', bar.closest('[data-aud]')); if (!a.duration) return;
+      e.preventDefault(); a.currentTime = Math.max(0, Math.min(a.duration, a.currentTime + (e.key === 'ArrowRight' ? 5 : -5)));
+    });
+  }
+  // the calm switch: remembered in this browser, and the page starts again in the other mode
+  function calmSwitch() {
+    if (window.__ttCalm) return; window.__ttCalm = true;
+    document.addEventListener('click', e => {
+      if (!e.target.closest('[data-calm]') || PREVIEW) return;
+      try { localStorage.setItem('tt.calm', CALM ? '0' : '1'); } catch { }
+      const u = new URL(location.href); u.searchParams.delete('calm');   // a ?calm= in the address would undo the choice
+      location.replace(u.href);
+    });
+  }
   function lazyFrames() {
     $$('iframe[data-src]').forEach(f => {
       const io = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) { f.src = f.dataset.src; f.removeAttribute('data-src'); io.disconnect(); } }, { rootMargin: '600px' });
@@ -856,6 +936,7 @@
     ctx = gsap.context(() => {
       const mm = gsap.matchMedia();
 
+      if (!REDUCED) {
       // headings: letters rise out of a mask
       $$('[data-split]').forEach(el => {
         const s = new SplitText(el, { type: 'lines,words,chars', linesClass: 'line-mask' });
@@ -906,10 +987,11 @@
       // finished while the whole text is still on the screen (it used to end with the text half gone)
       mm.add('(min-width: 861px)', () => $$('[data-read]').forEach(el => readIn(el, { trigger: el, start: 'top 92%', end: 'bottom 64%' })));
       mm.add('(max-width: 860px)', () => $$('[data-read]').forEach(el => { const sec = el.closest('.quote') || el; readIn(el, { trigger: sec === el ? el : $('.quote__text', sec) || el, start: 'top 92%', end: 'bottom 66%' }); }));
+      }
 
       // past the opening, the bar sits on its own black ground, so the menu never runs into the page's words
       const bar = $('.bar');
-      if (bar && (DATA.theme || {}).solidBar !== false) ScrollTrigger.create({ start: () => HERO_ST ? HERO_ST.end - 2 : $('.hero').offsetHeight * .6, end: 'max', onToggle: s => bar.classList.toggle('is-solid', s.isActive) });
+      if (bar && (DATA.theme || {}).solidBar !== false) REDUCED ? bar.classList.add('is-solid') : ScrollTrigger.create({ start: () => HERO_ST ? HERO_ST.end - 2 : $('.hero').offsetHeight * .6, end: 'max', onToggle: s => bar.classList.toggle('is-solid', s.isActive) });
 
       // reading progress, a hairline along the top
       gsap.fromTo('#progress', { scaleX: 0 }, { scaleX: 1, ease: 'none', scrollTrigger: { start: 0, end: 'max', scrub: true } });
@@ -1001,7 +1083,7 @@
       });
       // free arrangement: each picture rises into place, and drifts a little with its depth
       const stage = $('#galStage');
-      if (stage) mm.add('(min-width: 861px)', () => {
+      if (stage && !REDUCED) mm.add('(min-width: 861px)', () => {
         $$('.gal__item', stage).forEach(fig => {
           gsap.from(fig, { y: 70, opacity: 0, duration: 1.3, ease: 'expo.out', scrollTrigger: { trigger: fig, start: 'top 92%' } });
           const depth = ((parseInt(fig.style.zIndex) || 1) % 3) + 1;
@@ -1028,7 +1110,7 @@
 
   // marquee runs forever, faster and in the scroll direction while scrolling
   function marquee() {
-    const tr = $('#marquee'); if (!tr || !hasGsap) return;
+    const tr = $('#marquee'); if (!tr || !hasGsap || REDUCED) return;
     let x = 0, dir = -1;
     gsap.ticker.add((t, dt) => {
       const v = lenis ? lenis.velocity : 0;
@@ -1041,7 +1123,7 @@
   }
 
   function magnets() {
-    if (!FINE || !hasGsap) return;
+    if (!FINE || !hasGsap || REDUCED) return;
     document.addEventListener('pointermove', e => {
       $$('[data-magnet]').forEach(el => {
         const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
@@ -1200,7 +1282,7 @@
     const reveal = (fast) => {
       body.classList.remove('is-loading');
       if (lenis) lenis.start();
-      if (!hasGsap) return;
+      if (!hasGsap || REDUCED) return;   // calm: the page is simply there
       const tl = gsap.timeline();
       tl.from('#journey', { opacity: 0, scale: 1.25, duration: 2.4, ease: 'expo.out' }, fast ? 0 : .05)
         .from('.hero__foot > *, .bar', { y: 24, opacity: 0, duration: 1, ease: 'power3.out', stagger: .08 }, '-=1.4');
@@ -1229,7 +1311,7 @@
   function boot(d) {
     if (ctx) { ctx.revert(); ctx = null; }
     render(d);
-    loadEvents(); lazyFrames(); contactForm(); booking(); cvButton(); showNight(); notifyForm();
+    loadEvents(); lazyFrames(); audioPlayers(); calmSwitch(); contactForm(); booking(); cvButton(); showNight(); notifyForm();
     if (!booted) {
       booted = true;
       smooth(); magnets(); links();

@@ -65,7 +65,7 @@ a { color: inherit; }
 .f { display: grid; gap: 6px; margin-bottom: 16px; }
 .f > span { font-size: 12px; font-weight: 500; color: var(--dim); display: flex; justify-content: space-between; gap: 10px; }
 .f > span small { font-weight: 400; opacity: .8; }
-input[type=text], input[type=password], input[type=email], input[type=url], textarea, select {
+input[type=text], input[type=password], input[type=email], input[type=url], input[type=date], textarea, select {
   width: 100%; background: var(--s2); color: var(--paper); border: 1px solid var(--rule); border-radius: 10px; padding: 10px 12px; font: inherit; outline: none; transition: border-color .2s, background .2s;
 }
 input:focus, textarea:focus, select:focus { border-color: var(--accent); background: var(--s3); }
@@ -225,3 +225,50 @@ dialog h3 { font: 400 28px/1 var(--serif); margin: 0 0 14px; }
 .tour__card .tour__n { font-size: 11px; letter-spacing: .12em; color: var(--accent); margin: 0; }
 .tour__btns { display: flex; gap: 8px; align-items: center; }
 .tour__skip { background: none; border-color: transparent; color: var(--dim); }
+
+/* shows that have ended, offered for Verk */
+.past { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 10px 0; border-top: 1px solid var(--rule); }
+.past__t { display: grid; gap: 2px; min-width: 0; }
+.past__t b { font: 400 20px/1.15 var(--serif); }
+.past__t small { color: var(--dim); font-size: 12px; }
+.pg-box__h { font: 500 11px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); margin: 4px 0 10px; }
+.pg-box--work { border-left-color: var(--rule); }
+
+/* phone: tools in a bar along the bottom, where the thumb is; big enough to hit; no zooming into fields */
+@media (max-width: 720px) {
+  html, body { height: 100dvh; }
+  .app { height: 100dvh; grid-template-rows: 52px auto 1fr; grid-template-columns: minmax(0, 1fr); }
+  .panel, .tabs { min-width: 0; }
+  .item__head .mini { flex: none; }
+  .item__head .t small { display: block; margin: 2px 0 0; overflow: hidden; text-overflow: ellipsis; }
+  .top { padding: 0 14px; gap: 10px; }
+  .top__status { display: block; margin-left: auto; font-size: 10px; }
+  .top__tools { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; margin: 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--s1); border-top: 1px solid var(--rule); justify-content: space-between; gap: 8px; }
+  .top__tools .btn, .top__tools .icon { height: 44px; }
+  .top__tools .icon { width: 44px; }
+  .top__tools #publish { flex: 1; justify-content: center; }
+  #pvBtn { flex: 1; justify-content: center; display: inline-flex !important; }
+  .tabs { position: sticky; top: 0; z-index: 5; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button { padding: 10px 12px; }
+  .panel { padding: 20px 16px calc(110px + env(safe-area-inset-bottom)); }
+  .panel h2 { font-size: 34px; }
+  input[type=text], input[type=password], input[type=email], input[type=url], input[type=date], textarea, select { font-size: 16px; }
+  .btn--small { height: 38px; padding: 0 14px; }
+  .item__head .mini { width: 38px; height: 38px; }
+  .toggle { padding: 12px 0; }
+  .toggle i { width: 46px; height: 28px; }
+  .toggle i::after { width: 22px; height: 22px; }
+  .toggle input:checked + i::after { transform: translateX(18px); }
+  .app.show-preview .preview { inset: 52px 0 calc(64px + env(safe-area-inset-bottom)) 0; }
+  .past { grid-template-columns: 1fr auto; }
+  .past__t { grid-column: 1 / -1; }
+  .toast { bottom: calc(84px + env(safe-area-inset-bottom)); opacity: 0; transition: transform .45s cubic-bezier(.7,0,.2,1), opacity .3s; }
+  .toast.on { opacity: 1; }
+}
+
+input[type=date] { color-scheme: dark; }
+
+/* long titles never push a card wider than its column */
+.list { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.item, .item__body { min-width: 0; }
