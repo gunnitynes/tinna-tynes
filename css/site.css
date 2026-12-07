@@ -685,6 +685,7 @@ html.has-gift .gift { display: grid; }
 
 /* the calm opening: the name and her line, still */
 .j-flat { font-size: clamp(72px, 14.5vw, 230px); }
+.j-name { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .j-veil { z-index: 2; pointer-events: none; transition: opacity 1.4s ease; }
 .j-veil.out { opacity: 0; }
 html:not(.calm) .j-flat__line { animation: jLine 1s .1s cubic-bezier(.2, .7, .1, 1) both; }

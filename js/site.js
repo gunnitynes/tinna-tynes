@@ -18,7 +18,7 @@
   const hasGsap = !!window.gsap;
   if (hasGsap) gsap.registerPlugin(ScrollTrigger, SplitText);
 
-  let DATA = null, lenis = null, ctx = null, booted = false, journey = null, HERO_ST = null, LAND_ST = null;
+  let NAME_H = null, JFAIL = false, DATA = null, lenis = null, ctx = null, booted = false, journey = null, HERO_ST = null, LAND_ST = null;
   // the site speaks Icelandic, or English when that is switched on and chosen (js/common.js)
   let LANG = 'is';
   const T = (is, en) => (LANG === 'en' && en != null ? en : is);
@@ -200,7 +200,10 @@
     journey = window.Journey && !REDUCED ? window.Journey.build($('#journey'), { first: h.first || '', last: h.last || '', meta: [h.role, h.place].filter(Boolean).join('  /  '), words, tags, gate,
       snap: () => LANDING ? snapSection($('.sec--landing'), $('.hero')) : null, onLand }) : null;
     // no WebGL: the name, plainly
-    if (!journey) $('#journey').innerHTML = `<div class="j-flat"><span>${esc(h.first || '')}</span><em>${esc(h.last || '')}</em>${h.line ? `<p class="j-flat__line">${rich(h.line)}</p>` : ''}</div>`;
+    NAME_H = h;
+    // waiting for the corridor: her name drawn exactly where the corridor will hold it, so it arrives around the name unnoticed
+    if (!journey) $('#journey').innerHTML = !REDUCED && !window.Journey && !JFAIL ? '<canvas class="j-name"></canvas>' : flatHtml(h);
+    drawName();
 
     // sections in the chosen order
     const chap = id => /^k-/.test(id) ? (d.chapters || []).find(c => c && c.id === id && shown(c)) : null;
@@ -1300,20 +1303,49 @@
      When it is ready, and the visitor is still at the opening, the page is drawn again with it, and
      the corridor fades in over the name. Anyone who has already scrolled on keeps the plain opening. */
   let RAW = null, JOURNEY_ASKED = false;
+  const flatHtml = h => `<div class="j-flat"><span>${esc(h.first || '')}</span><em>${esc(h.last || '')}</em>${h.line ? `<p class="j-flat__line">${rich(h.line)}</p>` : ''}</div>`;
+  /* her name as the corridor's camera sees it at the start (same numbers as journey.js: the name
+     hangs 430 and 470 ahead, 150 units tall, lens 72° or 84° on tall screens, a breath of fog) */
+  function drawName() {
+    const cv = $('#journey .j-name'); if (!cv || !NAME_H) return;
+    const W = cv.parentNode.clientWidth || innerWidth, H = cv.parentNode.clientHeight || innerHeight, r = Math.min(devicePixelRatio || 1, 2);
+    cv.width = Math.round(W * r); cv.height = Math.round(H * r);
+    const x = cv.getContext('2d'); x.scale(r, r);
+    const st = getComputedStyle(document.body), root = getComputedStyle(document.documentElement);
+    const v = (n, dflt) => (st.getPropertyValue(n) || root.getPropertyValue(n) || dflt).trim();
+    const ink = v('--ink', '#0c0a09'), paper = v('--paper', '#efe7dc'), accent = v('--accent', '#ff5a36'), display = v('--display', '"Instrument Serif", serif');
+    const A = 300, FS = 220, PAD = FS * .25, CH = Math.ceil(FS * 1.25), HW = 150;
+    const tanH = Math.tan((W / H < .8 ? 84 : 72) * Math.PI / 360);
+    const rgb = c => { const t = document.createElement('i'); t.style.color = c; document.body.append(t); const m = getComputedStyle(t).color.match(/[\d.]+/g).map(Number); t.remove(); return m; };
+    const lin = c => { c /= 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; }, srgb = c => 255 * (c <= .0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - .055);
+    const fogged = (col, d) => { const t = Math.min(1, Math.max(0, (d - 260) / 2040)), f = t * t * (3 - 2 * t), a = rgb(col), b = rgb(ink); return `rgb(${[0, 1, 2].map(i => Math.round(srgb(lin(a[i]) * (1 - f) + lin(b[i]) * f))).join(',')})`; };
+    for (const s of [{ t: NAME_H.first, x: -.36 * A, y: .2 * A, d: 430, right: false, lean: false }, { t: NAME_H.last, x: .36 * A, y: -.24 * A, d: 470, right: true, lean: true }]) {
+      if (!s.t) continue;
+      const font = sz => `${s.lean ? 'italic ' : ''}400 ${sz}px ${display}`;
+      x.font = font(FS); const cw = Math.max(4, Math.ceil(x.measureText(s.t).width + PAD * 2)), u = HW / CH;   // world units per texture pixel
+      const k = (H / 2) / (s.d * tanH);                                                                        // screen px per world unit at that distance
+      const left = s.right ? s.x - cw * u + 2 * PAD * u : s.x;                                                // where the letters start, in the world
+      const fr = Math.min(1, Math.max(0, (880 - s.d) / 470));
+      x.globalAlpha = fr * fr * (3 - 2 * fr);
+      x.fillStyle = fogged(s.lean ? accent : paper, s.d);
+      x.font = font(FS * u * k); x.textBaseline = 'middle';
+      x.fillText(s.t, W / 2 + left * k, H / 2 - (s.y - .02 * HW) * k);
+    }
+  }
   function loadJourney() {
     if (REDUCED || JOURNEY_ASKED || window.Journey) return; JOURNEY_ASKED = true;
     const url = new URL('journey.js' + new URL(import.meta.url).search, import.meta.url).href;
     import(url).then(() => {
       if (!window.Journey || !RAW) return;
       if (scrollY > innerHeight * .25 || document.querySelector('.vb.on, .lb.on, .sheet.on, html.has-gift')) return;
-      const hero = $('.hero'), flat = $('#journey .j-flat');
-      const veil = flat ? flat.cloneNode(true) : null;
-      if (veil) { veil.classList.add('j-veil'); hero.append(veil); }
+      // the drawn name stays underneath while the corridor (with the same name in the same place) fades in over it
+      const jr = $('#journey'), still = $('#journey .j-name');
+      if (still) { still.classList.add('j-under'); jr.before(still); }
       boot(RAW);
       if (journey) journey.size();
-      if (hasGsap) gsap.fromTo('#journey', { opacity: 0, scale: 1.06 }, { opacity: 1, scale: 1, duration: 1.8, ease: 'power2.out' });
-      if (veil) requestAnimationFrame(() => requestAnimationFrame(() => { veil.classList.add('out'); setTimeout(() => veil.remove(), 1600); }));
-    }).catch(e => console.warn('corridor', e));
+      if (hasGsap) gsap.fromTo(jr, { opacity: 0 }, { opacity: 1, duration: 1.6, ease: 'power1.inOut', onComplete: () => still && still.remove() });
+      else if (still) still.remove();
+    }).catch(e => { console.warn('corridor', e); JFAIL = true; const j = $('#journey .j-name'); if (j && NAME_H) j.parentNode.innerHTML = flatHtml(NAME_H); });
   }
 
   const loaded = (k, w) => { if (window.TT_LOAD) TT_LOAD.done(k, w); };
@@ -1330,11 +1362,11 @@
       // whenever the scroll comes to rest past the opening, the opening has landed (even if frames were skipped on the way)
       ScrollTrigger.addEventListener('scrollEnd', () => { if (journey && HERO_ST && scrollY >= HERO_ST.end) journey.finish(); }); lightbox(); videoBox(); marquee();
       // rebuild the corridor when the width changes (phones change height while scrolling; ignore that)
-      let rw = innerWidth; addEventListener('resize', () => { heroHeight(); if (!journey) return; journey.resize(); if (innerWidth !== rw) { rw = innerWidth; ScrollTrigger.refresh(); } });
+      let rw = innerWidth; addEventListener('resize', () => { heroHeight(); if (!journey) { drawName(); return; } journey.resize(); if (innerWidth !== rw) { rw = innerWidth; ScrollTrigger.refresh(); } });
       if (FINE) addEventListener('pointermove', e => { if (journey && scrollY < innerHeight * 8) journey.look(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); }, { passive: true });
       // the journey paints its words into textures, so repaint once the real fonts are in
       const faces = [...((DATA.theme || {}).type === 'grotesk' ? ['400 100px "Space Grotesk"'] : []),'400 100px "Cormorant"', 'italic 400 100px "Cormorant"', '400 100px "Instrument Serif"', 'italic 400 100px "Instrument Serif"', '400 100px "JetBrains Mono"', '500 40px "JetBrains Mono"'];
-      (document.fonts ? Promise.all(faces.map(f => document.fonts.load(f, 'Ððabc'))).then(() => document.fonts.ready) : Promise.resolve()).then(() => { if (journey) journey.size(); ScrollTrigger.refresh(); loaded('type', 10); });
+      (document.fonts ? Promise.all(faces.map(f => document.fonts.load(f, 'Ððabc'))).then(() => document.fonts.ready) : Promise.resolve()).then(() => { if (journey) journey.size(); else drawName(); ScrollTrigger.refresh(); loaded('type', 10); });
       animate(); intro();
       // the page is drawn: now fetch the corridor (in the admin's preview too, so she sees the real thing)
       requestAnimationFrame(() => setTimeout(loadJourney, 60));
