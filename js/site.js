@@ -96,7 +96,9 @@
      lets go it is exactly where the copy was; the hero hides, the rest of the section follows. */
   let LANDING = false;
   const LIFT = .55;   // as the line is written in, the heading rises by this share of the line's height
-  const LAND_LEN = .85, WRITE = .55;   // the landing's pin, in screens; the share of it that writes the line (the rest is the beat)
+  // the landing's pin, in screens, and the share of it that writes the line. No long beat after it: once the
+  // line is written the next scroll already lifts the page (a still stretch felt like the site had frozen)
+  const LAND_LEN = .52, WRITE = .9;
   // the scroll position where the landing's heading sits at the top, under the bar, with the rest of the section below it
   function landTop() {
     if (!LAND_ST) return 0;
@@ -1017,12 +1019,12 @@
       if (lead) {
         const words = $$('.word', lead), core = $('.land-core');
         gsap.set(words, { opacity: 0 });
-        const tl = gsap.timeline({ scrollTrigger: { trigger: '.land-head', start: 'top top', end: '+=' + Math.round(innerHeight * LAND_LEN), pin: true, scrub: .6, invalidateOnRefresh: true, refreshPriority: 1 } });   // measured right after the opening's pin, before everything below
+        const tl = gsap.timeline({ scrollTrigger: { trigger: '.land-head', start: 'top top', end: '+=' + Math.round(innerHeight * LAND_LEN), pin: true, scrub: .4, invalidateOnRefresh: true, refreshPriority: 1 } });   // measured right after the opening's pin, before everything below
         LAND_ST = tl.scrollTrigger;
         // written in over the first part of the pin; the rest of it is the beat where the line sits alone
         tl.to(core, { y: () => -lead.offsetHeight * LIFT, ease: 'power1.inOut', duration: WRITE }, 0)
           .fromTo(words, { opacity: 0, z: -340, yPercent: 60, rotateX: -55, filter: 'blur(10px)', transformPerspective: 700 },
-            { opacity: 1, z: 0, yPercent: 0, rotateX: 0, filter: 'blur(0px)', ease: 'power2.out', duration: .2, stagger: { each: (WRITE - .24) / Math.max(1, words.length) } }, .03)
+            { opacity: 1, z: 0, yPercent: 0, rotateX: 0, filter: 'blur(0px)', ease: 'power2.out', duration: .33, stagger: { each: (WRITE - .38) / Math.max(1, words.length) } }, .05)
           .set({}, {}, 1);
         // then the heading and its line rise to the top of the screen, and the rest of the section joins below them
         const rest = $$('.sec--landing .land-rest'), cue = $('.land-core .cue');
@@ -1030,7 +1032,7 @@
         const pieces = rest.flatMap(el => el.matches('.about') ? $$('.about__body > *, .facts > li', el) : [el])
           .map(el => ({ el, r: el.getBoundingClientRect() })).sort((a, b) => (a.r.top - b.r.top) || (a.r.left - b.r.left)).map(o => o.el);
         pieces.forEach((el, k) => {
-          const st = () => LAND_ST.end - innerHeight * .04 + innerHeight * .045 * k;
+          const st = () => LAND_ST.end - innerHeight * .09 + innerHeight * .045 * k;
           gsap.fromTo(el, { opacity: 0, y: 34, filter: 'blur(6px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', ease: 'power2.out',
             scrollTrigger: { start: st, end: () => st() + innerHeight * .26, scrub: .7, invalidateOnRefresh: true } });
         });
@@ -1175,7 +1177,7 @@
     });
   }
   // Um mig on the beat: its heading and line alone on the screen, the rest waits for scrolling
-  const beatY = () => Math.round(LAND_ST.start + (LAND_ST.end - LAND_ST.start) * (WRITE + .12));
+  const beatY = () => Math.round(LAND_ST.start + (LAND_ST.end - LAND_ST.start) * WRITE);
   // does a trip from here to y pass through the opening's words?
   const throughWords = y => !!(journey && HERO_ST && LANDING && Math.min(scrollY, y) < HERO_ST.end - 2 && Math.abs(y - scrollY) > 40);
 
