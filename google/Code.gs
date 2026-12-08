@@ -90,6 +90,7 @@ function doGet(e) {
   if (a === 'unsub') return unsubscribe_(e.parameter.k);
   if (a === 'stats') { try { return json_(stats_()); } catch (err) { return json_({ ok: false, error: String(err.message || err) }); } }
   if (a === 'slots') { try { return json_(slots_(true)); } catch (err) { return json_({ ok: false, error: String(err.message || err) }); } }
+  if (a === 'opens') { try { return json_(opens_()); } catch (err) { return json_({ ok: false, error: String(err.message || err) }); } }
   if (a === 'past') { try { return json_(past_()); } catch (err) { return json_({ ok: false, error: String(err.message || err) }); } }
   if (a !== 'events') return json_({ ok: false, error: 'unknown' });
 
@@ -702,7 +703,7 @@ function hit_(d) {
   const props = PropertiesService.getScriptProperties();
   const today = Utilities.formatDate(new Date(), 'GMT', 'yyyy-MM-dd');
   const count = props.getProperty('hday') === today ? Number(props.getProperty('hcount') || 0) : 0;
-  if (count >= CONFIG.hitsPerDay) return { ok: true };
+  if (count >= CONFIG.hitsPerDay && page.indexOf('/mappa/') !== 0) return { ok: true };   // a portfolio being opened is always noted
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) return { ok: true };
   try {
@@ -710,6 +711,24 @@ function hit_(d) {
     props.setProperties({ hday: today, hcount: String(count + 1) });
   } finally { lock.releaseLock(); }
   return { ok: true };
+}
+// the portfolios (mappa/?m=id): how often each was opened, first and last time, phone or computer.
+// Nothing about who opened it. Cached 2 minutes.
+function opens_() {
+  const cache = CacheService.getScriptCache(), hit = cache.get('opens');
+  if (hit) return JSON.parse(hit);
+  const m = {};
+  hitSheet_().getDataRange().getValues().slice(1).forEach(r => {
+    const p = String(r[1] || '');
+    if (p.indexOf('/mappa/') !== 0) return;
+    const id = p.slice(7), t = (r[0] instanceof Date ? r[0] : new Date(r[0])).getTime();
+    if (!id || !isFinite(t)) return;
+    const o = m[id] || (m[id] = { n: 0, first: t, last: t, phone: 0 });
+    o.n++; o.first = Math.min(o.first, t); o.last = Math.max(o.last, t); if (r[3] === 'sími') o.phone++;
+  });
+  const out = { ok: true, m };
+  try { cache.put('opens', JSON.stringify(out), 120); } catch (err) { }
+  return out;
 }
 // the admin's numbers: the last 30 days, totals only (cached 10 min)
 function stats_() {

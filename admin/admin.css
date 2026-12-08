@@ -272,3 +272,13 @@ input[type=date] { color-scheme: dark; }
 /* long titles never push a card wider than its column */
 .list { min-width: 0; grid-template-columns: minmax(0, 1fr); }
 .item, .item__body { min-width: 0; }
+
+/* Möppur: pick works for a portfolio (numbered in the order chosen) */
+.fo-pick { display: grid; gap: 6px; }
+.fo-pick__i { position: relative; display: grid; gap: 2px; text-align: left; padding: 10px 12px 10px 40px; border-radius: 8px; background: #1a1a1a; border: 1px solid #2a2a2a; color: inherit; cursor: pointer; opacity: .6; transition: opacity .2s, border-color .2s; }
+.fo-pick__i b { font-weight: 500; }
+.fo-pick__i small { opacity: .6; }
+.fo-pick__i.on { opacity: 1; border-color: var(--accent, #ff5a36); }
+.fo-pick__i::before { content: ''; position: absolute; left: 12px; top: 50%; translate: 0 -50%; width: 18px; height: 18px; border-radius: 9px; border: 1px solid #555; }
+.fo-pick__i[data-n]:not([data-n=""])::before { content: attr(data-n); border-color: var(--accent, #ff5a36); background: var(--accent, #ff5a36); color: #000; font: 600 11px/18px system-ui; text-align: center; }
+.fo-link { display: block; padding: 8px 10px; border-radius: 6px; background: #151515; font-size: 12px; word-break: break-all; user-select: all; }

@@ -129,12 +129,12 @@
     return JSON.parse(s);
   }
   function sendPreview(focus) {
-    if (focus && PROG_V && focus !== 'work') { PROG_V = null; previewReady = false; frame().src = '../?preview'; }
+    if (focus && ((PROG_V && focus !== 'work') || FOLIO_M)) { PROG_V = null; FOLIO_M = null; previewReady = false; frame().src = '../?preview'; }
     if (focus) pendingFocus = focus;
     clearTimeout(previewTimer);
     previewTimer = setTimeout(() => {
       if (!DRAFT || !frame().contentWindow) return;
-      frame().contentWindow.postMessage({ type: 'tt:draft', data: previewData(), focus: pendingFocus, v: PROG_V, lang: (typeof EDIT_LANG !== 'undefined' && EDIT_LANG === 'en' && english()) ? 'en' : 'is' }, location.origin);
+      frame().contentWindow.postMessage({ type: 'tt:draft', data: previewData(), focus: pendingFocus, v: PROG_V, m: FOLIO_M, lang: (typeof EDIT_LANG !== 'undefined' && EDIT_LANG === 'en' && english()) ? 'en' : 'is' }, location.origin);
       pendingFocus = null;
     }, focus ? 0 : 140);
   }
@@ -270,6 +270,7 @@
         toggle('about.kit', 'Sýna „Kynning“-hnapp', { hint: 'Opnar kynningarblað (A4) sem er sett saman úr síðunni sjálfri: nafn, um mig, verk, umsagnir, myndir og samband. Þar er hnappur til að vista það sem PDF og senda með umsóknum.' }),
         text('about.kitLabel', 'Texti á hnappi', { placeholder: 'Kynning' })),
     ],
+    folios: () => folioPanel(),
     work: () => [
       h('h2', {}, 'Verk'), h('p', { class: 'lede' }, 'Sýningar og verkefni, eins og leikskrá. Þegar músin fer yfir línu rennur heiti verksins yfir hana.'),
       group('Fyrirsögn', text('work.cue', 'Merki'), text('work.heading', 'Fyrirsögn'), area('work.intro', 'Stuttur inngangur', { rows: 2 })),
@@ -584,8 +585,9 @@
   const slugOf = s => String(s || '').toLowerCase().replace(/\*/g, '').replace(/[þæðöáéíóúý]/g, c => SLUG_MAP[c]).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
   const progSlugAt = p => get(p + '.programme.slug') || slugOf(get(p + '.title'));
   let PROG_V = null;   // the preview shows this programme instead of the front page
+  let FOLIO_M = null;  // …or this portfolio (Möppur)
   function previewWork(v) {
-    PROG_V = v; previewReady = false;
+    PROG_V = v; FOLIO_M = null; previewReady = false;
     frame().src = '../verk/?preview&v=' + encodeURIComponent(v);
   }
   // shows in her calendar that have ended, not yet in Verk: one click makes each a line
@@ -624,7 +626,7 @@
     return box;
   }
   function previewProgramme(v) {
-    PROG_V = v; previewReady = false;
+    PROG_V = v; FOLIO_M = null; previewReady = false;
     frame().src = '../leikskra/?preview&v=' + encodeURIComponent(v);
   }
   function loadScript(src) {
@@ -685,7 +687,7 @@
     num();
     return [h('div', { class: 'pg-box pg-box--work' },
       h('div', { class: 'pg-box__h' }, 'Síða verksins'),
-      toggle(p + '.page', 'Sér síða fyrir verkið', { hint: `Þegar eitthvað er komið hér (texti, myndir, aðstandendur), myndband eða umsögn um verkið, fær það sína eigin síðu: ${SITE}/verk/?v=${v}. Línan í Verk opnar hana.` }),
+      toggle(p + '.page', 'Sér síða fyrir verkið', { hint: `Þegar eitthvað er komið hér (texti, myndir, aðstandendur), myndband eða umsögn um verkið, fær það sína eigin síðu: ${SITE}/verk/${v}/ (nokkrum mínútum eftir að þú birtir). Línan í Verk opnar hana. Þegar hlekknum er deilt (Messenger, Instagram, tölvupóstur) birtist spjald með fyrstu myndinni og heiti verksins.` }),
       area(p + '.text', 'Um verkið', { rows: 5, hint: 'Fyrsta efnisgreinin verður stór. Auð lína = ný efnisgrein. *Stjörnur* lita orð.' }),
       h('div', { class: 'f' }, h('span', {}, 'Myndir', h('small', {}, 'smelltu til að velja, í þeirri röð sem þú vilt')), pool.length ? pics : h('p', { class: 'hint', style: { margin: 0 } }, 'Settu myndir fyrst inn í Myndir; þá getur þú valið þær hér.')),
       h('div', { class: 'f' }, h('span', {}, 'Aðstandendur'), list(p + '.programme.credits', {
@@ -884,6 +886,76 @@
   }
 
   /* ── visits: totals from her own script, no cookies, nothing about anyone ── */
+  /* ── portfolios (mappa/?m=id): works picked for one application, with a letter; she sees when it is opened ── */
+  function previewFolio(id) { PROG_V = null; FOLIO_M = id; previewReady = false; frame().src = '../mappa/?preview&m=' + encodeURIComponent(id); }
+  const folioId = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
+  let OPENS = null;
+  function opensOf(id) { return OPENS && OPENS.m ? OPENS.m[id] || null : null; }
+  function openedText(id) {
+    const o = opensOf(id);
+    if (!OPENS) return '';
+    if (!o) return 'Ekki opnuð enn';
+    const d = new Date(o.last), MON = ['jan.', 'feb.', 'mars', 'apríl', 'maí', 'júní', 'júlí', 'ágúst', 'sept.', 'okt.', 'nóv.', 'des.'];
+    return `Opnuð ${o.n}× · síðast ${d.getDate()}. ${MON[d.getMonth()]} kl. ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+  function folioPanel() {
+    const url = ((DRAFT.google || {}).script || '').trim();
+    const box = h('div', {});
+    const out = [h('h2', {}, 'Möppur'),
+      h('p', { class: 'lede' }, 'Úrval verka fyrir eina umsókn: hátíð, styrk, leikhús, prufu. Þú velur verkin og skrifar nokkur orð, og færð hlekk til að senda. Þú sérð hér þegar mappan er opnuð.'),
+      h('p', { class: 'hint' }, 'Mappan er hvergi á síðunni og leitarvélar sjá hana ekki, en hver sem fær hlekkinn getur opnað hann. Skrifaðu ekkert í hana sem má ekki sjást. Hlekkurinn virkar þegar þú hefur ýtt á Birta.'),
+      box];
+    const draw = () => {
+      box.innerHTML = '';
+      box.append(list('folios', {
+        title: f => f.title || (f.to ? 'Fyrir ' + f.to : 'Ný mappa'),
+        sub: f => [f.on === false ? 'Lokuð' : f.until && String(f.until) < new Date().toISOString().slice(0, 10) ? 'Útrunnin' : '', openedText(f.id)].filter(Boolean).join(' · '),
+        blank: () => ({ id: folioId(), title: '', to: '', note: '', works: [], lang: 'is', until: '', on: true }), addLabel: 'Ný mappa',
+        fields: (p, f) => {
+          if (!f.id) set(p + '.id', folioId(), { instant: true });
+          const link = `${SITE}/mappa/?m=${get(p + '.id')}`;
+          const items = (get('work.items') || []).filter(i => i && i.title);
+          const chosen = () => get(p + '.works') || [];
+          const picks = h('div', { class: 'fo-pick' }, ...items.map(i => {
+            const v = (i.programme && i.programme.slug) || slugOf(i.title);
+            const b = h('button', { class: 'fo-pick__i' + (chosen().includes(v) ? ' on' : ''), type: 'button',
+              onclick: () => { const c = chosen(); set(p + '.works', c.includes(v) ? c.filter(x => x !== v) : [...c, v], { instant: true }); num(); } },
+              h('b', {}, String(i.title).replace(/\*/g, '')), h('small', {}, [i.year, i.role].filter(Boolean).join(' · ') + (i.hidden ? ' · falið' : '')));
+            b.dataset.v = v; return b;
+          }));
+          const num = () => { const c = chosen(); [...picks.children].forEach(b => { const k = c.indexOf(b.dataset.v); b.classList.toggle('on', k >= 0); b.dataset.n = k < 0 ? '' : String(k + 1); }); };
+          num();
+          const o = opensOf(get(p + '.id'));
+          const copy = h('button', { class: 'btn btn--small', type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(link); toast('Hlekkurinn er afritaður.'); } catch { prompt('Afritaðu hlekkinn:', link); } } }, 'Afrita hlekk');
+          return [
+            o ? h('p', { class: 'okay' }, `● Opnuð ${o.n} sinnum${o.phone ? ` (${o.phone} í síma)` : ''}. Fyrst ${new Date(o.first).toLocaleString('is-IS', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}, síðast ${new Date(o.last).toLocaleString('is-IS', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.`)
+              : OPENS ? h('p', { class: 'hint' }, '○ Ekki opnuð enn.') : null,
+            text(p + '.title', 'Heiti (bara fyrir þig)', { placeholder: 'Umsókn — Listahátíð 2027', shared: true }),
+            text(p + '.to', 'Fyrir hvern', { placeholder: 'Listahátíð í Reykjavík', shared: true, hint: 'Stendur efst: „Fyrir Listahátíð í Reykjavík“. Má vera autt.' }),
+            area(p + '.note', 'Bréfið', { rows: 6, shared: true, hint: 'Nokkur orð til þeirra sem lesa: af hverju þessi verk, af hverju þau. Fyrsta efnisgreinin verður stór. *Stjörnur* lita orð.' }),
+            h('div', { class: 'f' }, h('span', {}, 'Verkin', h('small', {}, 'smelltu til að velja, í þeirri röð sem þú vilt')), items.length ? picks : h('p', { class: 'hint', style: { margin: 0 } }, 'Settu verk inn í Verk fyrst.')),
+            h('p', { class: 'hint' }, 'Úr hverju verki kemur fyrsta efnisgreinin af „Um verkið“, fyrsta myndin (eða myndbandið) og fyrsta umsögnin. Því meira sem er komið í Verk, því betri verður mappan.'),
+            area(p + '.bio', 'Um mig (valfrjálst)', { rows: 4, shared: true, hint: 'Autt = inngangurinn og fyrsta efnisgreinin úr Um mig. Skrifaðu annað hér ef þessi umsókn þarf aðra kynningu.' }),
+            toggle(p + '.about', 'Sýna „Um mig“'),
+            toggle(p + '.cv', 'Hnappur fyrir ferilskrána', { hint: 'Ef ferilskráin er á í Um mig og Google-tengingin komin.' }),
+            toggle(p + '.kit', 'Hlekkur á kynningarblaðið (PDF)'),
+            choice(p + '.lang', 'Tungumál', [['is', 'Íslenska'], ['en', 'Enska']], { hint: 'Á ensku notar mappan ensku textana úr síðunni (þar sem þeir eru til).' }),
+            text(p + '.until', 'Opin til (valfrjálst)', { type: 'date', hint: 'Eftir þennan dag segir mappan að hún sé lokuð.' }),
+            toggle(p + '.on', 'Opin'),
+            h('div', { class: 'f' }, h('span', {}, 'Hlekkurinn'), h('code', { class: 'fo-link' }, link)),
+            h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } }, copy,
+              h('button', { class: 'btn btn--small', type: 'button', onclick: () => previewFolio(get(p + '.id')) }, 'Forskoða'),
+              h('a', { class: 'btn btn--small', href: link, target: '_blank', rel: 'noopener' }, 'Opna ↗')),
+          ];
+        },
+      }));
+    };
+    draw();
+    if (SCRIPT_RE.test(url) && !OPENS) fetch(url + '?a=opens').then(r => r.json()).then(j => { if (j && j.ok && j.m) { OPENS = j; if (TAB === 'folios') renderPanel(); } }).catch(() => { });
+    if (!SCRIPT_RE.test(url)) out.push(h('p', { class: 'hint' }, 'Þegar Google-tengingin er komin sérðu hér hvenær hver mappa er opnuð.'));
+    return out;
+  }
+
   function statsPanel() {
     const out = [h('h2', {}, 'Tölfræði'), h('p', { class: 'lede' }, 'Hve margir koma á síðuna, síðustu 30 daga. Talið án vafrakaka: bara síðan, hvaðan fólk kom, sími eða tölva og tungumál. Ekkert sem segir hver kom.')];
     const url = ((DRAFT.google || {}).script || '').trim();
@@ -905,7 +977,7 @@
           j.days.map(([d, n]) => h('i', { style: { height: Math.max(2, n / max * 100) + '%' }, title: fmt(d) + ' — ' + n }))),
         h('div', { class: 'stats__axis mono' }, h('span', {}, fmt(j.days[0][0])), h('span', {}, 'í dag')));
       const table = (title, rows, name) => rows.length ? group(title, h('div', { class: 'stats__rows' }, rows.map(([k, n]) => h('div', {}, h('span', {}, name ? name(k) : k), h('b', { class: 'mono' }, String(n)))))) : null;
-      const pageName = p => p === '/' ? 'Forsíðan' : p === '/jol' ? 'Jólakveðjan' : p.indexOf('/leikskra/') === 0 ? 'Leikskrá · ' + p.slice(10) : p === '/kynning' ? 'Kynning (PDF)' : p;
+      const pageName = p => p.indexOf('/mappa/') === 0 ? 'Mappa · ' + (((DRAFT.folios || []).find(f => f.id === p.slice(7)) || {}).title || p.slice(7)) : p === '/' ? 'Forsíðan' : p === '/jol' ? 'Jólakveðjan' : p.indexOf('/leikskra/') === 0 ? 'Leikskrá · ' + p.slice(10) : p === '/kynning' ? 'Kynning (PDF)' : p;
       [table('Síður', j.pages, pageName), table('Komu frá', j.refs),
        group('Tæki & mál', h('div', { class: 'stats__rows' },
          h('div', {}, h('span', {}, 'Sími'), h('b', { class: 'mono' }, String(j.dev['sími'] || 0))), h('div', {}, h('span', {}, 'Tölva'), h('b', { class: 'mono' }, String(j.dev['tölva'] || 0))),
@@ -980,7 +1052,7 @@
     { id: 'hero', label: 'Forsíða', focus: 'hero' }, { id: 'about', label: 'Um mig', focus: 'about' }, { id: 'work', label: 'Verk', focus: 'work' }, { id: 'reviews', label: 'Umsagnir', focus: 'reviews' },
     { id: 'gallery', label: 'Myndir', focus: 'gallery' }, { id: 'quote', label: 'Tilvitnun', focus: 'quote' }, { id: 'contact', label: 'Samband', focus: 'contact' },
     { id: 'google', label: 'Google', focus: 'booking' },
-    { id: 'chapters', label: 'Nýir kaflar' },
+    { id: 'chapters', label: 'Nýir kaflar' }, { id: 'folios', label: 'Möppur' },
     null, { id: 'order', label: 'Röð kafla' }, { id: 'look', label: 'Útlit' }, { id: 'meta', label: 'Leit & deiling' }, { id: 'stats', label: 'Tölfræði' }, { id: 'history', label: 'Saga' }, { id: 'account', label: 'Aðgangur' },
   ];
   const TABS_BY = Object.fromEntries(TABS.filter(Boolean).map(t => [t.id, t]));
