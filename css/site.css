@@ -31,6 +31,8 @@ body.type-mono { --display: "JetBrains Mono", monospace; --display-track: -0.07e
 
 *, *::before, *::after { box-sizing: border-box; }
 html { background: var(--ink); color: var(--paper); -webkit-text-size-adjust: 100%; }
+/* phones: the page stays the size of the screen: no pinch or double-tap zoom (the viewport tag says the same; this is for browsers that ignore it) */
+body:not(.kit-body) { touch-action: pan-x pan-y; }
 html.lenis, html.lenis body { height: auto; }
 .lenis.lenis-smooth { scroll-behavior: auto !important; }
 .lenis.lenis-stopped { overflow: hidden; }
@@ -224,7 +226,7 @@ main { position: relative; z-index: 2; }
 .gal__head { display: flex; justify-content: space-between; align-items: end; gap: 24px; margin-bottom: clamp(36px, 5vw, 70px); }
 .gal__count { font: 400 clamp(34px, 4vw, 60px)/1 var(--display); color: var(--dim); font-variant-numeric: tabular-nums; }
 .gal__count b { color: var(--paper); font-weight: 400; }
-.gal__track { display: flex; gap: clamp(16px, 2vw, 32px); padding: 0 var(--gut); overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 var(--gut); scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+.gal__track { display: flex; gap: clamp(16px, 2vw, 32px); padding: 0 var(--gut); overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-padding: 0 var(--gut); scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
 .gal__track::-webkit-scrollbar { display: none; }
 .gal__track .gal__item { scroll-snap-align: start; }
 .gal__track.is-drag { scroll-snap-type: none; cursor: grabbing; user-select: none; }
@@ -308,7 +310,7 @@ main { position: relative; z-index: 2; }
   .gal__item { height: 58vh; scroll-snap-align: center; }
   .gal__frame img { transform: none; max-width: calc(100vw - 2 * var(--gut)); object-fit: cover; }   /* a landscape picture never runs off the phone, nor its name with it */
   .gal--free .gal__board { padding: 0; }
-  .gal__stage { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 0 var(--gut); }
+  .gal__stage { display: flex; gap: 14px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 0 var(--gut); }
   .gal__stage::-webkit-scrollbar, .gal__stage::before { display: none; }
   .gal__item--free { position: relative; left: auto; top: auto; width: auto; height: auto; max-width: calc(100vw - 2 * var(--gut)); flex: none; scroll-snap-align: center; }
   .gal__item--free .gal__frame { height: calc(58vh - 40px); }
@@ -388,7 +390,7 @@ body.is-live::after { opacity: .24; }
 .ev__now.is-live { background: var(--accent); color: var(--ink); }
 @media (max-width: 860px) {
   .night { height: 30px; font-size: 9.5px; }
-  .night__in { gap: 12px; overflow-x: auto; scrollbar-width: none; }
+  .night__in { gap: 12px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
   .night .night__place, .night .night__until { display: none; }
   body.has-night .bar, body.has-night .progress { top: 30px; }
 }
@@ -481,7 +483,7 @@ button.pill:hover { background: var(--paper); color: var(--ink); }
 .bk__top { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 18px 0; color: var(--dim); }
 .bk__top i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #34d399; margin-right: 10px; box-shadow: 0 0 10px #34d399; vertical-align: 1px; animation: blink 2.4s infinite; }
 /* the days: a strip of big numbers you can run your eye along */
-.bk__strip { display: flex; align-items: stretch; gap: 0; overflow-x: auto; scrollbar-width: none; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
+.bk__strip { display: flex; align-items: stretch; gap: 0; overflow-x: auto; overflow-y: hidden; touch-action: pan-x pan-y; scrollbar-width: none; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
 .bk__strip::-webkit-scrollbar { display: none; }
 .bk__mo { font: inherit; background: none; border: 0; cursor: pointer; transition: color .2s, background .2s; }
 .bk__mo:hover, .bk__mo:focus-visible { background: rgba(255,255,255,.04); color: var(--paper); }
@@ -490,7 +492,7 @@ button.pill:hover { background: var(--paper); color: var(--ink); }
 .bk__day .mono { color: var(--dim); }
 .bk__day b { font: 400 clamp(56px, 6vw, 96px)/.8 var(--display); letter-spacing: var(--display-track); font-style: var(--display-style); transition: color .3s, transform .5s var(--ease); }
 .bk__day em { font-style: normal; color: var(--dim); font-size: 10px; }
-.bk__day::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .6s var(--ease); }
+.bk__day::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .6s var(--ease); }
 .bk__day:hover { background: color-mix(in srgb, var(--paper) 4%, transparent); }
 .bk__day:hover b { transform: translateY(-4px); }
 .bk__day.is-on b { color: var(--accent); }
