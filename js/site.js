@@ -961,7 +961,9 @@
       });
       $$('[data-fade]').filter(el => !el.closest('.sec--landing')).forEach(el => gsap.from(el, { y: 30, opacity: 0, duration: 1.2, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 88%' } }));
       // lists fold down toward you, one line after another
-      $$('[data-stagger]').filter(el => !el.closest('.sec--landing')).forEach(el => gsap.from(el.children, { rotateX: -80, y: 30, opacity: 0, transformPerspective: 900, transformOrigin: '50% 0%', duration: 1.2, ease: 'expo.out', stagger: .09, scrollTrigger: { trigger: el, start: 'top 85%' } }));
+      // (the work list only rises: tilted, its big titles leaned like italics while they came in)
+      $$('.work__list').forEach(el => gsap.from(el.children, { y: 40, opacity: 0, duration: 1.1, ease: 'expo.out', stagger: .09, scrollTrigger: { trigger: el, start: 'top 85%' } }));
+      $$('[data-stagger]').filter(el => !el.closest('.sec--landing') && !el.matches('.work__list')).forEach(el => gsap.from(el.children, { rotateX: -80, y: 30, opacity: 0, transformPerspective: 900, transformOrigin: '50% 0%', duration: 1.2, ease: 'expo.out', stagger: .09, scrollTrigger: { trigger: el, start: 'top 85%' } }));
       $$('.cue').filter(el => !el.closest('.sec--landing')).forEach(el => gsap.fromTo(el, { '--rule-x': 0 }, { '--rule-x': 1, duration: 1.6, ease: 'expo.inOut', scrollTrigger: { trigger: el, start: 'top 90%' } }));
 
       // headings fly in from the far right and come to rest only as they near the top of the screen
@@ -1129,6 +1131,31 @@
       if (half > 0) { if (x <= -half) x += half; if (x > 0) x -= half; }
       tr.style.transform = `translate3d(${x}px,0,0)`;
     });
+  }
+
+  // phones have no hover: a still line across the middle of the screen lights the work it passes through
+  let focusOff = null;
+  function workFocus() {
+    if (focusOff) focusOff();
+    focusOff = null;
+    if (FINE) return;
+    const rows = $$('.work__row');
+    if (!rows.length) return;
+    let on = null, queued = false;
+    const pick = () => {
+      queued = false;
+      const y = innerHeight * .5;
+      const hit = rows.find(r => { const b = r.getBoundingClientRect(); return b.top <= y && b.bottom > y; }) || null;
+      if (hit === on) return;
+      if (on) on.classList.remove('is-on');
+      if (hit) hit.classList.add('is-on');
+      on = hit;
+    };
+    const tick = () => { if (!queued) { queued = true; requestAnimationFrame(pick); } };
+    addEventListener('scroll', tick, { passive: true });
+    addEventListener('resize', tick);
+    pick();
+    focusOff = () => { removeEventListener('scroll', tick); removeEventListener('resize', tick); if (on) on.classList.remove('is-on'); };
   }
 
   function magnets() {
@@ -1332,7 +1359,7 @@
     RAW = d;
     if (ctx) { ctx.revert(); ctx = null; }
     render(d);
-    loadEvents(); lazyFrames(); audioPlayers(); calmSwitch(); contactForm(); booking(); cvButton(); showNight(); notifyForm();
+    loadEvents(); lazyFrames(); audioPlayers(); calmSwitch(); contactForm(); booking(); cvButton(); showNight(); notifyForm(); workFocus();
     if (!booted) {
       booted = true;
       smooth(); magnets(); links();
