@@ -8,7 +8,7 @@
                     Útgáfur/<Heiti> — <útgáfa>.json   saved versions (written once, never changed) */
 
 // the site's key with Google: public by design (it says which site is asking, not who she is)
-export const CLIENT_ID = '';
+export const CLIENT_ID = '80111042367-eajfsve9ssban2e4n1ahsffe795u43es.apps.googleusercontent.com';
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const API = 'https://www.googleapis.com/drive/v3', UP = 'https://www.googleapis.com/upload/drive/v3';
 const FOLDER = 'application/vnd.google-apps.folder';

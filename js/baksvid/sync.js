@@ -10,7 +10,7 @@
      gone from Drive, untouched → it was deleted on another computer: into the bin here (not deleted)
    Saved versions are written once and never change, so they are simply copied both ways.
    decide() is the rule on its own, so it can be tested; createSync() runs it against Drive. */
-import { toFountain } from './fountain.js';
+import { toFountain } from './fountain.js?v=20261209e';
 
 export function decide(local, remote, book) {
   const known = book || {};

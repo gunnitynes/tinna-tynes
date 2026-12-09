@@ -2,13 +2,13 @@
    the work lives in this browser (store.js) until her Google Drive is connected.
    Three views of one script: Handrit (the page), Spjöld (scenes as index cards to move about),
    Persónur (who is in it, how much they say, a line on each for the cast list). */
-import * as F from './fountain.js';
-import { scripts, versions, persist, dump, restore, uid } from './store.js';
-import { createEditor, LABEL } from './editor.js';
-import * as realDrive from './drive.js';
+import * as F from './fountain.js?v=20261209e';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261209e';
+import { createEditor, LABEL } from './editor.js?v=20261209e';
+import * as realDrive from './drive.js?v=20261209e';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js';
+import { createSync } from './sync.js?v=20261209e';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
