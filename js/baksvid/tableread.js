@@ -5,10 +5,10 @@
    Not every language has a voice on every computer (macOS has none for Icelandic); then the
    nearest one reads, and says so. Or Google's voices (ask.js speech()): Icelandic, a voice per
    character, the (parenthetical) as the way it is said; they cost a little, each line only once. */
-import * as F from './fountain.js?v=20261209q';
-import { h, fill, L, EN, dateLong } from './ui.js?v=20261209q';
-import { scenesOf } from './production.js?v=20261209q';
-import { speech, VOICES, ttsPrice, ttsSpent, hasKey } from './ask.js?v=20261209q';
+import * as F from './fountain.js?v=20261209r';
+import { h, fill, L, EN, dateLong } from './ui.js?v=20261209r';
+import { scenesOf } from './production.js?v=20261209r';
+import { speech, VOICES, ttsPrice, ttsSpent, hasKey } from './ask.js?v=20261209r';
 
 const ME = '__me', NONE = '__none';
 const mmss = s => { s = Math.round(s); const m = Math.floor(s / 60); return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${m}:${String(s % 60).padStart(2, '0')}`; };
@@ -139,22 +139,24 @@ export async function openTableRead(ctx) {
     if (!clips.has(k)) { const p = Promise.all(chunks(t.text).map(text => speech({ text, voice, style: styleOf(t) }))); p.catch(() => clips.delete(k)); clips.set(k, p); }
     return clips.get(k);
   }
+  // Google takes ~4 s a line and a line is often 1-2 s long, so the next six are always on their way
+  const ahead = () => { for (let i = 1; i <= 6; i++) clipsFor(at + i); };
   let audio = null, gErr = null;
   async function sayGoogle(t, voice, my) {
-    const got = clipsFor(at);
+    const got = clipsFor(at); ahead();
     let parts;
     const slow = setTimeout(() => { if (my === token) fill(now, h('b', { class: 'mono' }, t.who || ''), h('span', { class: 'bs-ask__wait mono' }, L('Sæki röddina …', 'Fetching the voice …'))); }, 350);
     try { parts = await got; } catch (e) { clearTimeout(slow); if (my !== token) return; gErr = e.message; pause(); fill(now, h('span', { class: 'bs-ask__err' }, e.message)); return; }
     clearTimeout(slow);
     if (my !== token || !playing) return;
     show(); costNow();
-    clipsFor(at + 1); clipsFor(at + 2);   // the next ones on their way
+    ahead();
     let k = 0;
     const one = () => {
       if (my !== token || !playing) return;
       if (k >= parts.length) { at++; return setTimeout(() => { if (my === token && playing) say(); }, t.who ? 200 : 350); }
       const url = URL.createObjectURL(parts[k++].blob);
-      audio = new Audio(url); audio.playbackRate = R.rate; audio.preservesPitch = true;
+      audio = new Audio(url); audio.playbackRate = R.rate; audio.preservesPitch = true; audio.volume = .85;
       audio.onended = () => { URL.revokeObjectURL(url); one(); };
       audio.onerror = () => { URL.revokeObjectURL(url); one(); };
       audio.play().catch(() => { });
