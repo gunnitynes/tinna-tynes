@@ -1169,7 +1169,7 @@
       if (e.button) return;
       x = e.clientX; y = e.clientY; went = false;
       mark.classList.add('is-holding');
-      t = setTimeout(() => { went = true; mark.classList.remove('is-holding'); location.href = 'baksvid/'; }, 1200);
+      t = setTimeout(() => { went = true; mark.classList.remove('is-holding'); location.href = 'bak/'; }, 1200);
     });
     mark.addEventListener('pointermove', e => { if (t && Math.hypot(e.clientX - x, e.clientY - y) > 12) stop(); });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => mark.addEventListener(ev, stop));
