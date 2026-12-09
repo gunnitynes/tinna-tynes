@@ -1158,6 +1158,25 @@
     focusOff = () => { removeEventListener('scroll', tick); removeEventListener('resize', tick); if (on) on.classList.remove('is-on'); };
   }
 
+  /* the door backstage: hold the name in the bar (about a second) and Baksviðs opens — her own room.
+     Nothing on the page says it is there; a plain click still goes to the top. */
+  function backstage() {
+    const mark = $('.bar__mark');
+    if (!mark || PREVIEW) return;
+    let t = null, x = 0, y = 0, went = false;
+    const stop = () => { clearTimeout(t); t = null; mark.classList.remove('is-holding'); };
+    mark.addEventListener('pointerdown', e => {
+      if (e.button) return;
+      x = e.clientX; y = e.clientY; went = false;
+      mark.classList.add('is-holding');
+      t = setTimeout(() => { went = true; mark.classList.remove('is-holding'); location.href = 'baksvid/'; }, 1200);
+    });
+    mark.addEventListener('pointermove', e => { if (t && Math.hypot(e.clientX - x, e.clientY - y) > 12) stop(); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => mark.addEventListener(ev, stop));
+    mark.addEventListener('click', e => { if (went) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+    mark.addEventListener('contextmenu', e => { if (t || went) e.preventDefault(); });
+  }
+
   function magnets() {
     if (!FINE || !hasGsap || REDUCED) return;
     document.addEventListener('pointermove', e => {
@@ -1362,7 +1381,7 @@
     loadEvents(); lazyFrames(); audioPlayers(); calmSwitch(); contactForm(); booking(); cvButton(); showNight(); notifyForm(); workFocus();
     if (!booted) {
       booted = true;
-      smooth(); magnets(); links();
+      smooth(); magnets(); links(); backstage();
       // whenever the scroll comes to rest past the opening, the opening has landed (even if frames were skipped on the way)
       ScrollTrigger.addEventListener('scrollEnd', () => { if (journey && HERO_ST && scrollY >= HERO_ST.end) journey.finish(); }); lightbox(); videoBox(); marquee();
       // rebuild the corridor when the width changes (phones change height while scrolling; ignore that)

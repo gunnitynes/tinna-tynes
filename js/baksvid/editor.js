@@ -1,0 +1,255 @@
+/* Baksviðs — the script editor. CodeMirror 6 underneath (the editing itself: undo, selection, Icelandic
+   input, search, very long scripts); on top, the play: every line is set as what it is (fountain.js),
+   the marks that say so are folded out of sight, and the keys move from one kind of line to the next
+   the way script software does:
+     Enter   after a name → the speech; after a speech or a direction → the next name;
+             on an empty name → a stage direction;  Shift+Enter → just a new line
+     Tab     cycles what the line is (name → direction → scene → act → transition);
+             inside a speech it puts the line in (brackets) and back
+     ⌘⌥1–7   scene · direction · name · speech · (bracket) · transition · act
+     ⌘I ⌘B ⌘U  italic, bold, underline   ⌘'  a note to herself   ⌘F  find */
+
+const CM = 'https://esm.sh/';
+const D = '?deps=@codemirror/state@6.7.6,@codemirror/view@6.44.2';
+const [S, V, C, A, Q] = await Promise.all([
+  import(CM + '@codemirror/state@6.7.6'),
+  import(CM + '@codemirror/view@6.44.2' + D),
+  import(CM + '@codemirror/commands@6.11.2' + D),
+  import(CM + '@codemirror/autocomplete@6.20.4' + D),
+  import(CM + '@codemirror/search@6.7.3' + D),
+]);
+import { classify, prefixOf, nameOf, bare } from './fountain.js';
+
+const { EditorState, StateField, StateEffect, RangeSetBuilder, Prec, EditorSelection, Compartment } = S;
+const { EditorView, Decoration, ViewPlugin, WidgetType, keymap, drawSelection, placeholder } = V;
+
+export const LABEL = { act: 'Þáttur', scene: 'Atriði', synopsis: 'Lýsing á atriði', character: 'Persóna', dialogue: 'Replika', paren: '(Innskot)', direction: 'Sviðslýsing', transition: 'Skipting', centered: 'Miðjað', lyric: 'Söngur', pagebreak: 'Síðuskil', note: 'Athugasemd', boneyard: 'Geymt', blank: 'Sviðslýsing' };
+
+/* ── what every line is, kept beside the text ── */
+const typesField = StateField.define({
+  create: st => classify(st.doc.toString().split('\n')),
+  update: (v, tr) => tr.docChanged ? classify(tr.state.doc.toString().split('\n')) : v,
+});
+const typeAt = (st, n) => st.field(typesField)[n - 1] || 'blank';
+
+/** what an empty line is about to become, from the line above it */
+function intent(st, n) {
+  const line = st.doc.line(n), t = typeAt(st, n);
+  if (line.length) return t;
+  if (n === 1) return 'direction';
+  const up = typeAt(st, n - 1), upLine = st.doc.line(n - 1);
+  if (upLine.length && (up === 'character' || up === 'dialogue' || up === 'paren' || up === 'lyric')) return 'dialogue';
+  return 'direction';
+}
+/** the type under the cursor, as she would call it */
+export function currentType(st) {
+  const n = st.doc.lineAt(st.selection.main.head).number;
+  return intent(st, n);
+}
+
+/* ── the look: a class per line, the marks hidden, *emphasis* and [[notes]] shown as what they are ── */
+class Ghost extends WidgetType {
+  constructor(text) { super(); this.text = text; }
+  eq(o) { return o.text === this.text; }
+  toDOM() { const s = document.createElement('span'); s.className = 'sl-ghost'; s.textContent = this.text; s.setAttribute('aria-hidden', 'true'); return s; }
+  ignoreEvent() { return true; }
+}
+const GHOST = { character: 'NAFN', dialogue: 'replikan…', scene: 'STAÐUR — TÍMI', act: 'Þáttur', transition: 'SKIPTING', synopsis: 'hvað gerist í atriðinu?' };
+
+function build(view) {
+  const st = view.state, types = st.field(typesField);
+  const deco = new RangeSetBuilder(), hidden = new RangeSetBuilder();
+  const cursorLine = st.doc.lineAt(st.selection.main.head).number;
+  for (const { from, to } of view.visibleRanges) {
+    let pos = from;
+    while (pos <= to) {
+      const line = st.doc.lineAt(pos), n = line.number, t = types[n - 1] || 'blank';
+      const shown = !line.length ? intent(st, n) : t;
+      deco.add(line.from, line.from, Decoration.line({ class: 'sl sl-' + (line.length ? t : 'empty sl-' + shown) }));
+      const pre = prefixOf(line.text, t).length;
+      const marks = [];
+      if (pre) marks.push([line.from, line.from + pre, Decoration.replace({})]);
+      if (n === cursorLine && line.length === pre && GHOST[t]) marks.push([line.to, line.to, Decoration.widget({ widget: new Ghost(GHOST[t]), side: 1 })]);
+      else if (n === cursorLine && !line.length && shown === 'dialogue') marks.push([line.to, line.to, Decoration.widget({ widget: new Ghost(GHOST.dialogue), side: 1 })]);
+      if (t !== 'boneyard' && line.length > pre) {
+        const body = line.text;
+        for (const m of body.matchAll(/\[\[[\s\S]*?\]\]/g)) marks.push([line.from + m.index, line.from + m.index + m[0].length, Decoration.mark({ class: 'sl-note' })]);
+        for (const m of body.matchAll(/(\*\*\*|\*\*|\*|_)(?=\S)(.+?)(?<=\S)\1/g)) {
+          if (m.index < pre) continue;
+          const k = m[1] === '_' ? 'u' : m[1].length === 3 ? 'bi' : m[1].length === 2 ? 'b' : 'i';
+          const a = line.from + m.index, z = a + m[0].length, w = m[1].length;
+          marks.push([a, a + w, Decoration.mark({ class: 'sl-mk' })], [a + w, z - w, Decoration.mark({ class: 'sl-' + k })], [z - w, z, Decoration.mark({ class: 'sl-mk' })]);
+        }
+      }
+      marks.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+      let last = -1;
+      for (const [a, z, d] of marks) {
+        if (a < last) continue;  // overlapping marks (a note inside emphasis): the first one wins
+        deco.add(a, z, d);
+        if (d.spec.widget === undefined && !d.spec.class && a < z) hidden.add(a, z, Decoration.replace({}));
+        if (a < z) last = z; else last = Math.max(last, a);
+      }
+      pos = line.to + 1;
+    }
+  }
+  return { deco: deco.finish(), hidden: hidden.finish() };
+}
+const look = ViewPlugin.fromClass(class {
+  constructor(v) { Object.assign(this, build(v)); }
+  update(u) { if (u.docChanged || u.viewportChanged || u.selectionSet) Object.assign(this, build(u.view)); }
+}, {
+  decorations: p => p.deco,
+  provide: p => EditorView.atomicRanges.of(v => { const x = v.plugin(p); return x ? x.hidden : Decoration.none; }),
+});
+
+/* typing at the very start of a marked line goes after the hidden mark, not before it */
+const keepMarks = EditorState.transactionFilter.of(tr => {
+  if (!tr.docChanged || !tr.isUserEvent('input')) return tr;
+  const st = tr.startState;
+  let moved = null;
+  tr.changes.iterChanges((fa, ta, fb, tb, ins) => {
+    if (moved !== null || fa !== ta) return;
+    const line = st.doc.lineAt(fa);
+    const pre = prefixOf(line.text, typeAt(st, line.number)).length;
+    if (pre && fa === line.from) moved = { from: line.from + pre, insert: ins.toString() };
+  });
+  if (!moved) return tr;
+  return { changes: moved, selection: EditorSelection.cursor(moved.from + moved.insert.length), userEvent: 'input.type', scrollIntoView: true };
+});
+
+/* ── turning a line into another kind of line ── */
+const MARK = { character: '@', scene: '.', act: '# ', transition: '> ', synopsis: '= ', direction: '', dialogue: '', paren: '' };
+function setType(view, to) {
+  const st = view.state, line = st.doc.lineAt(st.selection.main.head), n = line.number;
+  const from = typeAt(st, n), pre = prefixOf(line.text, from).length;
+  let body = line.text.slice(pre);
+  if (from === 'paren') body = body.replace(/^\(|\)$/g, '');
+  const changes = [];
+  let text;
+  if (to === 'paren') text = '(' + body + ')';
+  else text = MARK[to] + body;
+  // a direction that would read as something else is forced with !
+  if (to === 'direction' && body && classify(['', body, 'x'])[1] !== 'direction') text = '!' + body;
+  // everything but a speech needs an empty line above it, and a speech needs the name right above it
+  const prev = n > 1 ? st.doc.line(n - 1) : null;
+  const inSpeech = to === 'dialogue' || to === 'paren';
+  if (!inSpeech && prev && prev.length) changes.push({ from: line.from, insert: '\n' });
+  changes.push({ from: line.from, to: line.to, insert: text });
+  const caret = line.from + (!inSpeech && prev && prev.length ? 1 : 0) + text.length - (to === 'paren' ? 1 : 0);
+  view.dispatch({ changes, selection: EditorSelection.cursor(caret), scrollIntoView: true, userEvent: 'input.type' });
+  return true;
+}
+const CYCLE = ['character', 'direction', 'scene', 'act', 'transition'];
+function cycle(view, dir) {
+  const st = view.state, n = st.doc.lineAt(st.selection.main.head).number, t = intent(st, n);
+  if (t === 'dialogue' || t === 'paren') return setType(view, t === 'paren' ? 'dialogue' : 'paren');
+  const i = CYCLE.indexOf(t);
+  return setType(view, CYCLE[((i < 0 ? (dir > 0 ? -1 : 0) : i) + dir + CYCLE.length) % CYCLE.length]);
+}
+
+function enter(view) {
+  const st = view.state, sel = st.selection.main;
+  if (!sel.empty) return false;
+  const line = st.doc.lineAt(sel.head), n = line.number, t = typeAt(st, n);
+  const pre = prefixOf(line.text, t).length, empty = line.length <= pre;
+  if (sel.head !== line.to) return false;  // in the middle of a line: an ordinary new line
+  const put = (insert, extra = 0) => { view.dispatch({ changes: { from: sel.head, insert }, selection: EditorSelection.cursor(sel.head + insert.length + extra), scrollIntoView: true, userEvent: 'input' }); return true; };
+  if (t === 'character') return empty ? setType(view, 'direction') : put('\n');
+  if (!line.length) {
+    const want = intent(st, n);
+    if (want === 'dialogue') {  // an empty speech: the name was a mistake or the speech is over
+      view.dispatch({ changes: { from: line.from, insert: '\n' }, selection: EditorSelection.cursor(line.from + 1), scrollIntoView: true, userEvent: 'input' });
+      return true;
+    }
+    return false;
+  }
+  if (t === 'dialogue' || t === 'paren' || t === 'lyric' || t === 'direction') return put('\n\n@');
+  if (t === 'act') return put('\n\n.');
+  if (t === 'scene' || t === 'synopsis' || t === 'transition' || t === 'centered' || t === 'pagebreak' || t === 'note') return put('\n\n');
+  return false;
+}
+
+/* *emphasis* and [[notes]] around the selection (or a pair to type into) */
+function wrap(view, a, z = a) {
+  view.dispatch(view.state.changeByRange(r => ({
+    changes: [{ from: r.from, insert: a }, { from: r.to, insert: z }],
+    range: r.empty ? EditorSelection.cursor(r.from + a.length) : EditorSelection.range(r.from + a.length, r.to + a.length),
+  })));
+  return true;
+}
+
+/* names she has used, and places, offered as she types them */
+function completions(names) {
+  return ctx => {
+    const st = ctx.state, line = st.doc.lineAt(ctx.pos), t = typeAt(st, line.number);
+    if (t === 'character' && line.text.startsWith('@')) {
+      const typed = line.text.slice(1, ctx.pos - line.from);
+      if (/[(^]/.test(typed)) return null;
+      const here = nameOf(line.text);
+      const list = [...new Set(names())].filter(x => x && x !== here);
+      if (!list.length) return null;
+      return { from: line.from + 1, to: line.to, options: list.map(nm => ({ label: nm, type: 'text', apply: nm })), validFor: /^[^\n(]*$/, filter: true };
+    }
+    if (t === 'scene' && line.text.startsWith('.')) {
+      const places = [...new Set(st.field(typesField).map((x, i) => x === 'scene' && i !== line.number - 1 ? bare(st.doc.line(i + 1).text).toLocaleUpperCase('is') : null).filter(Boolean))];
+      if (!places.length || ctx.pos - line.from < 2) return null;
+      return { from: line.from + 1, to: line.to, options: places.map(p => ({ label: p, type: 'text' })), filter: true };
+    }
+    return null;
+  };
+}
+
+/* ── the editor ── */
+export function createEditor({ parent, doc = '', names = () => [], onChange = () => { }, onMove = () => { }, typewriter = false }) {
+  const tw = new Compartment();
+  let twOn = false;
+  // typewriter: the line being written stays in the middle of the screen
+  const typewriterExt = on => on ? EditorView.updateListener.of(u => {
+    if ((u.selectionSet || u.docChanged) && u.state.selection.main.empty) {
+      const pos = u.state.selection.main.head;
+      requestAnimationFrame(() => u.view.dispatch({ effects: EditorView.scrollIntoView(pos, { y: 'center' }) }));
+    }
+  }) : [];
+  const keys = [
+    { key: 'Enter', run: enter },
+    { key: 'Shift-Enter', run: v => { v.dispatch(v.state.replaceSelection('\n'), { scrollIntoView: true, userEvent: 'input' }); return true; } },
+    { key: 'Tab', run: v => cycle(v, 1), shift: v => cycle(v, -1) },
+    { key: 'Mod-Alt-1', run: v => setType(v, 'scene') }, { key: 'Mod-Alt-2', run: v => setType(v, 'direction') },
+    { key: 'Mod-Alt-3', run: v => setType(v, 'character') }, { key: 'Mod-Alt-4', run: v => setType(v, 'dialogue') },
+    { key: 'Mod-Alt-5', run: v => setType(v, 'paren') }, { key: 'Mod-Alt-6', run: v => setType(v, 'transition') },
+    { key: 'Mod-Alt-7', run: v => setType(v, 'act') }, { key: 'Mod-Alt-8', run: v => setType(v, 'synopsis') },
+    { key: 'Mod-i', run: v => wrap(v, '*') }, { key: 'Mod-b', run: v => wrap(v, '**') }, { key: 'Mod-u', run: v => wrap(v, '_') },
+    { key: "Mod-'", run: v => wrap(v, '[[', ']]') },
+  ];
+  const extensions = [
+        typesField, look, keepMarks,
+        C.history(), drawSelection(), EditorView.lineWrapping,
+        A.autocompletion({ override: [completions(names)], icons: false, defaultKeymap: true }),
+        Q.search({ top: true }),
+        Prec.high(keymap.of(keys)),
+        keymap.of([...C.defaultKeymap, ...C.historyKeymap, ...Q.searchKeymap]),
+        tw.of(typewriterExt(false)),
+        placeholder('Byrjaðu að skrifa. Enter fer í næstu línu eins og í handritaforritum, Tab skiptir um gerð línunnar.'),
+        EditorView.contentAttributes.of({ spellcheck: 'true', lang: 'is', autocorrect: 'off', autocapitalize: 'sentences', 'aria-label': 'Handrit' }),
+        EditorView.updateListener.of(u => {
+          if (u.docChanged) onChange(u.state.doc.toString(), u);
+          if (u.docChanged || u.selectionSet) onMove(currentType(u.state), u.state.doc.lineAt(u.state.selection.main.head).number, u);
+        }),
+  ];
+  const view = new EditorView({ parent, state: EditorState.create({ doc, extensions }) });
+  return {
+    view,
+    setType: t => { setType(view, t); view.focus(); },
+    /** another script: a fresh undo history, the cursor at the top */
+    load: text => { view.setState(EditorState.create({ doc: text, extensions })); if (twOn) view.dispatch({ effects: tw.reconfigure(typewriterExt(true)) }); },
+    replaceAll: text => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } }),
+    goto: lineNo => {
+      const l = view.state.doc.line(Math.min(Math.max(1, lineNo), view.state.doc.lines));
+      view.dispatch({ selection: EditorSelection.cursor(l.to), effects: EditorView.scrollIntoView(l.from, { y: 'start', yMargin: 80 }) });
+      view.focus();
+    },
+    typewriter: on => { twOn = on; view.dispatch({ effects: tw.reconfigure(typewriterExt(on)) }); },
+    types: () => view.state.field(typesField),
+    wrap: (a, z) => { wrap(view, a, z); view.focus(); },
+  };
+}

@@ -1,0 +1,229 @@
+/* Baksviðs — the script format.
+   Scripts are kept as Fountain (fountain.io), the plain-text standard most script software reads
+   (Highland, Final Draft, WriterSolo, Slugline …), set up for the stage:
+     # Fyrsti þáttur          an act           (Fountain "section")
+     .ELDHÚSIÐ — KVÖLD        a scene heading  (forced with a dot)
+     = what the scene is for  a synopsis line  (shown on the index cards, never printed)
+     @Anna                    a character      (the @ lets her type names in any case; printed in capitals)
+     (hljótt)                 a parenthetical, inside a speech
+     Hún gengur út.           a stage direction (everything else)
+     > MYRKUR                 a transition;  >centred<  centred text;  ~ a sung line;  === a page break
+     [[a note]]  /* cut, but kept *\/  *italic*  **bold**  _underline_
+   Pure functions only: no page, no storage. The editor, the cards, the stats and the print all
+   read the same answer from classify(). */
+
+export const TYPES = ['act', 'scene', 'synopsis', 'character', 'dialogue', 'paren', 'direction', 'transition', 'centered', 'lyric', 'pagebreak', 'note', 'boneyard', 'blank'];
+
+const isCaps = s => /\p{L}/u.test(s) && s === s.toUpperCase();
+const SCENE_RE = /^(INT|EXT|EST|INT\.?\/EXT|I\/E)[\.\s]/i;
+
+/** the hidden mark at the start of a line, by type: what the editor folds away */
+export function prefixOf(line, type) {
+  if (type === 'act') return (line.match(/^\s*#+\s*/) || [''])[0];
+  if (type === 'scene') return line.startsWith('.') ? '.' : '';
+  if (type === 'synopsis') return (line.match(/^\s*=\s*/) || [''])[0];
+  if (type === 'character') return line.startsWith('@') ? '@' : '';
+  if (type === 'transition') return (line.match(/^\s*>\s*/) || [''])[0];
+  if (type === 'direction') return line.startsWith('!') ? '!' : '';
+  if (type === 'lyric') return (line.match(/^\s*~\s*/) || [''])[0];
+  return '';
+}
+
+/** one type per line. Context matters (a name is only a name when a speech follows), so it is the whole text at once. */
+export function classify(lines) {
+  const out = new Array(lines.length);
+  let inBone = false, inSpeech = false;
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i], t = raw.trim();
+    const prevBlank = i === 0 || !lines[i - 1].trim();
+    const next = i + 1 < lines.length ? lines[i + 1].trim() : '';
+    if (inBone) { out[i] = 'boneyard'; if (t.includes('*/')) inBone = false; inSpeech = false; continue; }
+    if (t.startsWith('/*')) { out[i] = 'boneyard'; inBone = !t.includes('*/', 2); inSpeech = false; continue; }
+    if (!t) { out[i] = 'blank'; inSpeech = false; continue; }
+    if (inSpeech) {
+      out[i] = /^\(.*\)$/.test(t) || (t.startsWith('(') && !t.includes(')')) ? 'paren' : t.startsWith('~') ? 'lyric' : 'dialogue';
+      continue;
+    }
+    if (/^={3,}$/.test(t)) { out[i] = 'pagebreak'; continue; }
+    if (/^\[\[[\s\S]*\]\]$/.test(t)) { out[i] = 'note'; continue; }
+    if (t.startsWith('#')) { out[i] = 'act'; continue; }
+    if (t.startsWith('=')) { out[i] = 'synopsis'; continue; }
+    if (raw.startsWith('!')) { out[i] = 'direction'; continue; }
+    if (raw.startsWith('.') && !raw.startsWith('..')) { out[i] = 'scene'; continue; }
+    if (t.startsWith('>') && t.endsWith('<') && t.length > 1) { out[i] = 'centered'; continue; }
+    if (t.startsWith('>')) { out[i] = 'transition'; continue; }
+    if (t.startsWith('~')) { out[i] = 'lyric'; continue; }
+    if (raw.startsWith('@')) { out[i] = 'character'; inSpeech = true; continue; }
+    if (prevBlank && SCENE_RE.test(t)) { out[i] = 'scene'; continue; }
+    if (prevBlank && isCaps(t) && /TO:$/.test(t) && !next) { out[i] = 'transition'; continue; }
+    // a line in capitals, after a blank line, with words right under it: a name
+    if (prevBlank && next && isCaps(t.replace(/\(.*?\)|\^$/g, '')) && t.length <= 60 && !/[.!?:]$/.test(t.replace(/\(.*?\)|\^$/g, '').trim())) { out[i] = 'character'; inSpeech = true; continue; }
+    out[i] = 'direction';
+  }
+  return out;
+}
+
+/** the name in a character line, without @, extension or dual mark, in capitals */
+export function nameOf(line) {
+  return line.trim().replace(/^@/, '').replace(/\^\s*$/, '').replace(/\(.*?\)/g, '').trim().toLocaleUpperCase('is');
+}
+
+/** what is said or shown, without marks: for counting words */
+export const bare = s => String(s).replace(/\[\[[\s\S]*?\]\]/g, '').replace(/[*_]/g, '').replace(/^[@.!#=>~\s]+/, '').replace(/<\s*$/, '').trim();
+const words = s => (bare(s).match(/[\p{L}\p{N}'’-]+/gu) || []).length;
+
+/** acts and scenes, with where they start and how long they are */
+export function outline(lines, types = classify(lines)) {
+  const parts = [];
+  let cur = null;
+  types.forEach((t, i) => {
+    if (t === 'act' || t === 'scene') {
+      cur = { type: t, line: i, title: bare(lines[i]), synopsis: '', words: 0, speakers: new Set() };
+      parts.push(cur);
+    } else if (cur) {
+      if (t === 'synopsis' && !cur.synopsis) cur.synopsis = bare(lines[i]);
+      if (t === 'dialogue' || t === 'direction') cur.words += words(lines[i]);
+      if (t === 'character') cur.speakers.add(nameOf(lines[i]));
+    }
+  });
+  parts.forEach((p, k) => { p.end = k + 1 < parts.length ? parts[k + 1].line : lines.length; p.speakers = [...p.speakers]; });
+  return parts;
+}
+
+/** who speaks, how often, how much, and in which scenes */
+export function cast(lines, types = classify(lines)) {
+  const m = new Map();
+  let who = null, scene = 0;
+  types.forEach((t, i) => {
+    if (t === 'scene' || t === 'act') scene = i;
+    if (t === 'character') {
+      const n = nameOf(lines[i]);
+      if (!n) { who = null; return; }
+      who = m.get(n) || { name: n, speeches: 0, words: 0, scenes: new Set(), first: i };
+      who.speeches++; who.scenes.add(scene); m.set(n, who);
+    } else if (t === 'dialogue' && who) who.words += words(lines[i]);
+    else if (t !== 'paren' && t !== 'lyric') who = null;
+  });
+  return [...m.values()].map(c => ({ ...c, scenes: c.scenes.size })).sort((a, b) => b.words - a.words || a.first - b.first);
+}
+
+/* pages and time. A printed A4 page in the stage layout holds about 44 lines (measured on the print), and every act after the first starts a new page; a speech wraps at about
+   60 characters, a direction (set in from the left) at about 45. Spoken words go at about 130 a minute,
+   directions are slower than they read (something has to happen): about 70 a minute. */
+const WRAP = { dialogue: 60, paren: 48, lyric: 56, direction: 45, centered: 50, synopsis: 0, note: 0, boneyard: 0 };
+const PER = 44;
+const BEFORE = { character: 1, direction: 1, scene: 2, act: 3, transition: 1, centered: 1 };
+export function measure(lines, types = classify(lines)) {
+  let rows = 0, spoken = 0, shown = 0;
+  types.forEach((t, i) => {
+    if (t === 'blank' || t === 'synopsis' || t === 'note' || t === 'boneyard') return;
+    if (t === 'pagebreak' || (t === 'act' && rows > 0)) rows = Math.ceil(rows / PER) * PER;
+    if (t === 'pagebreak') return;
+    const w = WRAP[t];
+    rows += (BEFORE[t] || 0) + (w ? Math.max(1, Math.ceil(bare(lines[i]).length / w)) : 1);
+    if (t === 'dialogue' || t === 'lyric') spoken += words(lines[i]);
+    if (t === 'direction') shown += words(lines[i]);
+  });
+  return { pages: rows / PER, minutes: spoken / 130 + shown / 70, words: spoken + shown, spoken };
+}
+/** the page a line falls on (from 1), for the navigator */
+export function pageAt(lines, line, types = classify(lines)) {
+  return Math.floor(measure(lines.slice(0, line), types.slice(0, line)).pages) + 1;
+}
+
+/* the title page lives beside the script, not in it; it is written into the file only when it leaves */
+const TITLE_KEYS = [['title', 'Title'], ['credit', 'Credit'], ['author', 'Author'], ['source', 'Source'], ['draft', 'Draft date'], ['contact', 'Contact']];
+
+/** for other software: plain Fountain, names in capitals (an @ only where a name needs it) */
+export function toFountain(text, meta = {}) {
+  const lines = text.split('\n'), types = classify(lines);
+  const body = lines.map((l, i) => {
+    if (types[i] !== 'character') return l;
+    const up = l.replace(/^@/, '').toLocaleUpperCase('is');
+    // without the @ a name must stand alone in capitals, after a blank line
+    return (i === 0 || !lines[i - 1].trim()) && !/[.!?:]$/.test(up.trim()) ? up : '@' + up;
+  }).join('\n');
+  const head = TITLE_KEYS.filter(([k]) => meta[k]).map(([k, K]) => {
+    const v = String(meta[k]).split('\n');
+    return v.length > 1 ? `${K}:\n${v.map(x => '   ' + x).join('\n')}` : `${K}: ${v[0]}`;
+  }).join('\n');
+  return (head ? head + '\n\n' : '') + body.replace(/\s+$/, '') + '\n';
+}
+
+/** from a .fountain file: the title page apart, and names given an @ so they stay names while she edits */
+export function fromFountain(src) {
+  let text = String(src).replace(/\r\n?/g, '\n').replace(/^﻿/, '');
+  const meta = {};
+  const m = text.match(/^((?:[A-Za-z][A-Za-z ]*:[^\n]*\n(?:(?: {3}|\t)[^\n]*\n)*)+)\n/);
+  if (m && /^(Title|Credit|Author|Authors|Source|Draft date|Contact|Notes|Copyright)\s*:/im.test(m[1])) {
+    let key = null;
+    m[1].split('\n').forEach(l => {
+      const kv = l.match(/^([A-Za-z][A-Za-z ]*):\s*(.*)$/);
+      if (kv) { key = (TITLE_KEYS.find(([, K]) => K.toLowerCase() === kv[1].trim().toLowerCase().replace(/^authors$/, 'author')) || [kv[1].trim().toLowerCase()])[0]; meta[key] = kv[2].trim(); }
+      else if (key && l.trim()) meta[key] = (meta[key] ? meta[key] + '\n' : '') + l.trim();
+    });
+    text = text.slice(m[0].length);
+  }
+  const lines = text.split('\n'), types = classify(lines);
+  text = lines.map((l, i) => types[i] === 'character' && !l.startsWith('@') ? '@' + l.trim() : l).join('\n');
+  return { text: text.replace(/\s+$/, '') + '\n', meta };
+}
+
+/* ── print: the script as pages ── */
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+/** *italic*, **bold**, _underline_; notes and the cut parts left out */
+export function inline(s) {
+  return esc(String(s).replace(/\[\[[\s\S]*?\]\]/g, '').replace(/\/\*[\s\S]*?\*\//g, ''))
+    .replace(/\\\*/g, '&#42;')
+    .replace(/\*\*\*(.+?)\*\*\*/g, '<b><i>$1</i></b>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>')
+    .replace(/(^|[^\w])_(.+?)_(?=[^\w]|$)/g, '$1<u>$2</u>').trim();
+}
+
+/** the pages, as HTML for the print view: title page, the cast list (if asked), then the play */
+export function toHTML(text, meta = {}, opt = {}) {
+  const lines = text.split('\n'), types = classify(lines);
+  const out = [];
+  const T = opt.labels || { by: 'eftir', cast: 'Persónur' };
+  if (meta.title || meta.author) {
+    out.push(`<section class="pp-title"><div class="pp-title__mid"><h1>${inline(meta.title || '')}</h1>${meta.credit ? `<p>${esc(meta.credit)}</p>` : meta.author ? `<p>${esc(T.by)}</p>` : ''}${meta.author ? `<p class="pp-title__by">${esc(meta.author)}</p>` : ''}${meta.source ? `<p>${esc(meta.source)}</p>` : ''}</div><div class="pp-title__foot"><p>${esc(meta.contact || '').replace(/\n/g, '<br>')}</p><p>${esc(meta.draft || '')}</p></div></section>`);
+  }
+  if (opt.castList && opt.castList.length) {
+    out.push(`<section class="pp-cast"><h2>${esc(T.cast)}</h2><dl>${opt.castList.map(c => `<div><dt>${esc(c.name)}</dt><dd>${esc(c.desc || '')}</dd></div>`).join('')}</dl></section>`);
+  }
+  out.push('<section class="pp-play">');
+  let speech = null;
+  const close = () => { if (speech) { out.push(speech.join('') + '</div>'); speech = null; } };
+  types.forEach((t, i) => {
+    const l = lines[i];
+    if (t === 'character') { close(); const dual = /\^\s*$/.test(l); speech = [`<div class="pp-speech${dual ? ' is-dual' : ''}"><p class="pp-char">${esc(l.replace(/^@/, '').replace(/\^\s*$/, '').trim())}</p>`]; return; }
+    if (speech && (t === 'dialogue' || t === 'paren' || t === 'lyric')) {
+      speech.push(`<p class="pp-${t === 'dialogue' ? 'line' : t}">${inline(t === 'lyric' ? l.replace(/^\s*~\s*/, '') : l)}</p>`); return;
+    }
+    close();
+    const v = inline(l.slice(prefixOf(l, t).length));
+    if (t === 'act') out.push(`<h2 class="pp-act">${v}</h2>`);
+    else if (t === 'scene') out.push(`<h3 class="pp-scene">${v}</h3>`);
+    else if (t === 'direction') { if (v) out.push(`<p class="pp-dir">${v}</p>`); }
+    else if (t === 'transition') out.push(`<p class="pp-trans">${v}</p>`);
+    else if (t === 'centered') out.push(`<p class="pp-center">${inline(l.trim().replace(/^>\s*|\s*<$/g, ''))}</p>`);
+    else if (t === 'lyric') out.push(`<p class="pp-lyric">${v}</p>`);
+    else if (t === 'pagebreak') out.push('<div class="pp-break"></div>');
+  });
+  close();
+  out.push('</section>');
+  return out.join('\n');
+}
+
+/** scenes as movable blocks, for the index cards: [preamble, ...one block per act or scene] */
+export function blocks(text) {
+  const lines = text.split('\n'), parts = outline(lines);
+  if (!parts.length) return { head: text, items: [] };
+  return {
+    head: lines.slice(0, parts[0].line).join('\n'),
+    items: parts.map(p => ({ ...p, text: lines.slice(p.line, p.end).join('\n') })),
+  };
+}
+export function joinBlocks(head, items) {
+  const body = items.map(b => b.text.replace(/\n+$/, '')).join('\n\n');
+  return (head && head.trim() ? head.replace(/\n+$/, '') + '\n\n' : '') + body + '\n';
+}

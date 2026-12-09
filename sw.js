@@ -5,7 +5,7 @@
    - other pictures (img/): the copy at once, and a fresh one fetched behind it for next time
    - the page itself, its code and its content (html, css, js, data/): always fresh from the
      site; the copy is used only when there is no network
-   The editor (/admin/) and its preview are never touched. Bump VERSION to drop every copy. */
+   The editor (/admin/) and its preview are never touched; Baksviðs works offline once opened. Bump VERSION to drop every copy. */
 const VERSION = 'tt-2';
 const KEEP = VERSION + '-keep', PAGE = VERSION + '-page';
 
@@ -38,6 +38,8 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin === 'https://cdn.jsdelivr.net' && /@\d/.test(url.pathname)) return e.respondWith(kept(req));
+  // the script editor's library (Baksviðs), pinned to exact versions: kept, so she can write offline
+  if (url.origin === 'https://esm.sh' && /@\d+\.\d+\.\d+/.test(url.pathname)) return e.respondWith(kept(req));
   if (url.origin !== location.origin) return;                       // Google, the booking calendar…: untouched
   const base = new URL(self.registration.scope).pathname;
   const p = url.pathname.slice(base.length - 1);

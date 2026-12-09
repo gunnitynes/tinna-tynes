@@ -94,7 +94,9 @@ body.no-grain .grain { display: none; }
 .bar::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--ink); border-bottom: 1px solid var(--rule); opacity: 0; transition: opacity .5s var(--ease); pointer-events: none; }
 .bar.is-solid { mix-blend-mode: normal; }
 .bar.is-solid::before { opacity: 1; }
-.bar__mark { font: 400 24px/1 var(--display); letter-spacing: -.01em; white-space: nowrap; }
+.bar__mark { font: 400 24px/1 var(--display); letter-spacing: -.01em; white-space: nowrap; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; transition: opacity .3s; }
+/* the door backstage: while the name is held it slowly dims (js: backstage) */
+.bar__mark.is-holding { opacity: .35; transition: opacity 1.2s linear; }
 .bar__nav { display: flex; gap: 34px; margin-left: auto; }
 /* hover: the label rolls up and returns in the accent colour, same type; the section in view gets a dot */
 .bar__nav a { position: relative; display: block; padding: 8px 0; }
