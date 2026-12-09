@@ -4,9 +4,9 @@
    together with the original as it was when she translated it, so when the original changes
    afterwards the piece says "changed since" and shows exactly what changed.
    Kept on the script: sc.tr = { lang, title, parts: { key: { text, src, at } } } */
-import * as F from './fountain.js?v=20261209o';
-import { h, fill, L, LANG, dateLong, grow } from './ui.js?v=20261209o';
-import { changedLines } from './production.js?v=20261209o';
+import * as F from './fountain.js?v=20261209q';
+import { h, fill, L, LANG, dateLong, grow } from './ui.js?v=20261209q';
+import { changedLines } from './production.js?v=20261209q';
 
 /** the play in pieces: what comes before the first heading, then each act and scene */
 export function piecesOf(lines, types) {

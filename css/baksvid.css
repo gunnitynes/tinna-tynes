@@ -724,3 +724,7 @@ body.is-reading .bs-paper { padding-bottom: 200px; }
 .bs-read__v { display: grid; grid-template-columns: 1fr 70px; gap: 8px; align-items: center; } .bs-read__v input[type=range] { accent-color: var(--accent); width: 100%; }
 .bs-flash { position: fixed; left: 50%; bottom: 60px; transform: translateX(-50%); z-index: 60; background: var(--cream); color: var(--ink); padding: 10px 16px; border-radius: 999px; font-size: 13.5px; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
 .bs-bin__row small { color: var(--dim); }
+.bs-read__hear { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--rule); background: none; color: var(--cream); font-size: 11px; flex: none; }
+.bs-read__hear:hover { border-color: var(--accent); color: var(--accent); }
+.bs-read__v:has(.bs-read__hear) { grid-template-columns: 1fr 30px; }
+.bs-read__cost { margin: 10px 0; }

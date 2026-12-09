@@ -7,8 +7,8 @@
                 (names, ages, time, who knows what) — and only points.
    Gemini runs with her own key from Google AI Studio, kept only in this browser. The answers that
    must be questions come back as a list the page checks: anything that is not a question is dropped. */
-import { $, h, fill, grow, L, EN, LANG } from './ui.js?v=20261209o';
-import * as F from './fountain.js?v=20261209o';
+import { $, h, fill, grow, L, EN, LANG } from './ui.js?v=20261209q';
+import * as F from './fountain.js?v=20261209q';
 
 const DECK_EN = {
   'The character': [
@@ -236,6 +236,51 @@ export async function dayQuestion({ play, today, scene }) {
     contents: [{ role: 'user', parts: [{ text: EN ? `The play: ${play}\n\n${today ? 'What the author wrote or changed today:\n' + today.slice(0, 40000) : 'The scene she was working in:\n' + (scene || '').slice(0, 30000)}\n\nShe is stopping for the day. Ask her ONE question to carry with her until tomorrow: open, about what she wrote, the kind that works on its own in the back of the mind. One sentence. No suggestion, no judgement, no praise. Return a list with that one question.` : `Verkið: ${play}\n\n${today ? 'Það sem höfundurinn skrifaði eða breytti í dag:\n' + today.slice(0, 40000) : 'Atriðið sem hún var að vinna í:\n' + (scene || '').slice(0, 30000)}\n\nHún er að hætta í dag. Spurðu hana EINNAR spurningar til að bera með sér til morguns: opinnar, um það sem hún skrifaði, af því tagi sem vinnur sjálf aftast í huganum. Ein setning. Engin tillaga, enginn dómur, ekkert hrós. Skilaðu lista með þessari einu spurningu.` }] }],
   });
   return onlyQuestions(j.questions)[0] || null;
+}
+
+/* ── Google's voices (gemini-3.8-flash-tts): one call per turn, WAV back, 24 kHz mono.
+   Every clip is kept in the browser's cache, keyed by voice + style + words, so a line that has
+   been read once is never paid for again. What new audio cost is counted per month. */
+export const TTS_MODEL = 'gemini-3.8-flash-tts';
+export const VOICES = [['Zephyr', 'Bright', 'Björt'], ['Puck', 'Upbeat', 'Hress'], ['Charon', 'Informative', 'Fræðandi'], ['Kore', 'Firm', 'Ákveðin'], ['Fenrir', 'Excitable', 'Æst'], ['Leda', 'Youthful', 'Ungleg'], ['Orus', 'Firm', 'Ákveðin'], ['Aoede', 'Breezy', 'Létt'], ['Callirrhoe', 'Easy-going', 'Afslöppuð'], ['Autonoe', 'Bright', 'Björt'], ['Enceladus', 'Breathy', 'Loftkennd'], ['Iapetus', 'Clear', 'Skýr'], ['Umbriel', 'Easy-going', 'Afslöppuð'], ['Algieba', 'Smooth', 'Mjúk'], ['Despina', 'Smooth', 'Mjúk'], ['Erinome', 'Clear', 'Skýr'], ['Algenib', 'Gravelly', 'Hrjúf'], ['Rasalgethi', 'Informative', 'Fræðandi'], ['Laomedeia', 'Upbeat', 'Hress'], ['Achernar', 'Soft', 'Lágvær'], ['Alnilam', 'Firm', 'Ákveðin'], ['Schedar', 'Even', 'Jöfn'], ['Gacrux', 'Mature', 'Þroskuð'], ['Pulcherrima', 'Forward', 'Framsækin'], ['Achird', 'Friendly', 'Vingjarnleg'], ['Zubenelgenubi', 'Casual', 'Óformleg'], ['Vindemiatrix', 'Gentle', 'Blíð'], ['Sadachbia', 'Lively', 'Lífleg'], ['Sadaltager', 'Knowledgeable', 'Fróð'], ['Sulafat', 'Warm', 'Hlý']];
+/** dollars per second of new audio: 25 audio tokens a second, $9 per million in 2026, $18 from 2027 */
+export const ttsPrice = (t = Date.now()) => 25 * (new Date(t).getFullYear() >= 2027 ? 18 : 9) / 1e6;
+const SPEND = 'bs.ttsSpend';
+export function ttsSpent() { try { const j = JSON.parse(localStorage.getItem(SPEND) || 'null'); const m = new Date().toISOString().slice(0, 7); return j && j.m === m ? j : { m, s: 0, usd: 0 }; } catch { return { m: '', s: 0, usd: 0 }; } }
+const addSpend = sec => { const j = ttsSpent(); j.s += sec; j.usd += sec * ttsPrice(); localStorage.setItem(SPEND, JSON.stringify(j)); };
+const hashStr = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('');
+const wavSeconds = buf => Math.max(0, (buf.byteLength - 44) / 48000);
+/** a clip for these words in this voice: from the cache, or new from Google (and then kept) */
+export async function speech({ text, voice, style = '' }) {
+  const key = 'https://baksvid.voice/' + await hashStr([TTS_MODEL, voice, style, text].join('\u0001'));
+  const cache = 'caches' in window ? await caches.open('bs-voices') : null;
+  const hit = cache && await cache.match(key);
+  if (hit) return { blob: await hit.blob(), cached: true };
+  const k = localStorage.getItem(KEY);
+  if (!k) throw new Error(L('Enginn Gemini-lykill (settu hann inn undir Spyrja).', 'No Gemini key (put it in under Ask).'));
+  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': k },
+    body: JSON.stringify({
+      model: TTS_MODEL,
+      input: [{ type: 'user_input', content: [{ type: 'text', text, ...(style ? { annotations: [{ type: 'speech_metadata', style }] } : {}) }] }],
+      response_format: { type: 'audio' },
+      generation_config: { speech_config: [{ voice }] },
+    }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const m = (j.error && j.error.message) || r.status;
+    if (r.status === 429) throw new Error(L('Google segir: of margar beiðnir í bili. Bíddu smá og ýttu aftur á spila.', 'Google says: too many requests for now. Wait a little and press play again.'));
+    if (/API key/i.test(String(m))) throw new Error(L('Google tók ekki við lyklinum.', 'Google did not accept the key.'));
+    throw new Error('Google: ' + m);
+  }
+  const audio = (j.steps || []).filter(x => x.type === 'model_output').flatMap(x => x.content || []).filter(c => c.type === 'audio' && c.data).pop();
+  if (!audio) throw new Error(L('Google skilaði engu hljóði.', 'Google returned no audio.'));
+  const bytes = Uint8Array.from(atob(audio.data), c => c.charCodeAt(0));
+  const blob = new Blob([bytes], { type: audio.mime_type || audio.mimeType || 'audio/wav' });
+  addSpend(wavSeconds(bytes.buffer));
+  if (cache) await cache.put(key, new Response(blob, { headers: { 'Content-Type': blob.type } })).catch(() => { });
+  return { blob, cached: false };
 }
 
 /** a voice memo written out, word for word (her own words, nothing added) */
