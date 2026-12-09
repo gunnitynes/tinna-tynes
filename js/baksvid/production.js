@@ -1,0 +1,404 @@
+/* Baksviðs — the play as a production: what the people around her need from the script.
+   Sviðið (the stage view), four tabs:
+     Búningar     the costume plot: who is on in which scene, in what, where a change is quick
+     Leikmunir    every {prop} in the script: where, who handles it, where it is last seen
+     Ljós & hljóð every {LX 4: …} / {HLJÓÐ 2: …} cue, numbered, with the words it comes on
+     Grunnmyndir  a drawing of the stage for each scene, from above
+   Kort (the map): the whole evening in one strip — how long each scene is, talk or action, who is on.
+   And the pages for others: an actor's sides, the cue sheet, the props list.
+   Everything is read from the script itself; only what she adds (a costume, a note, a drawing) is kept,
+   on the script (sc.plot, sc.props, sc.plans). */
+import * as F from './fountain.js?v=20261209k';
+import { h, fill, L, EN, LANG, LOC, dateLong } from './ui.js?v=20261209k';
+
+const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const nameRe = nm => new RegExp('(^|[^\\p{L}])' + reEsc(nm) + '([^\\p{L}]|$)', 'iu');
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/** the scenes, each with a key that stays its own when scenes move (its heading, and which time that heading comes) */
+export function scenesOf(lines, types) {
+  const seen = {};
+  return F.outline(lines, types).filter(p => p.type === 'scene').map(p => {
+    const t = (p.title || 'atriði').toLocaleLowerCase('is'); seen[t] = (seen[t] || 0) + 1;
+    return { ...p, key: t + '#' + seen[t] };
+  });
+}
+/** who is in the play: those who speak, and those she has added by hand */
+export const namesOf = (lines, types, sc) => [...new Set([...F.cast(lines, types).map(x => x.name), ...Object.keys(sc.chars || {})])];
+/** on stage: speaks in the scene ('s'), or is named in its stage directions ('n'), or not at all ('') */
+export function presence(lines, types, names, scenes) {
+  return names.map(nm => {
+    const re = nameRe(nm);
+    return scenes.map(p => p.speakers.includes(nm) ? 's' : lines.slice(p.line, p.end).some((l, k) => types[p.line + k] === 'direction' && re.test(l)) ? 'n' : '');
+  });
+}
+const sceneOfLine = (scenes, line) => scenes.findIndex(p => line >= p.line && line < p.end);
+
+const DEPTS = { LX: () => L('Ljós', 'Light'), SQ: () => L('Hljóð', 'Sound'), AV: () => L('Mynd', 'Video') };
+const deptWord = d => ({ LX: L('LJÓS', 'LX'), SQ: L('HLJÓÐ', 'SQ'), AV: L('MYND', 'AV') }[d]);
+
+/** cues in order, with what is odd about them (a number twice, a number that goes backwards) */
+export function cueList(lines, types) {
+  const all = F.tags(lines, types).filter(g => g.kind === 'cue');
+  const last = {}, seen = {};
+  for (const c of all) {
+    const n = parseFloat(c.num);
+    c.warn = [];
+    if (!c.num) c.warn.push(L('ekkert númer', 'no number'));
+    else {
+      const k = c.dept + c.num;
+      if (seen[k]) c.warn.push(L('sama númer tvisvar', 'same number twice'));
+      seen[k] = true;
+      if (last[c.dept] != null && n < last[c.dept]) c.warn.push(L('kemur á eftir hærra númeri', 'comes after a higher number'));
+      last[c.dept] = Math.max(last[c.dept] ?? -Infinity, n);
+    }
+  }
+  return all;
+}
+/** the script with every cue numbered in order, per department (point cues 4.5 become whole numbers) */
+export function renumbered(text) {
+  const count = {};
+  return text.split('\n').map(l => l.replace(F.TAG_RE, (m, x) => {
+    const g = F.tagOf(x);
+    if (g.kind !== 'cue') return m;
+    count[g.dept] = (count[g.dept] || 0) + 1;
+    const word = (x.trim().match(/^\S+?(?=[\s\d:.—–-]|$)/u) || [deptWord(g.dept)])[0];
+    return `{${word} ${count[g.dept]}${g.note ? ': ' + g.note : ''}}`;
+  })).join('\n');
+}
+/** props, by their own name: where they are, who handles them, first and last seen */
+export function propList(lines, types, names, scenes) {
+  const m = new Map();
+  for (const g of F.tags(lines, types).filter(x => x.kind === 'prop')) {
+    const k = g.name.toLocaleLowerCase('is');
+    const p = m.get(k) || { name: g.name, key: k, scenes: new Set(), who: new Set(), first: g.line, last: g.line, lines: [] };
+    const si = sceneOfLine(scenes, g.line); if (si >= 0) p.scenes.add(si);
+    if (g.who) p.who.add(g.who);
+    names.forEach(nm => { if (nameRe(nm).test(lines[g.line])) p.who.add(nm); });
+    p.last = g.line; p.lines.push(g.line); m.set(k, p);
+  }
+  return [...m.values()].map(p => ({ ...p, scenes: [...p.scenes].sort((a, b) => a - b), who: [...p.who] })).sort((a, b) => a.first - b.first);
+}
+
+/* ═════════ the stage view ═════════ */
+/** ctx: { sc(), types(), touch(), goto(line), cast(), boards(): [{id,title,colors}], openBoard(id), replaceAll(text), keepVersion(name) } */
+export function createStage(ctx) {
+  let tab = 'plot', scene = 0, sel = null;
+  const TABS = () => [['plot', L('Búningar', 'Costumes')], ['props', L('Leikmunir', 'Props')], ['cues', L('Ljós & hljóð', 'Light & sound')], ['plans', L('Grunnmyndir', 'Ground plans')]];
+  function data() {
+    const sc = ctx.sc(), lines = sc.text.split('\n'), types = ctx.types();
+    const scenes = scenesOf(lines, types), names = namesOf(lines, types, sc);
+    return { sc, lines, types, scenes, names };
+  }
+  function render(box, t) {
+    if (t) tab = t;
+    const nav = h('nav', { class: 'bs-tabs' }, ...TABS().map(([k, l]) => h('button', { type: 'button', 'aria-pressed': String(tab === k), onclick: () => render(box, k) }, l)));
+    const body = h('div', { class: 'bs-stage__body' });
+    fill(box, nav, body);
+    ({ plot, props, cues, plans })[tab](body, data());
+  }
+
+  /* ── Búningar ── */
+  function plot(box, { sc, lines, types, scenes, names }) {
+    sc.plot = sc.plot || {};
+    const keys = scenes.map(p => p.key);
+    const on = presence(lines, types, names, scenes).map(r => r.map(Boolean));
+    if (!scenes.length || !names.length) return fill(box, h('p', { class: 'bs-empty' }, L('Búningaplanið verður til úr handritinu: atriðin eru dálkarnir, persónurnar línurnar. Það þarf að minnsta kosti eitt atriði og eina persónu.', 'The costume plot is made from the script: the scenes are the columns, the characters the rows. It needs at least one scene and one character.')));
+    const quick = (ni, si) => {
+      if (si === 0 || !on[ni][si] || !on[ni][si - 1]) return false;
+      const a = ((sc.plot[names[ni]] || {})[keys[si]] || '').trim(), b = ((sc.plot[names[ni]] || {})[keys[si - 1]] || '').trim();
+      return a && b && a !== b;
+    };
+    const tds = [];
+    const mark = () => tds.forEach((row, ni) => row.forEach((td, si) => { const q = quick(ni, si); td.classList.toggle('is-quick', !!q); td.title = q ? L('Hröð skipting: í atriðinu á undan, í öðru', 'Quick change: in the scene before, in something else') : ''; }));
+    const cell = (nm, ni, si) => {
+      const v = (sc.plot[nm] || {})[keys[si]] || '';
+      const ta = h('textarea', { rows: 2, spellcheck: 'true', lang: LANG, placeholder: on[ni][si] ? '…' : '', 'aria-label': nm + L(', atriði ', ', scene ') + (si + 1),
+        oninput: e => { sc.plot[nm] = { ...(sc.plot[nm] || {}), [keys[si]]: e.target.value }; if (!e.target.value) delete sc.plot[nm][keys[si]]; ctx.touch(); }, onchange: mark }, v);
+      return (tds[ni] = tds[ni] || [])[si] = h('td', { class: on[ni][si] ? 'is-on' : 'is-off' }, ta);
+    };
+    fill(box,
+      h('div', { class: 'bs-cards__head' },
+        h('p', { class: 'bs-hint' }, L('Hver er á sviðinu í hvaða atriði (litaðir reitir: talar, eða er nefnd í sviðslýsingu) og í hverju. ', 'Who is on stage in which scene (coloured cells: speaks, or is named in a stage direction) and in what. '), h('span', { class: 'bs-plot__key' }, '↻'), L(' merkir hraða skiptingu: annar búningur beint úr atriðinu á undan.', ' marks a quick change: a different costume straight from the scene before.')),
+        h('button', { class: 'bs-btn', type: 'button', onclick: () => printDoc('plot') }, L('Prenta', 'Print'))),
+      h('div', { class: 'bs-plot' }, h('table', {},
+        h('thead', {}, h('tr', {}, h('th', { class: 'bs-plot__corner mono' }, L('Persóna / atriði', 'Character / scene')),
+          ...scenes.map((p, i) => h('th', {}, h('button', { type: 'button', onclick: () => ctx.goto(p.line + 1), title: p.title }, h('span', { class: 'mono' }, String(i + 1)), h('small', {}, p.title || L('Atriði', 'Scene'))))))),
+        h('tbody', {}, ...names.map((nm, ni) => h('tr', {}, h('th', {}, nm, h('small', { class: 'mono' }, on[ni].filter(Boolean).length + L(' atr.', ' sc.'))), ...scenes.map((p, si) => cell(nm, ni, si))))))));
+    mark();
+  }
+
+  /* ── Leikmunir ── */
+  function props(box, { sc, lines, types, scenes, names }) {
+    sc.props = sc.props || {};
+    const list = propList(lines, types, names, scenes);
+    const note = (p, k, ph) => h('input', { type: 'text', class: 'bs-cellin', value: (sc.props[p.key] || {})[k] || '', placeholder: ph, spellcheck: 'true', lang: LANG,
+      oninput: e => { sc.props[p.key] = { ...(sc.props[p.key] || {}), [k]: e.target.value }; ctx.touch(); } });
+    const sceneChip = si => h('button', { class: 'bs-chipn mono', type: 'button', title: scenes[si].title, onclick: () => ctx.goto(scenes[si].line + 1) }, String(si + 1));
+    fill(box,
+      h('div', { class: 'bs-cards__head' },
+        h('p', { class: 'bs-hint' }, L('Settu hlut innan slaufusviga í handritinu, {bolli}, og hann fer á listann. Ef orðið beygist: {bollann|bolli} — það fyrra stendur í textanum, það seinna á listanum. ⌘⇧O setur sviga utan um valið orð.', 'Put a thing in curly brackets in the script, {cup}, and it goes on the list. If the word changes form: {cups|cup} — the first stands in the text, the second on the list. ⌘⇧O puts brackets round the selected word.')),
+        list.length ? h('button', { class: 'bs-btn', type: 'button', onclick: () => printDoc('props') }, L('Prenta', 'Print')) : null),
+      list.length ? h('div', { class: 'bs-tablewrap' }, h('table', { class: 'bs-table' },
+        h('thead', {}, h('tr', {}, ...[L('Hlutur', 'Prop'), L('Atriði', 'Scenes'), L('Hver', 'Who'), L('Síðast', 'Last seen'), L('Hvaðan', 'Source'), L('Athugasemd', 'Note')].map(x => h('th', {}, x)))),
+        h('tbody', {}, ...list.map(p => h('tr', {},
+          h('th', {}, h('button', { class: 'bs-link', type: 'button', onclick: () => ctx.goto(p.first + 1) }, p.name), h('small', { class: 'mono' }, ' ×' + p.lines.length)),
+          h('td', {}, h('span', { class: 'bs-chips' }, ...p.scenes.map(sceneChip))),
+          h('td', {}, p.who.join(', ') || '—'),
+          h('td', {}, h('button', { class: 'bs-link bs-trunc', type: 'button', title: F.bare(lines[p.last]), onclick: () => ctx.goto(p.last + 1) }, F.bare(lines[p.last]).slice(0, 60))),
+          h('td', {}, note(p, 'source', L('t.d. leikmunadeild', 'e.g. props store'))),
+          h('td', {}, note(p, 'note', '…'))))))) : h('p', { class: 'bs-empty' }, L('Engir leikmunir merktir enn.', 'No props marked yet.')));
+  }
+
+  /* ── Ljós & hljóð ── */
+  let dept = '';
+  function cues(box, { sc, lines, types, scenes }) {
+    const all = cueList(lines, types), list = all.filter(c => !dept || c.dept === dept);
+    const pageOf = line => F.pageAt(lines, line, types);
+    const chip = (d, label) => h('button', { class: 'bs-chip' + (dept === d ? ' is-on' : ''), type: 'button', onclick: () => { dept = d; render(box.parentNode); } }, label, h('small', {}, ' ' + all.filter(c => !d || c.dept === d).length));
+    const warn = all.filter(c => c.warn.length).length;
+    fill(box,
+      h('div', { class: 'bs-cards__head' },
+        h('p', { class: 'bs-hint' }, L('Merki í handritinu: {LJÓS 4: hægt niður í blátt}, {HLJÓÐ 2: rigning}, {MYND 1: …}. ⌘⇧L setur inn næsta ljósamerki, ⌘⇧K næsta hljóðmerki. Þau prentast aldrei í handriti leikaranna.', 'Cues in the script: {LX 4: slow fade to blue}, {SQ 2: rain}, {AV 1: …}. ⌘⇧L drops in the next light cue, ⌘⇧K the next sound cue. They never print in the actors’ script.')),
+        all.length ? h('span', { class: 'bs-row' },
+          h('button', { class: 'bs-btn', type: 'button', onclick: () => {
+            if (!confirm(L('Númera öll merki upp á nýtt, í röð, fyrir hverja deild? Handritið eins og það er núna verður geymt sem útgáfa fyrst.', 'Renumber every cue in order, per department? The script as it is now is saved as a version first.'))) return;
+            ctx.keepVersion(L('Áður en merkin voru endurnúmeruð', 'Before the cues were renumbered')).then(() => ctx.replaceAll(renumbered(sc.text)));
+          } }, L('Endurnúmera', 'Renumber')),
+          h('button', { class: 'bs-btn', type: 'button', onclick: () => printDoc('cues', { dept }) }, L('Prenta merkjalista', 'Print cue sheet'))) : null),
+      all.length ? h('div', { class: 'bs-chips' }, chip('', L('Öll', 'All')), ...['LX', 'SQ', 'AV'].filter(d => all.some(c => c.dept === d)).map(d => chip(d, DEPTS[d]()))) : null,
+      warn ? h('p', { class: 'bs-warn' }, L(`${warn} merki þarf að skoða (merkt rauðu).`, `${warn} cues need a look (marked red).`)) : null,
+      list.length ? h('div', { class: 'bs-tablewrap' }, h('table', { class: 'bs-table bs-cues' },
+        h('thead', {}, h('tr', {}, ...[L('Merki', 'Cue'), L('Bls', 'Pg'), L('Atriði', 'Scene'), L('Kemur á', 'Comes on'), L('Hvað gerist', 'What happens')].map(x => h('th', {}, x)))),
+        h('tbody', {}, ...list.map(c => { const si = sceneOfLine(scenes, c.line); return h('tr', { class: c.warn.length ? 'is-warn' : '', title: c.warn.join(' · ') },
+          h('th', {}, h('button', { class: 'sl-cue sl-cue--' + c.dept, type: 'button', onclick: () => ctx.goto(c.line + 1) }, deptWord(c.dept) + ' ' + (c.num || '?'))),
+          h('td', { class: 'mono' }, String(pageOf(c.line))),
+          h('td', {}, si >= 0 ? (si + 1) + ' · ' + (scenes[si].title || '') : '—'),
+          h('td', { class: 'bs-on' }, c.on ? [h('b', {}, c.on.who || ''), ' ', (c.on.after ? L('eftir: ', 'after: ') : '') + '„…' + c.on.words + '“'] : L('í byrjun atriðis', 'top of the scene')),
+          h('td', {}, c.note || h('span', { class: 'bs-dimtxt' }, c.text.slice(0, 70)), c.warn.length ? h('small', { class: 'bs-warntxt' }, ' ' + c.warn.join(' · ')) : null)); })))) : h('p', { class: 'bs-empty' }, L('Engin merki enn.', 'No cues yet.')));
+  }
+
+  /* ── Grunnmyndir ── */
+  function plans(box, { sc, scenes, names }) {
+    if (!scenes.length) return fill(box, h('p', { class: 'bs-empty' }, L('Grunnmyndirnar fylgja atriðunum. Skrifaðu fyrsta atriðið og teiknaðu sviðið fyrir það hér.', 'Ground plans follow the scenes. Write the first scene and draw the stage for it here.')));
+    sc.plans = sc.plans || {};
+    scene = Math.min(scene, scenes.length - 1);
+    const p = scenes[scene], key = p.key;
+    const plan = sc.plans[key] = sc.plans[key] || { items: [], board: null };
+    const save = () => { if (!plan.items.length && !plan.board) delete sc.plans[key]; ctx.touch(); };
+    const W = 1000, H = 640, S = { x: 60, y: 50, w: 880, h: 500 };
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('class', 'bs-plan__svg');
+    const el = (n, a = {}, ...kids) => { const e = document.createElementNS(NS, n); for (const [k, v] of Object.entries(a)) if (v != null) e.setAttribute(k, v); kids.forEach(k => e.append(k)); return e; };
+    const board = ctx.boards().find(b => b.id === plan.board);
+    const tint = board && board.colors && board.colors[0];
+    // the stage: the floor, a grid every metre-ish, the edge where the audience sits
+    const grid = el('g', { class: 'pl-grid' });
+    for (let x = S.x; x <= S.x + S.w; x += 55) grid.append(el('line', { x1: x, y1: S.y, x2: x, y2: S.y + S.h }));
+    for (let y = S.y; y <= S.y + S.h; y += 55) grid.append(el('line', { x1: S.x, y1: y, x2: S.x + S.w, y2: y }));
+    svg.append(el('rect', { x: S.x, y: S.y, width: S.w, height: S.h, class: 'pl-floor', style: tint ? `fill:${tint};fill-opacity:.16` : null }), grid,
+      el('line', { x1: S.x - 30, y1: S.y + S.h, x2: S.x + S.w + 30, y2: S.y + S.h, class: 'pl-edge' }),
+      Object.assign(el('text', { x: W / 2, y: S.y + S.h + 50, class: 'pl-aud' }), { textContent: L('ÁHORFENDUR', 'AUDIENCE') }),
+      Object.assign(el('text', { x: W / 2, y: 34, class: 'pl-aud' }), { textContent: L('BAKSVIÐS', 'UPSTAGE') }));
+    const layer = el('g'); svg.append(layer);
+    const pt = e => { const r = svg.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; };
+    const snap = v => Math.round(v / 5) * 5;
+    function draw() {
+      layer.replaceChildren();
+      plan.items.forEach(it => {
+        const g = el('g', { class: 'pl-it pl-' + it.t + (sel === it.id ? ' is-sel' : ''), transform: `translate(${it.x} ${it.y}) rotate(${it.rot || 0})`, tabindex: 0 });
+        if (it.t === 'piece') g.append(el('rect', { x: -it.w / 2, y: -it.h / 2, width: it.w, height: it.h, rx: 4, style: it.color ? `fill:${it.color}` : null }));
+        if (it.t === 'door') g.append(el('rect', { x: -it.w / 2, y: -7, width: it.w, height: 14, rx: 2 }), el('path', { d: `M0 -7 L0 -30 M-7 -22 L0 -31 L7 -22` }));
+        if (it.t === 'person') g.append(el('circle', { r: 24 }));
+        {
+          const tx = el('text', { y: it.t === 'door' ? 34 : 7, class: 'pl-label' + (it.t === 'text' ? ' pl-label--free' : '') });
+          tx.textContent = it.t === 'person' ? initials(it.label) : it.label || '';
+          g.append(tx);
+          if (it.t === 'person') { const full = el('text', { y: 48, class: 'pl-label pl-label--small' }); full.textContent = it.label; g.append(full); }
+        }
+        if (sel === it.id && it.t === 'piece') { const hd = el('circle', { cx: it.w / 2, cy: it.h / 2, r: 9, class: 'pl-handle' }); hd.dataset.handle = '1'; g.append(hd); }
+        g.addEventListener('pointerdown', e => {
+          e.preventDefault(); e.stopPropagation(); sel = it.id; draw(); inspector();
+          const a = pt(e), ox = it.x, oy = it.y, ow = it.w, oh = it.h, resize = e.target.dataset.handle;
+          const move = ev => { const b = pt(ev); if (resize) { it.w = Math.max(20, snap(ow + (b.x - a.x) * 2)); it.h = Math.max(14, snap(oh + (b.y - a.y) * 2)); } else { it.x = snap(ox + b.x - a.x); it.y = snap(oy + b.y - a.y); } draw(); };
+          const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); save(); inspector(); };
+          addEventListener('pointermove', move); addEventListener('pointerup', up);
+        });
+        layer.append(g);
+      });
+    }
+    const initials = s => String(s || '?').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toLocaleUpperCase(LOC);
+    svg.addEventListener('pointerdown', () => { sel = null; draw(); inspector(); });
+    const add = it => { it.id = Math.random().toString(36).slice(2, 9); plan.items.push(it); sel = it.id; save(); draw(); inspector(); };
+    const insp = h('div', { class: 'bs-plan__insp' });
+    function inspector() {
+      const it = plan.items.find(x => x.id === sel);
+      if (!it) return fill(insp, h('p', { class: 'bs-hint' }, L('Smelltu á hlut til að breyta honum. Dragðu til að færa; hornið stækkar leikmynd.', 'Click a thing to change it. Drag to move; the corner resizes a set piece.')));
+      fill(insp,
+        h('label', { class: 'bs-f' }, h('span', {}, L('Heiti', 'Label')), h('input', { type: 'text', value: it.label || '', lang: LANG, oninput: e => { it.label = e.target.value; draw(); save(); } })),
+        it.t === 'piece' ? h('label', { class: 'bs-f' }, h('span', {}, L('Litur', 'Colour')), h('input', { type: 'color', value: it.color || '#b9a88f', oninput: e => { it.color = e.target.value; draw(); save(); } })) : null,
+        h('div', { class: 'bs-row bs-row--wrap' },
+          h('button', { class: 'bs-btn', type: 'button', onclick: () => { it.rot = ((it.rot || 0) - 15) % 360; draw(); save(); } }, '⟲ 15°'),
+          h('button', { class: 'bs-btn', type: 'button', onclick: () => { it.rot = ((it.rot || 0) + 15) % 360; draw(); save(); } }, '⟳ 15°'),
+          h('button', { class: 'bs-btn', type: 'button', onclick: () => add({ ...it, x: it.x + 30, y: it.y + 30 }) }, L('Afrita', 'Duplicate')),
+          h('button', { class: 'bs-link is-bad', type: 'button', onclick: () => { plan.items = plan.items.filter(x => x !== it); sel = null; save(); draw(); inspector(); } }, L('Taka burt', 'Remove'))));
+    }
+    const castSel = h('select', { class: 'bs-sel', onchange: e => { if (e.target.value) add({ t: 'person', x: S.x + S.w / 2, y: S.y + S.h / 2, label: e.target.value }); e.target.value = ''; } },
+      h('option', { value: '' }, L('+ Persóna …', '+ Character …')), ...names.map(n => h('option', { value: n }, n)));
+    const prev = scene > 0 ? sc.plans[scenes[scene - 1].key] : null;
+    const boards = ctx.boards();
+    fill(box,
+      h('div', { class: 'bs-plan__nav' },
+        h('button', { class: 'bs-btn', type: 'button', disabled: scene === 0, onclick: () => { scene--; sel = null; render(box.parentNode); } }, '←'),
+        h('select', { class: 'bs-sel', onchange: e => { scene = +e.target.value; sel = null; render(box.parentNode); } }, ...scenes.map((s, i) => h('option', { value: i, selected: i === scene }, (i + 1) + ' · ' + (s.title || L('Atriði', 'Scene')) + (sc.plans[s.key] ? ' ✓' : '')))),
+        h('button', { class: 'bs-btn', type: 'button', disabled: scene === scenes.length - 1, onclick: () => { scene++; sel = null; render(box.parentNode); } }, '→'),
+        h('button', { class: 'bs-link', type: 'button', onclick: () => ctx.goto(p.line + 1) }, L('Í handritið', 'To the script'))),
+      h('div', { class: 'bs-plan__tools' },
+        h('button', { class: 'bs-tool', type: 'button', onclick: () => add({ t: 'piece', x: S.x + S.w / 2, y: S.y + S.h / 2, w: 160, h: 80, label: L('Leikmynd', 'Set piece') }) }, L('+ Leikmynd', '+ Set piece')),
+        h('button', { class: 'bs-tool', type: 'button', onclick: () => add({ t: 'door', x: S.x + 60, y: S.y + 20, w: 70, label: L('Inn', 'Entrance') }) }, L('+ Inngangur', '+ Entrance')),
+        castSel,
+        h('button', { class: 'bs-tool', type: 'button', onclick: () => add({ t: 'text', x: S.x + S.w / 2, y: S.y + 40, label: L('texti', 'text') }) }, L('+ Texti', '+ Text')),
+        prev && prev.items.length && !plan.items.length ? h('button', { class: 'bs-btn', type: 'button', onclick: () => { plan.items = prev.items.map(x => ({ ...x, id: Math.random().toString(36).slice(2, 9) })); save(); render(box.parentNode); } }, L('Afrita úr fyrra atriði', 'Copy from the scene before')) : null,
+        boards.length ? h('select', { class: 'bs-sel', title: L('Útlitsborð fyrir atriðið: liturinn fer á gólfið', 'A Looks board for the scene: its colour goes on the floor'), onchange: e => { plan.board = e.target.value || null; save(); render(box.parentNode); } },
+          h('option', { value: '' }, L('Ekkert útlitsborð', 'No Looks board')), ...boards.map(b => h('option', { value: b.id, selected: b.id === plan.board }, b.title || L('Án titils', 'Untitled')))) : null,
+        board ? h('button', { class: 'bs-link', type: 'button', onclick: () => ctx.openBoard(board.id) }, L('Opna borðið', 'Open the board')) : null,
+        h('button', { class: 'bs-btn', type: 'button', onclick: () => printDoc('plan', { svg: svg.outerHTML, title: (scene + 1) + '. ' + (p.title || '') }) }, L('Prenta', 'Print'))),
+      h('div', { class: 'bs-plan' }, h('div', { class: 'bs-plan__stage' }, svg), insp));
+    draw(); inspector();
+    svg.addEventListener('keydown', e => {
+      const it = plan.items.find(x => x.id === sel); if (!it) return;
+      const d = e.shiftKey ? 25 : 5;
+      if (e.key === 'Backspace' || e.key === 'Delete') { plan.items = plan.items.filter(x => x !== it); sel = null; }
+      else if (e.key.startsWith('Arrow')) { it.x += e.key === 'ArrowLeft' ? -d : e.key === 'ArrowRight' ? d : 0; it.y += e.key === 'ArrowUp' ? -d : e.key === 'ArrowDown' ? d : 0; }
+      else return;
+      e.preventDefault(); save(); draw(); inspector();
+    });
+  }
+
+  /* ── the pages for others ── */
+  function printDoc(kind, o = {}) { ctx.print(kind, o); }
+  return { render, goScene: i => { scene = i; tab = 'plans'; } };
+}
+
+/* ═════════ the map of the play ═════════ */
+/** ctx: { sc(), types(), goto(line) } */
+export function renderMap(box, ctx) {
+  const sc = ctx.sc(), lines = sc.text.split('\n'), types = ctx.types();
+  const parts = F.outline(lines, types);
+  const scenes = scenesOf(lines, types), names = namesOf(lines, types, sc);
+  if (!scenes.length) return fill(box, h('p', { class: 'bs-empty' }, L('Kortið verður til úr atriðunum. Það birtist um leið og verkið hefur atriði.', 'The map is made from the scenes. It appears as soon as the play has scenes.')));
+  const m = scenes.map(p => F.measure(lines.slice(p.line, p.end), types.slice(p.line, p.end)));
+  const total = m.reduce((a, x) => a + x.minutes, 0) || 1;
+  const on = presence(lines, types, names, scenes);
+  const mins = x => x < 1 ? '<1' : Math.round(x);
+  const talk = x => x.words ? x.spoken / x.words : 0;
+  const flex = i => `flex:${Math.max(m[i].minutes, .4)} 1 0`;
+  // acts above the strip
+  const acts = parts.filter(p => p.type === 'act');
+  const actOf = i => acts.filter(a => a.line < scenes[i].line).length - 1;
+  const actRow = acts.length ? h('div', { class: 'bs-map__row bs-map__acts' }, h('span', { class: 'bs-map__lab' }),
+    h('div', { class: 'bs-map__cells' }, ...acts.map((a, k) => { const idx = scenes.map((_, i) => i).filter(i => actOf(i) === k); const w = idx.reduce((s, i) => s + Math.max(m[i].minutes, .4), 0); return w ? h('div', { class: 'bs-map__act', style: `flex:${w} 1 0` }, a.title) : null; }))) : null;
+  const strip = h('div', { class: 'bs-map__row' }, h('span', { class: 'bs-map__lab mono' }, L('Atriði', 'Scenes')),
+    h('div', { class: 'bs-map__cells' }, ...scenes.map((p, i) => h('button', { type: 'button', class: 'bs-map__scene', style: `${flex(i)};--talk:${talk(m[i]).toFixed(2)}`, title: `${i + 1}. ${p.title} — ~${mins(m[i].minutes)} ${L('mín', 'min')}, ${Math.round(talk(m[i]) * 100)}% ${L('tal', 'talk')}`, onclick: () => ctx.goto(p.line + 1) }, h('span', { class: 'mono' }, String(i + 1))))));
+  const rows = names.map((nm, ni) => h('div', { class: 'bs-map__row' }, h('span', { class: 'bs-map__lab' }, nm),
+    h('div', { class: 'bs-map__cells' }, ...scenes.map((p, i) => h('i', { class: 'bs-map__on is-' + (on[ni][i] || 'off'), style: flex(i), title: on[ni][i] === 's' ? L('talar', 'speaks') : on[ni][i] === 'n' ? L('nefnd í sviðslýsingu', 'named in a direction') : '' })))));
+  // who never shares the stage with whom
+  const never = [];
+  names.forEach((a, i) => names.forEach((b, j) => { if (j > i && on[i].some(Boolean) && on[j].some(Boolean) && !on[i].some((x, k) => x && on[j][k])) never.push([a, b]); }));
+  const share = names.map((nm, ni) => ({ nm, min: scenes.reduce((s, _, i) => s + (on[ni][i] ? m[i].minutes : 0), 0) })).sort((a, b) => b.min - a.min);
+  const longest = m.map((x, i) => i).sort((a, b) => m[b].minutes - m[a].minutes)[0];
+  const talkiest = m.map((x, i) => i).filter(i => m[i].words > 30).sort((a, b) => talk(m[b]) - talk(m[a]));
+  fill(box, h('div', { class: 'bs-map' },
+    h('div', { class: 'bs-cards__head' }, h('p', { class: 'bs-hint' }, L(`Allt kvöldið í einni línu: ${total < 1 ? 'innan við mínúta' : 'um ' + Math.round(total) + ' mínútur'}. Breidd atriðis = lengd þess. Litur: blátt er tal, hlýtt er það sem gerist án orða. Í línum persónanna: fyllt = talar, strikað = nefnd í sviðslýsingu.`, `The whole evening in one line: ${total < 1 ? 'under a minute' : 'about ' + Math.round(total) + ' minutes'}. A scene's width = its length. Colour: blue is talk, warm is what happens without words. In the character rows: filled = speaks, striped = named in a direction.`))),
+    h('div', { class: 'bs-map__grid' }, actRow, strip, ...rows),
+    h('div', { class: 'bs-map__facts' },
+      h('section', {}, h('h3', { class: 'mono' }, L('Tími á sviðinu', 'Time on stage')),
+        h('ol', {}, ...share.map(x => h('li', {}, h('b', {}, x.nm), h('span', { class: 'bs-map__bar' }, h('i', { style: `width:${Math.round(x.min / total * 100)}%` })), h('small', { class: 'mono' }, Math.round(x.min / total * 100) + '%'))))),
+      h('section', {}, h('h3', { class: 'mono' }, L('Hittast aldrei á sviðinu', 'Never on stage together')),
+        never.length ? h('ul', { class: 'bs-pairs' }, ...never.slice(0, 30).map(([a, b]) => h('li', {}, a + ' · ' + b))) : h('p', { class: 'bs-hint' }, L('Allir deila sviðinu með öllum einhvern tíma.', 'Everyone shares the stage with everyone at some point.'))),
+      h('section', {}, h('h3', { class: 'mono' }, L('Atriðin', 'The scenes')),
+        h('p', {}, L('Lengst: ', 'Longest: '), h('button', { class: 'bs-link', type: 'button', onclick: () => ctx.goto(scenes[longest].line + 1) }, `${longest + 1}. ${scenes[longest].title}`), ` (~${mins(m[longest].minutes)} ${L('mín', 'min')})`),
+        talkiest.length ? h('p', {}, L('Mest tal: ', 'Most talk: '), h('button', { class: 'bs-link', type: 'button', onclick: () => ctx.goto(scenes[talkiest[0]].line + 1) }, `${talkiest[0] + 1}. ${scenes[talkiest[0]].title}`)) : null,
+        talkiest.length > 1 ? h('p', {}, L('Mest án orða: ', 'Most without words: '), h('button', { class: 'bs-link', type: 'button', onclick: () => ctx.goto(scenes[talkiest.at(-1)].line + 1) }, `${talkiest.at(-1) + 1}. ${scenes[talkiest.at(-1)].title}`)) : null))));
+}
+
+/* ═════════ pages to print ═════════ */
+const head = (title, sub) => `<header class="pp-dochead"><h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</header>`;
+/** an actor's sides: their scenes whole (their part marked), or only their cues and lines */
+export function sidesHTML(sc, types, who, mode) {
+  const lines = sc.text.split('\n'), scenes = scenesOf(lines, types);
+  const re = nameRe(who);
+  const title = `${sc.title || ''} — ${who}`;
+  if (mode === 'cues') {
+    // the old way: each of her speeches, with only the end of the one before it
+    const out = [head(title, L('Stikkorð og eigin línur', 'Cues and own lines'))];
+    let prev = null, cur = null, scene = '';
+    const flush = () => { if (cur && cur.who === who) out.push(`<div class="pp-cuescr">${prev ? `<p class="pp-cueline">… ${esc(prev.words)} <span class="pp-cuewho">(${esc(prev.who)})</span></p>` : ''}<div class="pp-speech is-hl"><p class="pp-char">${esc(who)}</p>${cur.lines.join('')}</div></div>`); if (cur) { const w = cur.text.split(/\s+/).filter(Boolean); if (w.length) prev = { who: cur.who, words: w.slice(-6).join(' ') }; } cur = null; };
+    types.forEach((t, i) => {
+      if (t === 'scene') { flush(); scene = F.bare(lines[i]); out.push(`<h3 class="pp-scene pp-scene--small">${esc(scene)}<span class="pp-pg">${L('bls. ', 'p. ')}${F.pageAt(lines, i, types)}</span></h3>`); prev = null; }
+      else if (t === 'character') { flush(); cur = { who: F.nameOf(lines[i]), lines: [], text: '' }; }
+      else if (cur && (t === 'dialogue' || t === 'paren' || t === 'lyric')) { cur.lines.push(`<p class="pp-${t === 'dialogue' ? 'line' : t}">${F.inline(lines[i])}</p>`); if (t !== 'paren') cur.text += ' ' + F.bare(lines[i]); }
+      else if (t !== 'blank') flush();
+    });
+    flush();
+    return `<section class="pp-play">${out.join('\n').replace(/(<h3 class="pp-scene pp-scene--small">[^]*?<\/h3>\n)(?=<h3|$)/g, '')}</section>`;
+  }
+  const keep = scenes.filter(p => p.speakers.includes(who) || lines.slice(p.line, p.end).some((l, k) => types[p.line + k] === 'direction' && re.test(l))).map(p => [p.line, p.end]);
+  return head(title, L('Atriðin sem hún/hann er í', 'The scenes they are in')) + F.toHTML(sc.text, {}, { keep, hl: who, pageOf: i => F.pageAt(lines, i, types), pageLabel: L('bls. ', 'p. ') });
+}
+export function cueSheetHTML(sc, types, dept) {
+  const lines = sc.text.split('\n'), scenes = scenesOf(lines, types);
+  const list = cueList(lines, types).filter(c => !dept || c.dept === dept);
+  const sub = (dept ? DEPTS[dept]() : L('Ljós, hljóð og mynd', 'Light, sound and video')) + ' · ' + dateLong();
+  return head((sc.title || '') + ' — ' + L('merkjalisti', 'cue sheet'), sub) + `<table class="pp-sheet"><thead><tr><th>${L('Merki', 'Cue')}</th><th>${L('Bls', 'Pg')}</th><th>${L('Atriði', 'Scene')}</th><th>${L('Kemur á', 'Comes on')}</th><th>${L('Hvað gerist', 'What happens')}</th></tr></thead><tbody>${list.map(c => { const si = sceneOfLine(scenes, c.line); return `<tr><td class="pp-sheet__q">${esc(deptWord(c.dept) + ' ' + (c.num || '?'))}</td><td>${F.pageAt(lines, c.line, types)}</td><td>${si >= 0 ? si + 1 : ''}</td><td>${c.on ? `<b>${esc(c.on.who || '')}</b> ${c.on.after ? L('eftir: ', 'after: ') : ''}„…${esc(c.on.words)}“` : L('í byrjun atriðis', 'top of the scene')}</td><td>${esc(c.note || c.text)}</td></tr>`; }).join('')}</tbody></table>`;
+}
+export function propsHTML(sc, types) {
+  const lines = sc.text.split('\n'), scenes = scenesOf(lines, types), names = namesOf(lines, types, sc);
+  const list = propList(lines, types, names, scenes), P = sc.props || {};
+  return head((sc.title || '') + ' — ' + L('leikmunalisti', 'props list'), dateLong()) + `<table class="pp-sheet"><thead><tr><th>${L('Hlutur', 'Prop')}</th><th>${L('Atriði', 'Scenes')}</th><th>${L('Hver', 'Who')}</th><th>${L('Hvaðan', 'Source')}</th><th>${L('Athugasemd', 'Note')}</th></tr></thead><tbody>${list.map(p => `<tr><td><b>${esc(p.name)}</b></td><td>${p.scenes.map(i => i + 1).join(', ')}</td><td>${esc(p.who.join(', '))}</td><td>${esc((P[p.key] || {}).source || '')}</td><td>${esc((P[p.key] || {}).note || '')}</td></tr>`).join('')}</tbody></table>`;
+}
+export function plotHTML(sc, types) {
+  const lines = sc.text.split('\n'), scenes = scenesOf(lines, types), names = namesOf(lines, types, sc), on = presence(lines, types, names, scenes), P = sc.plot || {};
+  return head((sc.title || '') + ' — ' + L('búningaplan', 'costume plot'), dateLong()) + `<table class="pp-sheet pp-sheet--plot"><thead><tr><th></th>${scenes.map((p, i) => `<th>${i + 1}<small>${esc(p.title)}</small></th>`).join('')}</tr></thead><tbody>${names.map((nm, ni) => `<tr><th>${esc(nm)}</th>${scenes.map((p, i) => `<td class="${on[ni][i] ? 'is-on' : ''}">${esc((P[nm] || {})[p.key] || (on[ni][i] ? '·' : ''))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
+
+/* ═════════ revisions ═════════ */
+/** the colours a theatre goes through, one per revision: [is, en, the dot] */
+export const REV_COLOURS = [['Hvít', 'White', '#f4f1ea'], ['Blá', 'Blue', '#8fb8ff'], ['Bleik', 'Pink', '#ffb3c8'], ['Gul', 'Yellow', '#ffe27a'], ['Græn', 'Green', '#9be3a8'], ['Gullin', 'Goldenrod', '#e8b64c'], ['Ljósbrún', 'Buff', '#e3cfa6'], ['Laxableik', 'Salmon', '#ff9d85'], ['Kirsuberjarauð', 'Cherry', '#d94a5c']];
+/** which lines of the new text are new or changed since the old one (0-based). A line cut away marks
+    the line now standing where it was. Myers' diff: quick when the changes are few, as revisions are. */
+export function changedLines(a, b) {
+  const A = a.split('\n'), B = b.split('\n'), out = new Set();
+  let s = 0; while (s < A.length && s < B.length && A[s] === B[s]) s++;
+  let e = 0; while (e < A.length - s && e < B.length - s && A[A.length - 1 - e] === B[B.length - 1 - e]) e++;
+  const x = A.slice(s, A.length - e), y = B.slice(s, B.length - e), N = x.length, M = y.length;
+  const mark = i => out.add(Math.max(0, Math.min(B.length - 1, s + i)));
+  if (!N && !M) return out;
+  if (!N || !M) { if (M) y.forEach((_, i) => mark(i)); else mark(0); return out; }
+  const MAX = Math.min(N + M, 1500), off = MAX + 1, V = new Int32Array(2 * MAX + 3), trace = [];
+  for (let d = 0; d <= MAX; d++) {
+    trace.push(V.slice());
+    for (let k = -d; k <= d; k += 2) {
+      let xi = (k === -d || (k !== d && V[off + k - 1] < V[off + k + 1])) ? V[off + k + 1] : V[off + k - 1] + 1, yi = xi - k;
+      while (xi < N && yi < M && x[xi] === y[yi]) { xi++; yi++; }
+      V[off + k] = xi;
+      if (xi >= N && yi >= M) {
+        // walk back the way it came
+        let cx = N, cy = M;
+        for (let dd = d; dd > 0; dd--) {
+          const v = trace[dd], kk = cx - cy;
+          const pk = (kk === -dd || (kk !== dd && v[off + kk - 1] < v[off + kk + 1])) ? kk + 1 : kk - 1;
+          const px = v[off + pk], py = px - pk;
+          while (cx > px && cy > py) { cx--; cy--; }
+          if (cx === px) mark(py); else mark(py);   // a line put in at py, or one cut away from before py
+          cx = px; cy = py;
+        }
+        return out;
+      }
+    }
+  }
+  // too many changes to trace: a line counts as changed if the old text never had it
+  const had = new Map(); x.forEach(l => had.set(l, (had.get(l) || 0) + 1));
+  y.forEach((l, i) => { const n = had.get(l) || 0; if (n) had.set(l, n - 1); else mark(i); });
+  return out;
+}

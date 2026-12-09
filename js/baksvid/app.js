@@ -2,19 +2,20 @@
    the work lives in this browser (store.js) until her Google Drive is connected.
    Three views of one script: Handrit (the page), Spjöld (scenes as index cards to move about),
    Persónur (who is in it, how much they say, a line on each for the cast list),
-   Búningar (the costume plot: who is on in which scene, what they wear, where the changes are quick).
+   Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261209i';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261209i';
-import { createEditor, LABEL } from './editor.js?v=20261209i';
-import * as realDrive from './drive.js?v=20261209i';
+import * as F from './fountain.js?v=20261209k';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261209k';
+import { createEditor, LABEL } from './editor.js?v=20261209k';
+import * as realDrive from './drive.js?v=20261209k';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261209i';
-import { $, $$, h, fill, when, dialog, L, EN, LANG, LOC, setLang } from './ui.js?v=20261209i';
-import { items, media } from './store.js?v=20261209i';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261209i';
-import { createAsk } from './ask.js?v=20261209i';
+import { createSync } from './sync.js?v=20261209k';
+import { $, $$, h, fill, when, dialog, L, EN, LANG, LOC, setLang, dateLong } from './ui.js?v=20261209k';
+import { items, media } from './store.js?v=20261209k';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261209k';
+import { createAsk } from './ask.js?v=20261209k';
+import { createStage, renderMap, sidesHTML, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS } from './production.js?v=20261209k';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : (Math.round(p * 10) / 10).toLocaleString(LOC) + L(' bls', ' pp');
@@ -122,6 +123,7 @@ async function open(id) {
   ED.load(SC.text);
   $('#bsTitle').value = SC.title || '';
   status(L('Vistað', 'Saved'), 'is-ok');
+  REVBASE = null; applyRev(true);
   refresh();
   renderList();
   if (prefs.view === 'script') ED.view.focus();
@@ -169,6 +171,8 @@ function refresh() {
   if (prefs.view === 'cards') renderCards();
   if (prefs.view === 'cast') renderCast();
   if (prefs.view === 'plot') renderPlot();
+  if (prefs.view === 'map') renderMapView();
+  if (SC && SC.rev) applyRev();
   if (ASK) ASK.refresh();
 }
 
@@ -238,49 +242,43 @@ function renderCast() {
     })));
 }
 
-/* ── Búningar: the costume plot ── */
-const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-function renderPlot() {
-  const box = $('#bsPlot');
-  const lines = SC.text.split('\n'), types = ED.types();
-  const scenes = F.outline(lines, types).filter(p => p.type === 'scene');
-  const c = F.cast(lines, types);
-  const names = [...new Set([...c.map(x => x.name), ...Object.keys(SC.chars || {})])];
-  SC.plot = SC.plot || {};
-  // each scene keeps its costumes under its heading (and which time that heading comes, if it repeats)
-  const seen = {}; const keyOf = p => { const t = (p.title || 'atriði').toLocaleLowerCase('is'); seen[t] = (seen[t] || 0) + 1; return t + '#' + seen[t]; };
-  const keys = scenes.map(keyOf);
-  // on stage: speaks in the scene, or is named in its stage directions
-  const on = names.map(nm => {
-    const re = new RegExp('(^|[^\\p{L}])' + reEsc(nm) + '([^\\p{L}]|$)', 'iu');
-    return scenes.map(p => p.speakers.includes(nm) || lines.slice(p.line, p.end).some((l, k) => types[p.line + k] === 'direction' && re.test(l)));
+/* ── Sviðið and Kort: the play as a production (production.js) ── */
+let STAGE = null, BOARDS = [];
+const goScript = line => { show('script'); ED.goto(line); };
+async function loadBoards() {
+  BOARDS = (await items.all('board')).filter(b => !b.trashed).map(b => {
+    const c = (b.cards || []).find(x => (x.colors && x.colors.length) || x.color);
+    return { id: b.id, title: b.title, work: b.work, colors: c ? (c.colors || [c.color]) : [] };
   });
-  if (!scenes.length || !names.length) return fill(box, h('p', { class: 'bs-empty' }, L('Búningaplanið verður til úr handritinu: atriðin eru dálkarnir, persónurnar línurnar. Það þarf að minnsta kosti eitt atriði og eina persónu.', 'The costume plot is made from the script: the scenes are the columns, the characters the rows. It needs at least one scene and one character.')));
-  const quick = (ni, si) => {
-    // a change straight from the scene before: no scene off in between to change in
-    if (si === 0 || !on[ni][si] || !on[ni][si - 1]) return false;
-    const a = ((SC.plot[names[ni]] || {})[keys[si]] || '').trim(), b = ((SC.plot[names[ni]] || {})[keys[si - 1]] || '').trim();
-    return a && b && a !== b;
-  };
-  const cell = (nm, ni, si) => {
-    const v = (SC.plot[nm] || {})[keys[si]] || '';
-    const ta = h('textarea', { rows: 2, spellcheck: 'true', lang: LANG, placeholder: on[ni][si] ? '…' : '', 'aria-label': nm + L(', atriði ', ', scene ') + (si + 1),
-      oninput: e => { SC.plot[nm] = { ...(SC.plot[nm] || {}), [keys[si]]: e.target.value }; if (!e.target.value) delete SC.plot[nm][keys[si]]; touch(); },
-      onchange: mark }, v);
-    return (tds[ni] = tds[ni] || [])[si] = h('td', { class: on[ni][si] ? 'is-on' : 'is-off' }, ta);
-  };
-  const tds = [];
-  // the quick-change marks, redrawn in place (so Tab from cell to cell keeps going)
-  function mark() { tds.forEach((row, ni) => row.forEach((td, si) => { const q = quick(ni, si); td.classList.toggle('is-quick', !!q); td.title = q ? L('Hröð skipting: í atriðinu á undan, í öðru', 'Quick change: in the scene before, in something else') : ''; })); }
-  fill(box,
-    h('div', { class: 'bs-cards__head' },
-      h('p', { class: 'bs-hint' }, L('Hver er á sviðinu í hvaða atriði (litaðir reitir: talar, eða er nefnd í sviðslýsingu) og í hverju. ', 'Who is on stage in which scene (coloured cells: speaks, or is named in a stage direction) and in what. '), h('span', { class: 'bs-plot__key' }, '↻'), L(' merkir hraða skiptingu: annar búningur beint úr atriðinu á undan.', ' marks a quick change: a different costume straight from the scene before.'))),
-    h('div', { class: 'bs-plot' }, h('table', {},
-      h('thead', {}, h('tr', {}, h('th', { class: 'bs-plot__corner mono' }, L('Persóna / atriði', 'Character / scene')),
-        ...scenes.map((p, i) => h('th', {}, h('button', { type: 'button', onclick: () => { show('script'); ED.goto(p.line + 1); }, title: p.title }, h('span', { class: 'mono' }, String(i + 1)), h('small', {}, p.title || L('Atriði', 'Scene'))))))),
-      h('tbody', {}, ...names.map((nm, ni) => h('tr', {}, h('th', {}, nm, h('small', { class: 'mono' }, on[ni].filter(Boolean).length + L(' atr.', ' sc.'))), ...scenes.map((p, si) => cell(nm, ni, si))))))));
-  mark();
+  // this work's boards first
+  BOARDS.sort((x, y) => (y.work === SC.id) - (x.work === SC.id));
 }
+function renderPlot() {
+  if (!STAGE) STAGE = createStage({
+    sc: () => SC, types: () => ED.types(), touch, goto: goScript,
+    boards: () => BOARDS, openBoard: id => { ROOMSX.pickBoard(id); setRoom('utlit'); },
+    replaceAll: t => ED.replaceAll(t),
+    keepVersion: name => versions.add({ script: SC.id, name, text: SC.text }),
+    print: (kind, o) => printDoc(kind, o),
+  });
+  // a cell she is typing in is not drawn over (Drive or the editor may ask for a redraw)
+  if ($('#bsPlot').contains(document.activeElement) && document.activeElement.matches('textarea, input')) return;
+  STAGE.render($('#bsPlot'));
+  loadBoards().catch(() => { });
+}
+function renderMapView() { renderMap($('#bsMap'), { sc: () => SC, types: () => ED.types(), goto: goScript }); }
+
+/* ── revisions: what changed since a version she picks, starred in the margin and on paper ── */
+let REVBASE = null, REVSET = null, revTimer = null;
+async function applyRev(now) {
+  clearTimeout(revTimer);
+  if (!SC || !SC.rev) { REVSET = null; ED.revision(null); return; }
+  if (!REVBASE || REVBASE.id !== SC.rev.base) { const v = await versions.get(SC.rev.base); REVBASE = v ? { id: v.id, text: v.text } : null; }
+  if (!REVBASE) { REVSET = null; ED.revision(null); return; }
+  const go = () => { REVSET = changedLines(REVBASE.text, SC.text); ED.revision(REVSET); };
+  now ? go() : (revTimer = setTimeout(go, 500));
+}
+const revName = r => r ? REV_COLOURS[r.colour % REV_COLOURS.length][EN ? 1 : 0] : '';
 
 /* ── views ── */
 function show(v) {
@@ -290,10 +288,12 @@ function show(v) {
   $('#bsCards').hidden = v !== 'cards';
   $('#bsCast').hidden = v !== 'cast';
   $('#bsPlot').hidden = v !== 'plot';
+  $('#bsMap').hidden = v !== 'map';
   document.body.dataset.view = v;
   if (v === 'cards') renderCards();
   if (v === 'cast') renderCast();
   if (v === 'plot') renderPlot();
+  if (v === 'map') renderMapView();
   if (v === 'script') requestAnimationFrame(() => ED.view.focus());
 }
 
@@ -302,7 +302,17 @@ async function versionsDlg() {
   await save();
   const list = await versions.of(SC.id);
   const name = h('input', { type: 'text', placeholder: L('t.d. „Uppkast 2, eftir leiklestur“', 'e.g. “Draft 2, after the read-through”'), spellcheck: 'true', lang: LANG });
+  const markFrom = v => {
+    const n = SC.rev ? SC.rev.colour + 1 : 1;
+    SC.rev = { base: v.id, name: v.name, colour: n, since: Date.now() };
+    touch(); REVBASE = null; applyRev(true); d.close(); versionsDlg();
+  };
   const d = dialog(L('Útgáfur', 'Versions'), [
+    SC.rev ? h('div', { class: 'bs-revnow' },
+      h('span', { class: 'bs-revdot', style: `background:${REV_COLOURS[SC.rev.colour % REV_COLOURS.length][2]}` }),
+      h('p', {}, h('b', {}, L(`${revName(SC.rev)} endurskoðun`, `${revName(SC.rev)} revision`)), L(` — breytingar síðan „${SC.rev.name}“ eru merktar með stjörnu á spássíunni${REVSET ? ` (${REVSET.size} línur)` : ''}.`, ` — changes since “${SC.rev.name}” are starred in the margin${REVSET ? ` (${REVSET.size} lines)` : ''}.`)),
+      h('button', { class: 'bs-link', type: 'button', onclick: () => printScript({ onlyChanged: true }) }, L('Prenta breyttu atriðin', 'Print the changed scenes')),
+      h('button', { class: 'bs-link', type: 'button', onclick: () => { delete SC.rev; touch(); applyRev(true); d.close(); versionsDlg(); } }, L('Hætta að merkja', 'Stop marking'))) : null,
     h('div', { class: 'bs-row' }, name, h('button', { class: 'bs-btn is-main', type: 'button', onclick: async () => {
       await versions.add({ script: SC.id, name: name.value.trim() || L('Útgáfa ', 'Version ') + when(Date.now()), text: SC.text });
       d.close(); versionsDlg();
@@ -311,6 +321,7 @@ async function versionsDlg() {
     list.length ? h('ol', { class: 'bs-versions' }, ...list.map(v => h('li', { class: v.auto ? 'is-auto' : '' },
       h('div', {}, h('b', {}, v.name), h('small', { class: 'mono' }, when(v.at) + ' · ' + F.measure(v.text.split('\n')).words + L(' orð', ' words'))),
       h('button', { class: 'bs-link', type: 'button', onclick: () => compareDlg(v) }, L('Bera saman', 'Compare')),
+      h('button', { class: 'bs-link', type: 'button', title: L('Næsta endurskoðun: allt sem breytist héðan í frá fær stjörnu á spássíuna, og hægt er að prenta bara breyttu atriðin handa leikhópnum', 'The next revision: everything that changes from here on gets a star in the margin, and you can print only the changed scenes for the company'), onclick: () => markFrom(v) }, SC.rev && SC.rev.base === v.id ? L('✓ Merkt héðan', '✓ Marked from here') : L('Merkja breytingar héðan', 'Mark changes from here')),
       h('button', { class: 'bs-link', type: 'button', onclick: async () => {
         if (!confirm(L(`Sækja „${v.name}“? Handritið eins og það er núna verður geymt sem útgáfa fyrst, svo ekkert tapast.`, `Bring back “${v.name}”? The script as it is now is saved as a version first, so nothing is lost.`))) return;
         await versions.add({ script: SC.id, name: L('Áður en „' + v.name + '“ var sótt', 'Before “' + v.name + '” was brought back'), text: SC.text });
@@ -376,6 +387,8 @@ function helpDlg() {
       k('⌘⌥ 1–8', L('atriði · sviðslýsing · persóna · replika · innskot · skipting · þáttur · lýsing', 'scene · direction · character · speech · parenthetical · transition · act · synopsis')),
       k('⌘I  ⌘B  ⌘U', L('skáletur · feitletur · undirstrikun', 'italic · bold · underline')),
       k("⌘'", L('[[athugasemd]] sem prentast aldrei', '[[a note]] that never prints')),
+      k('⌘⇧O', L('{leikmunur}: fer á leikmunalistann, prentast sem orðið', '{prop}: goes on the props list, prints as the word')),
+      k('⌘⇧L  ⌘⇧K', L('næsta ljósamerki · næsta hljóðmerki — prentast aldrei hjá leikurunum', 'next light cue · next sound cue — never print for the actors')),
       k('⌘F', L('leita og skipta út', 'find and replace')),
       k('⌘Z  ⇧⌘Z', L('afturkalla · endurgera', 'undo · redo'))),
     h('p', { class: 'bs-hint' }, L('Handritið er geymt sem Fountain, sama snið og Highland, Final Draft og fleiri forrit opna. Línur sem byrja á „/*“ og enda á „*/“ eru geymdar en prentast ekki — góður staður fyrir það sem þú tímir ekki að henda.', 'The script is kept as Fountain, the format Highland, Final Draft and other programs open. Lines between “/*” and “*/” are kept but never print — a good place for what you can’t bear to throw away.')),
@@ -389,18 +402,54 @@ function download(name, text, type = 'text/plain') {
   const a = h('a', { href: url, download: name }); document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
-function printScript() {
+function printHTML(html, title) {
   save();
-  const castList = SC.printCast === false ? [] : (() => {
-    const c = F.cast(SC.text.split('\n'));
+  $('#bsPrint').innerHTML = html;
+  $('#bsPrint').dataset.font = prefs.font;
+  document.title = title || SC.title || L('Handrit', 'Script');
+  print();
+  document.title = 'Baksviðs';
+}
+function printScript({ onlyChanged = false, cues = false } = {}) {
+  const lines = SC.text.split('\n'), types = ED.types();
+  const castList = SC.printCast === false || onlyChanged ? [] : (() => {
+    const c = F.cast(lines);
     const names = [...new Set([...c.map(x => x.name), ...Object.keys(SC.chars || {})])];
     return names.map(n => ({ name: n, desc: (SC.chars?.[n] || {}).desc || '' }));
   })();
-  $('#bsPrint').innerHTML = F.toHTML(SC.text, { ...(SC.meta || {}), title: SC.meta?.title || SC.title }, { castList, labels: { by: L('eftir', 'by'), cast: L('Persónur', 'Characters') } });
-  $('#bsPrint').dataset.font = prefs.font;
-  document.title = SC.title || L('Handrit', 'Script');
-  print();
-  document.title = 'Baksviðs';
+  const meta = { ...(SC.meta || {}), title: SC.meta?.title || SC.title };
+  const opt = { castList, labels: { by: L('eftir', 'by'), cast: L('Persónur', 'Characters') }, cues: cues && (EN ? true : { LX: 'LJÓS', SQ: 'HLJÓÐ', AV: 'MYND' }) };
+  if (SC.rev && REVSET) {
+    opt.changed = REVSET;
+    meta.draft = [meta.draft, L(`${revName(SC.rev)} endurskoðun, `, `${revName(SC.rev)} revision, `) + dateLong()].filter(Boolean).join(' · ');
+  }
+  if (onlyChanged) {
+    if (!REVSET || !REVSET.size) return alert(L('Ekkert hefur breyst enn síðan útgáfan sem þú merktir frá.', 'Nothing has changed yet since the version you marked from.'));
+    const keep = scenesOf(lines, types).filter(p => [...REVSET].some(i => i >= p.line && i < p.end)).map(p => [p.line, p.end]);
+    if ([...REVSET].some(i => !keep.some(([x, z]) => i >= x && i < z))) keep.unshift([0, (scenesOf(lines, types)[0] || { line: lines.length }).line]);
+    opt.keep = keep; opt.pageOf = i => F.pageAt(lines, i, types); opt.pageLabel = L('bls. ', 'p. ');
+    return printHTML(`<header class="pp-dochead"><h1>${F.inline(meta.title || '')}</h1><p>${F.inline(L(`Breytt atriði — ${revName(SC.rev).toLowerCase()} endurskoðun, ${dateLong()}. Stjarna merkir breytta línu.`, `Changed scenes — ${revName(SC.rev).toLowerCase()} revision, ${dateLong()}. A star marks a changed line.`))}</p></header>` + F.toHTML(SC.text, {}, opt));
+  }
+  printHTML(F.toHTML(SC.text, meta, opt));
+}
+function printDoc(kind, o = {}) {
+  const t = ED.types();
+  if (kind === 'cues') return printHTML(cueSheetHTML(SC, t, o.dept), SC.title + L(' — merkjalisti', ' — cue sheet'));
+  if (kind === 'props') return printHTML(propsHTML(SC, t), SC.title + L(' — leikmunir', ' — props'));
+  if (kind === 'plot') return printHTML(plotHTML(SC, t), SC.title + L(' — búningar', ' — costumes'));
+  if (kind === 'plan') return printHTML(`<header class="pp-dochead"><h1>${F.inline(SC.title || '')}</h1><p>${F.inline(L('Grunnmynd — ', 'Ground plan — ') + o.title)}</p></header><div class="pp-plan">${o.svg}</div>`, SC.title + ' — ' + o.title);
+}
+function sidesDlg() {
+  const lines = SC.text.split('\n'), types = ED.types();
+  const names = [...new Set([...F.cast(lines, types).map(x => x.name), ...Object.keys(SC.chars || {})])];
+  if (!names.length) return alert(L('Það eru engar persónur í verkinu enn.', 'There are no characters in the play yet.'));
+  const who = h('select', { class: 'bs-sel' }, ...names.map(n => h('option', { value: n }, n)));
+  const mode = h('select', { class: 'bs-sel' }, h('option', { value: 'scenes' }, L('Atriðin sem hún/hann er í, heil', 'The scenes they are in, whole')), h('option', { value: 'cues' }, L('Bara stikkorð og eigin línur', 'Only cues and own lines')));
+  const d = dialog(L('Hlutverk handa leikara', 'Sides for an actor'), [
+    h('p', { class: 'bs-hint' }, L('Prentar bara það sem leikarinn þarf, með blaðsíðutölum úr öllu handritinu svo allir tali um sömu síðu. Línurnar hennar/hans eru merktar.', 'Prints only what the actor needs, with page numbers from the whole script so everyone talks about the same page. Their lines are marked.')),
+    h('label', { class: 'bs-f' }, h('span', {}, L('Persóna', 'Character')), who),
+    h('label', { class: 'bs-f' }, h('span', {}, L('Hvað', 'What')), mode),
+  ], [h('button', { class: 'bs-btn is-main', type: 'button', onclick: () => { d.close(); printHTML(sidesHTML(SC, types, who.value, mode.value), SC.title + ' — ' + who.value); } }, L('Prenta', 'Print'))]);
 }
 function moreMenu(btn) {
   const close = () => { m.remove(); removeEventListener('pointerdown', out, true); };
@@ -408,7 +457,9 @@ function moreMenu(btn) {
   const item = (label, fn, sub) => h('button', { type: 'button', role: 'menuitem', onclick: () => { close(); fn(); } }, h('span', {}, label), sub ? h('small', {}, sub) : null);
   const m = h('div', { class: 'bs-menu', role: 'menu' },
     item(L('Titilsíða…', 'Title page…'), titleDlg),
-    item(L('Prenta / vista sem PDF', 'Print / save as PDF'), printScript, '⌘P'),
+    item(L('Prenta / vista sem PDF', 'Print / save as PDF'), () => printScript(), '⌘P'),
+    item(L('Prenta með ljósa- og hljóðmerkjum', 'Print with light and sound cues'), () => printScript({ cues: true }), L('eintak sýningarstjórans', 'the stage manager’s copy')),
+    item(L('Hlutverk handa leikara…', 'Sides for an actor…'), sidesDlg, L('bara hennar/hans atriði', 'only their scenes')),
     h('hr'),
     item(L('Sækja sem .fountain', 'Download as .fountain'), () => download(fileName('.fountain'), F.toFountain(SC.text, { ...(SC.meta || {}), title: SC.meta?.title || SC.title })), L('opnast í Highland, Final Draft …', 'opens in Highland, Final Draft …')),
     item(L('Opna .fountain-skrá…', 'Open a .fountain file…'), () => $('#bsFile').click(), L('verður nýtt verk', 'becomes a new work')),
@@ -563,7 +614,7 @@ function setRoom(r) {
   $('#bsRoomSide').hidden = r === 'handrit';
   $('#bsRoom').hidden = r === 'handrit';
   $('#bsRoomName').textContent = r === 'handrit' ? '' : ROOMS[r];
-  if (r !== 'handrit') ['#bsPaper', '#bsCards', '#bsCast', '#bsPlot'].forEach(x => { $(x).hidden = true; });
+  if (r !== 'handrit') ['#bsPaper', '#bsCards', '#bsCast', '#bsPlot', '#bsMap'].forEach(x => { $(x).hidden = true; });
   if (ASK) ASK.toggle(false);
   if (r === 'handrit') show(prefs.view || 'script');
   ROOMSX.show(r);
@@ -611,6 +662,7 @@ async function boot() {
   $('#bsFocus').addEventListener('click', () => { document.body.classList.toggle('is-focus'); if (document.body.classList.contains('is-focus')) ED.view.focus(); });
   $$('.bs-views [data-v]').forEach(b => b.addEventListener('click', () => show(b.dataset.v)));
   $$('.bs-el [data-t]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); ED.setType(b.dataset.t); }));
+  $$('.bs-el [data-tag]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); ED.tag(b.dataset.tag); }));
   $('#bsType').addEventListener('click', () => $('.bs-el').classList.toggle('is-open'));
   $('#bsFile').addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;

@@ -9,6 +9,9 @@
      Hún gengur út.           a stage direction (everything else)
      > MYRKUR                 a transition;  >centred<  centred text;  ~ a sung line;  === a page break
      [[a note]]  /* cut, but kept *\/  *italic*  **bold**  _underline_
+     {bolli}                  a prop: printed as the word, listed in the props table
+     {LX 4: hægt í blátt}     a cue (LX/LJÓS light, SQ/HLJÓÐ sound, AV/MYND video): never printed
+                              for the actors, listed in the cue sheet with the line it comes on
    Pure functions only: no page, no storage. The editor, the cards, the stats and the print all
    read the same answer from classify(). */
 
@@ -68,8 +71,23 @@ export function nameOf(line) {
   return line.trim().replace(/^@/, '').replace(/\^\s*$/, '').replace(/\(.*?\)/g, '').trim().toLocaleUpperCase('is');
 }
 
+/* ── {props} and {cues} ── */
+export const TAG_RE = /\{([^{}\n]+)\}/g;
+const DEPT = { LX: 'LX', LQ: 'LX', 'LJÓS': 'LX', LJOS: 'LX', SQ: 'SQ', SND: 'SQ', 'HLJÓÐ': 'SQ', HLJOD: 'SQ', AV: 'AV', VIDEO: 'AV', MYND: 'AV' };
+const CUE_RE = /^(LX|LQ|LJÓS|LJOS|SQ|SND|HLJÓÐ|HLJOD|AV|VIDEO|MYND)(?=[\s\d:.—–-]|$)\s*([\d]+(?:[.,]\d+)?[a-zA-Z]?)?\s*[:—–-]?\s*(.*)$/iu;
+/** what is inside a {…}: a cue (dept, number, what happens) or a prop */
+export function tagOf(inner) {
+  const t = String(inner).trim(), m = t.match(CUE_RE);
+  if (m) return { kind: 'cue', dept: DEPT[m[1].toLocaleUpperCase('is')] || 'LX', num: (m[2] || '').replace(',', '.'), note: m[3].trim() };
+  // {bolla|bolli}: the word as it stands in the sentence | the thing's own name, for the list
+  const [w, n] = t.split('|');
+  return { kind: 'prop', name: (n || w).trim(), word: w.trim() };
+}
+/** a line with its marks read: cues gone, props as their word */
+const untag = s => String(s).replace(TAG_RE, (_, x) => { const g = tagOf(x); return g.kind === 'cue' ? '' : g.word; }).replace(/[ \t]{2,}/g, ' ');
+
 /** what is said or shown, without marks: for counting words */
-export const bare = s => String(s).replace(/\[\[[\s\S]*?\]\]/g, '').replace(/[*_]/g, '').replace(/^[@.!#=>~\s]+/, '').replace(/<\s*$/, '').trim();
+export const bare = s => untag(s).replace(/\[\[[\s\S]*?\]\]/g, '').replace(/[*_]/g, '').replace(/^[@.!#=>~\s]+/, '').replace(/<\s*$/, '').trim();
 const words = s => (bare(s).match(/[\p{L}\p{N}'’-]+/gu) || []).length;
 
 /** acts and scenes, with where they start and how long they are */
@@ -172,8 +190,14 @@ export function fromFountain(src) {
 /* ── print: the script as pages ── */
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 /** *italic*, **bold**, _underline_; notes and the cut parts left out */
-export function inline(s) {
-  return esc(String(s).replace(/\[\[[\s\S]*?\]\]/g, '').replace(/\/\*[\s\S]*?\*\//g, ''))
+export function inline(s, cues = false) {
+  let src = String(s).replace(/\[\[[\s\S]*?\]\]/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  const keep = [];
+  src = src.replace(TAG_RE, (_, x) => { const g = tagOf(x); if (g.kind === 'prop') return g.word; if (!cues) return ''; keep.push(g); return '\u0001' + (keep.length - 1) + '\u0001'; }).replace(/[ \t]{2,}/g, ' ');
+  return inlineMarks(src).replace(/\u0001(\d+)\u0001/g, (_, k) => `<span class="pp-cue pp-cue--${keep[k].dept}">${esc((cues[keep[k].dept] || keep[k].dept) + ' ' + keep[k].num)}</span>`);
+}
+function inlineMarks(src) {
+  return esc(src)
     .replace(/\\\*/g, '&#42;')
     .replace(/\*\*\*(.+?)\*\*\*/g, '<b><i>$1</i></b>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>')
     .replace(/(^|[^\w])_(.+?)_(?=[^\w]|$)/g, '$1<u>$2</u>').trim();
@@ -191,27 +215,62 @@ export function toHTML(text, meta = {}, opt = {}) {
     out.push(`<section class="pp-cast"><h2>${esc(T.cast)}</h2><dl>${opt.castList.map(c => `<div><dt>${esc(c.name)}</dt><dd>${esc(c.desc || '')}</dd></div>`).join('')}</dl></section>`);
   }
   out.push('<section class="pp-play">');
-  let speech = null;
+  /* opt.keep: [from, to) line ranges to print (an actor's sides, the changed scenes); the rest is a gap
+     opt.hl: a name whose speeches are marked;  opt.changed: Set of lines changed since a revision
+     opt.pageOf(line): the page in the whole script, shown on each scene heading;  opt.cues: show cues */
+  const inKeep = i => !opt.keep || opt.keep.some(([a, z]) => i >= a && i < z);
+  const rev = i => opt.changed && opt.changed.has(i) ? ' pp-rev' : '';
+  const il = l => inline(l, opt.cues || false);
+  let speech = null, gap = false;
   const close = () => { if (speech) { out.push(speech.join('') + '</div>'); speech = null; } };
   types.forEach((t, i) => {
     const l = lines[i];
-    if (t === 'character') { close(); const dual = /\^\s*$/.test(l); speech = [`<div class="pp-speech${dual ? ' is-dual' : ''}"><p class="pp-char">${esc(l.replace(/^@/, '').replace(/\^\s*$/, '').trim())}</p>`]; return; }
+    if (!inKeep(i)) { if (!gap && opt.keep) { close(); out.push('<div class="pp-gap">⋯</div>'); gap = true; } return; }
+    gap = false;
+    if (t === 'character') {
+      close(); const dual = /\^\s*$/.test(l), who = nameOf(l);
+      speech = [`<div class="pp-speech${dual ? ' is-dual' : ''}${opt.hl && who === opt.hl ? ' is-hl' : ''}"><p class="pp-char${rev(i)}">${esc(l.replace(/^@/, '').replace(/\^\s*$/, '').trim())}</p>`]; return;
+    }
     if (speech && (t === 'dialogue' || t === 'paren' || t === 'lyric')) {
-      speech.push(`<p class="pp-${t === 'dialogue' ? 'line' : t}">${inline(t === 'lyric' ? l.replace(/^\s*~\s*/, '') : l)}</p>`); return;
+      speech.push(`<p class="pp-${t === 'dialogue' ? 'line' : t}${rev(i)}">${il(t === 'lyric' ? l.replace(/^\s*~\s*/, '') : l)}</p>`); return;
     }
     close();
-    const v = inline(l.slice(prefixOf(l, t).length));
-    if (t === 'act') out.push(`<h2 class="pp-act">${v}</h2>`);
-    else if (t === 'scene') out.push(`<h3 class="pp-scene">${v}</h3>`);
-    else if (t === 'direction') { if (v) out.push(`<p class="pp-dir">${v}</p>`); }
-    else if (t === 'transition') out.push(`<p class="pp-trans">${v}</p>`);
-    else if (t === 'centered') out.push(`<p class="pp-center">${inline(l.trim().replace(/^>\s*|\s*<$/g, ''))}</p>`);
-    else if (t === 'lyric') out.push(`<p class="pp-lyric">${v}</p>`);
+    const v = il(l.slice(prefixOf(l, t).length));
+    if (t === 'act') out.push(`<h2 class="pp-act${rev(i)}">${v}</h2>`);
+    else if (t === 'scene') out.push(`<h3 class="pp-scene${rev(i)}">${v}${opt.pageOf ? `<span class="pp-pg">${esc(opt.pageLabel || '')}${opt.pageOf(i)}</span>` : ''}</h3>`);
+    else if (t === 'direction') { if (v) out.push(`<p class="pp-dir${rev(i)}">${v}</p>`); }
+    else if (t === 'transition') out.push(`<p class="pp-trans${rev(i)}">${v}</p>`);
+    else if (t === 'centered') out.push(`<p class="pp-center${rev(i)}">${il(l.trim().replace(/^>\s*|\s*<$/g, ''))}</p>`);
+    else if (t === 'lyric') out.push(`<p class="pp-lyric${rev(i)}">${v}</p>`);
     else if (t === 'pagebreak') out.push('<div class="pp-break"></div>');
+    else if (t === 'blank' && opt.changed && opt.changed.has(i)) out.push('<p class="pp-dir pp-rev pp-revgap"></p>');
   });
   close();
   out.push('</section>');
   return out.join('\n');
+}
+
+/** every {prop} and {cue} in the script, with where it stands: scene, the speaker, the words it comes on */
+export function tags(lines, types = classify(lines)) {
+  const out = [];
+  let scene = -1, sceneTitle = '', who = null, lastSpeech = null;
+  types.forEach((t, i) => {
+    if (t === 'scene' || t === 'act') { scene = t === 'scene' ? i : scene; sceneTitle = t === 'scene' ? bare(lines[i]) : sceneTitle; lastSpeech = null; }
+    if (t === 'character') who = nameOf(lines[i]);
+    else if (t !== 'dialogue' && t !== 'paren' && t !== 'lyric') who = null;
+    if (t === 'boneyard' || t === 'note' || t === 'synopsis') return;
+    const l = lines[i];
+    for (const m of l.matchAll(TAG_RE)) {
+      const g = tagOf(m[1]);
+      // the words it comes on: in a speech, what is said up to the mark; in a direction, the end of the last speech
+      const before = bare(l.slice(0, m.index)).split(/\s+/).filter(Boolean);
+      const on = (t === 'dialogue' || t === 'lyric') && before.length ? { who, words: before.slice(-8).join(' ') }
+        : lastSpeech ? { who: lastSpeech.who, words: lastSpeech.words, after: true } : null;
+      out.push({ ...g, line: i, type: t, scene, sceneTitle, who: (t === 'dialogue' || t === 'paren') ? who : null, text: bare(l), on, at: m.index });
+    }
+    if ((t === 'dialogue' || t === 'lyric') && who) { const w = bare(l).split(/\s+/).filter(Boolean); if (w.length) lastSpeech = { who, words: w.slice(-8).join(' ') }; }
+  });
+  return out;
 }
 
 /** scenes as movable blocks, for the index cards: [preamble, ...one block per act or scene] */

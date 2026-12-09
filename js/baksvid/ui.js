@@ -32,6 +32,9 @@ export const dayName = day => {
   if (day === today) return L('Í dag', 'Today');
   return d.toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'long', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }).replace(/^./, c => c.toUpperCase());
 };
+/** a date written out, the same in every browser: 9. desember 2026 / 9 December 2026 */
+const MON = { is: ['janúar', 'febrúar', 'mars', 'apríl', 'maí', 'júní', 'júlí', 'ágúst', 'september', 'október', 'nóvember', 'desember'], en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] };
+export const dateLong = (t = Date.now()) => { const d = new Date(t); return EN ? `${d.getDate()} ${MON.en[d.getMonth()]} ${d.getFullYear()}` : `${d.getDate()}. ${MON.is[d.getMonth()]} ${d.getFullYear()}`; };
 export const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 
 export function dialog(title, body, actions = [], cls = '') {

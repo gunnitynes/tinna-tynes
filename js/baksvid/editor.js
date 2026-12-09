@@ -18,11 +18,14 @@ const [S, V, C, A, Q] = await Promise.all([
   import(CM + '@codemirror/autocomplete@6.20.4' + D),
   import(CM + '@codemirror/search@6.7.3' + D),
 ]);
-import { classify, prefixOf, nameOf, bare } from './fountain.js?v=20261209i';
-import { EN, LANG } from './ui.js?v=20261209i';
+import { classify, prefixOf, nameOf, bare, TAG_RE, tagOf } from './fountain.js?v=20261209k';
+import { EN, LANG } from './ui.js?v=20261209k';
 
 const { EditorState, StateField, StateEffect, RangeSetBuilder, Prec, EditorSelection, Compartment, Annotation } = S;
 const fromDrive = Annotation.define();
+// lines changed since the revision she marks against (0-based), and the nudge that redraws them
+let REV = null;
+const redraw = StateEffect.define();
 const { EditorView, Decoration, ViewPlugin, WidgetType, keymap, drawSelection, placeholder } = V;
 
 export const LABEL = EN ? { act: 'Act', scene: 'Scene', synopsis: 'Scene synopsis', character: 'Character', dialogue: 'Speech', paren: '(Parenthetical)', direction: 'Stage direction', transition: 'Transition', centered: 'Centred', lyric: 'Lyric', pagebreak: 'Page break', note: 'Note', boneyard: 'Kept', blank: 'Stage direction' } : { act: 'Þáttur', scene: 'Atriði', synopsis: 'Lýsing á atriði', character: 'Persóna', dialogue: 'Replika', paren: '(Innskot)', direction: 'Sviðslýsing', transition: 'Skipting', centered: 'Miðjað', lyric: 'Söngur', pagebreak: 'Síðuskil', note: 'Athugasemd', boneyard: 'Geymt', blank: 'Sviðslýsing' };
@@ -67,7 +70,7 @@ function build(view) {
     while (pos <= to) {
       const line = st.doc.lineAt(pos), n = line.number, t = types[n - 1] || 'blank';
       const shown = !line.length ? intent(st, n) : t;
-      deco.add(line.from, line.from, Decoration.line({ class: 'sl sl-' + (line.length ? t : 'empty sl-' + shown) }));
+      deco.add(line.from, line.from, Decoration.line({ class: 'sl sl-' + (line.length ? t : 'empty sl-' + shown) + (REV && REV.has(n - 1) ? ' sl-rev' : '') }));
       const pre = prefixOf(line.text, t).length;
       const marks = [];
       if (pre) marks.push([line.from, line.from + pre, Decoration.replace({})]);
@@ -76,6 +79,7 @@ function build(view) {
       if (t !== 'boneyard' && line.length > pre) {
         const body = line.text;
         for (const m of body.matchAll(/\[\[[\s\S]*?\]\]/g)) marks.push([line.from + m.index, line.from + m.index + m[0].length, Decoration.mark({ class: 'sl-note' })]);
+        if (t !== 'note') for (const m of body.matchAll(TAG_RE)) { const g = tagOf(m[1]); marks.push([line.from + m.index, line.from + m.index + m[0].length, Decoration.mark({ class: g.kind === 'cue' ? 'sl-cue sl-cue--' + g.dept : 'sl-prop' })]); }
         for (const m of body.matchAll(/(\*\*\*|\*\*|\*|_)(?=\S)(.+?)(?<=\S)\1/g)) {
           if (m.index < pre) continue;
           const k = m[1] === '_' ? 'u' : m[1].length === 3 ? 'bi' : m[1].length === 2 ? 'b' : 'i';
@@ -98,7 +102,7 @@ function build(view) {
 }
 const look = ViewPlugin.fromClass(class {
   constructor(v) { Object.assign(this, build(v)); }
-  update(u) { if (u.docChanged || u.viewportChanged || u.selectionSet) Object.assign(this, build(u.view)); }
+  update(u) { if (u.docChanged || u.viewportChanged || u.selectionSet || u.transactions.some(t => t.effects.some(e => e.is(redraw)))) Object.assign(this, build(u.view)); }
 }, {
   decorations: p => p.deco,
   provide: p => EditorView.atomicRanges.of(v => { const x = v.plugin(p); return x ? x.hidden : Decoration.none; }),
@@ -201,6 +205,23 @@ function completions(names) {
   };
 }
 
+/* ── {props} and {cues}: wrap the word, or drop in the next cue number ── */
+function tag(view, kind) {
+  const st = view.state, r = st.selection.main;
+  if (kind === 'prop') {
+    const t = st.sliceDoc(r.from, r.to);
+    view.dispatch({ changes: { from: r.from, to: r.to, insert: '{' + t + '}' }, selection: t ? EditorSelection.cursor(r.from + t.length + 2) : EditorSelection.cursor(r.from + 1), userEvent: 'input' });
+    return true;
+  }
+  let max = 0;
+  for (const m of st.doc.toString().matchAll(TAG_RE)) { const g = tagOf(m[1]); if (g.kind === 'cue' && g.dept === kind) max = Math.max(max, Math.floor(parseFloat(g.num) || 0)); }
+  const word = { LX: EN ? 'LX' : 'LJÓS', SQ: EN ? 'SQ' : 'HLJÓÐ', AV: EN ? 'AV' : 'MYND' }[kind];
+  const before = r.from > 0 && !/\s/.test(st.sliceDoc(r.from - 1, r.from)) ? ' ' : '';
+  const ins = `${before}{${word} ${max + 1}: }`;
+  view.dispatch({ changes: { from: r.from, to: r.to, insert: ins }, selection: EditorSelection.cursor(r.from + ins.length - 1), userEvent: 'input' });
+  return true;
+}
+
 /* ── the editor ── */
 export function createEditor({ parent, doc = '', names = () => [], onChange = () => { }, onMove = () => { }, typewriter = false }) {
   const tw = new Compartment();
@@ -222,6 +243,7 @@ export function createEditor({ parent, doc = '', names = () => [], onChange = ()
     { key: 'Mod-Alt-7', run: v => setType(v, 'act') }, { key: 'Mod-Alt-8', run: v => setType(v, 'synopsis') },
     { key: 'Mod-i', run: v => wrap(v, '*') }, { key: 'Mod-b', run: v => wrap(v, '**') }, { key: 'Mod-u', run: v => wrap(v, '_') },
     { key: "Mod-'", run: v => wrap(v, '[[', ']]') },
+    { key: 'Mod-Shift-o', run: v => tag(v, 'prop') }, { key: 'Mod-Shift-l', run: v => tag(v, 'LX') }, { key: 'Mod-Shift-k', run: v => tag(v, 'SQ') },
   ];
   const extensions = [
         typesField, look, keepMarks,
@@ -261,5 +283,8 @@ export function createEditor({ parent, doc = '', names = () => [], onChange = ()
     typewriter: on => { twOn = on; view.dispatch({ effects: tw.reconfigure(typewriterExt(on)) }); },
     types: () => view.state.field(typesField),
     wrap: (a, z) => { wrap(view, a, z); view.focus(); },
+    tag: kind => { tag(view, kind); view.focus(); },
+    /** the lines to mark as changed since a revision (a Set of 0-based line numbers, or null) */
+    revision: set => { REV = set; view.dispatch({ effects: redraw.of(null) }); },
   };
 }
