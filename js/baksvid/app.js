@@ -4,17 +4,17 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Búningar (the costume plot: who is on in which scene, what they wear, where the changes are quick).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261209f';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261209f';
-import { createEditor, LABEL } from './editor.js?v=20261209f';
-import * as realDrive from './drive.js?v=20261209f';
+import * as F from './fountain.js?v=20261209g';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261209g';
+import { createEditor, LABEL } from './editor.js?v=20261209g';
+import * as realDrive from './drive.js?v=20261209g';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261209f';
-import { $, $$, h, fill, when, dialog } from './ui.js?v=20261209f';
-import { items, media } from './store.js?v=20261209f';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261209f';
-import { createAsk } from './ask.js?v=20261209f';
+import { createSync } from './sync.js?v=20261209g';
+import { $, $$, h, fill, when, dialog } from './ui.js?v=20261209g';
+import { items, media } from './store.js?v=20261209g';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261209g';
+import { createAsk } from './ask.js?v=20261209g';
 
 const mins = m => m < 1 ? '< 1 mín' : m < 60 ? Math.round(m) + ' mín' : Math.floor(m / 60) + ' klst ' + Math.round(m % 60) + ' mín';
 const pages = p => p < 1 ? '< 1 bls' : (Math.round(p * 10) / 10).toLocaleString('is-IS') + ' bls';

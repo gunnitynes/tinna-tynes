@@ -7,7 +7,8 @@
                 (names, ages, time, who knows what) — and only points.
    Gemini runs with her own key from Google AI Studio, kept only in this browser. The answers that
    must be questions come back as a list the page checks: anything that is not a question is dropped. */
-import { $, h, fill, grow } from './ui.js?v=20261209f';
+import { $, h, fill, grow } from './ui.js?v=20261209g';
+import * as F from './fountain.js?v=20261209g';
 
 export const DECK = {
   'Persónan': [
@@ -80,7 +81,8 @@ export function drawQuestion(cat) {
 /* ── Gemini ── */
 const KEY = 'bs.gemini', MODEL_KEY = 'bs.geminiModel';
 export const hasKey = () => !!localStorage.getItem(KEY);
-const model = () => localStorage.getItem(MODEL_KEY) || 'gemini-flash-latest';
+// a named model, not "latest": an alias can move to a dearer model without notice
+const model = () => localStorage.getItem(MODEL_KEY) || 'gemini-3.8-flash';
 const RULE = `Þú ert dramatúrg sem vinnur með ungu leikskáldi, Tinnu. Mikilvægasta reglan, sem gildir alltaf: þú skrifar aldrei texta fyrir verkið. Þú stingur ekki upp á replikum, orðalagi, atriðum, endum, titlum eða lausnum, og endurskrifar ekkert. Þú dæmir ekki hvort eitthvað sé gott eða slæmt. Þú spyrð spurninga sem hjálpa henni að sjá eigið verk skýrar. Spurningarnar mega ekki fela tillögu (ekki „Hvað ef hún segði …?“). Ef hún biður þig að skrifa eitthvað, svararðu með spurningu í staðinn. Skrifaðu á eðlilegri, vandaðri íslensku.`;
 
 async function gemini({ system, contents, schema, temperature = .8 }) {
@@ -88,7 +90,7 @@ async function gemini({ system, contents, schema, temperature = .8 }) {
   if (!key) throw new Error('Enginn lykill');
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model()}:generateContent`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-    body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents, generationConfig: { temperature, ...(schema ? { responseMimeType: 'application/json', responseSchema: schema } : {}) } }),
+    body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents, generationConfig: { temperature, thinkingConfig: { thinkingLevel: 'low' }, ...(schema ? { responseMimeType: 'application/json', responseSchema: schema } : {}) } }),
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
@@ -119,9 +121,25 @@ export async function continuity({ play, text }) {
   });
   return (j.findings || []).filter(f => f && f.what);
 }
+/** what a character needs to know: the scenes they are in, whole; the rest as one line each
+   (much less to send for every question than the whole play) */
+export function castBrief(text, who) {
+  const lines = text.split('\n'), types = F.classify(lines);
+  const re = new RegExp('(^|[^\\p{L}])' + who.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^\\p{L}]|$)', 'iu');
+  const parts = F.outline(lines, types);
+  if (!parts.some(p => p.type === 'scene')) return text.slice(0, 40000);
+  const out = [];
+  for (const p of parts) {
+    const body = lines.slice(p.line, p.end);
+    if (p.type === 'act') { out.push('# ' + p.title); continue; }
+    if (p.speakers.includes(who) || body.some(l => re.test(l))) out.push(body.join('\n'));
+    else out.push(`[Atriði án ${who}: ${p.title}${p.synopsis ? ' — ' + p.synopsis : ''}${p.speakers.length ? ' (' + p.speakers.join(', ') + ')' : ''}]`);
+  }
+  return out.join('\n\n').slice(0, 60000);
+}
 export async function interview({ play, text, who, history }) {
   return gemini({
-    system: `${RULE}\n\nÍ þessu samtali talarðu sem persónan ${who} úr verkinu „${play}“, í fyrstu persónu, og svarar spurningum höfundarins svo hún kynnist persónunni betur. Byggðu á því sem handritið segir um persónuna. Þar sem handritið segir ekkert máttu svara eins og persónan myndi gera, stutt, og segja ef þú veist það ekki. Svaraðu aldrei í handritsformi og skrifaðu aldrei repliku eða atriði fyrir verkið. Hámark 120 orð. Ef höfundurinn biður um texta fyrir verkið, stígðu út úr persónunni í eina setningu og spurðu hana spurningar í staðinn.\n\nHandritið:\n${text.slice(0, 150000)}`,
+    system: `${RULE}\n\nÍ þessu samtali talarðu sem persónan ${who} úr verkinu „${play}“, í fyrstu persónu, og svarar spurningum höfundarins svo hún kynnist persónunni betur. Byggðu á því sem handritið segir um persónuna. Þar sem handritið segir ekkert máttu svara eins og persónan myndi gera, stutt, og segja ef þú veist það ekki. Svaraðu aldrei í handritsformi og skrifaðu aldrei repliku eða atriði fyrir verkið. Hámark 120 orð. Ef höfundurinn biður um texta fyrir verkið, stígðu út úr persónunni í eina setningu og spurðu hana spurningar í staðinn.\n\nAtriðin sem ${who} er í, og hin í stuttu máli:\n${castBrief(text, who)}`,
     contents: history.map(m => ({ role: m.me ? 'user' : 'model', parts: [{ text: m.t }] })),
   });
 }

@@ -6,10 +6,10 @@
               links, notes and colours; each picture's colours are read and the board's own palette
               is drawn from all of them.
    Dagbók     the process diary, one page a day, per work (or for nothing in particular). */
-import { $, $$, h, fill, when, dialog, grow, today, dayName } from './ui.js?v=20261209f';
-import { items, uid } from './store.js?v=20261209f';
-import * as M from './media.js?v=20261209f';
-import { drawQuestion, transcribe, hasKey } from './ask.js?v=20261209f';
+import { $, $$, h, fill, when, dialog, grow, today, dayName } from './ui.js?v=20261209g';
+import { items, uid } from './store.js?v=20261209g';
+import * as M from './media.js?v=20261209g';
+import { drawQuestion, transcribe, hasKey } from './ask.js?v=20261209g';
 
 export const ROOMS = { handrit: 'Handrit', hugmyndir: 'Hugmyndir', utlit: 'Útlit', dagbok: 'Dagbók' };
 const KINDS = ['Leikmynd', 'Búningar', 'Ljós', 'Hljóð', 'Leikmunir', 'Annað'];
@@ -126,7 +126,7 @@ export function createRooms(ctx) {
       pics, audio, t,
       it.audio && !(it.text || '').trim() && hasKey() ? h('button', { class: 'bs-link', type: 'button', onclick: async e => {
         e.target.textContent = 'Skrifa upp…';
-        try { const m = await import('./store.js?v=20261209f').then(s => s.media.get(it.audio)); it.text = await transcribe(m.blob); t.value = it.text; t.dispatchEvent(new Event('input')); put(it); }
+        try { const m = await import('./store.js?v=20261209g').then(s => s.media.get(it.audio)); it.text = await transcribe(m.blob); t.value = it.text; t.dispatchEvent(new Event('input')); put(it); }
         catch (err) { alert(err.message); } e.target.remove();
       } }, 'Skrifa upptökuna upp') : null,
       h('footer', {},
