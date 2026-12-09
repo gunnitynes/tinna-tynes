@@ -1,3 +1,4 @@
+import { L } from './ui.js?v=20261209h';
 /* Baksviðs ↔ her Google Drive: the sign-in and the few Drive calls the sync needs.
    Sign-in is Google's own window (Google Identity Services); the site only ever holds a one-hour
    pass, kept in this tab, never stored on the server. The permission asked for is the narrowest
@@ -26,7 +27,7 @@ function gis() {
   return new Promise((ok, no) => {
     const s = document.createElement('script');
     s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
-    s.onload = ok; s.onerror = () => no(new Error('Náði ekki í innskráningu Google'));
+    s.onload = ok; s.onerror = () => no(new Error(L('Náði ekki í innskráningu Google', 'Could not reach Google sign-in')));
     document.head.append(s);
   });
 }
@@ -40,13 +41,13 @@ export async function signIn({ again = false } = {}) {
     client = google.accounts.oauth2.initTokenClient({
       client_id: CLIENT_ID, scope: SCOPE,
       callback: r => {
-        if (r.error || !r.access_token) return no(new Error(r.error_description || r.error || 'Innskráning tókst ekki'));
-        if (!google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) return no(new Error('Aðgangur að Drive var ekki veittur'));
+        if (r.error || !r.access_token) return no(new Error(r.error_description || r.error || L('Innskráning tókst ekki', 'Sign-in did not work')));
+        if (!google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) return no(new Error(L('Aðgangur að Drive var ekki veittur', 'Access to Drive was not given')));
         token = r.access_token; expires = Date.now() + (Number(r.expires_in) || 3600) * 1000;
         try { sessionStorage.setItem('bs.tok', JSON.stringify({ tok: token, exp: expires })); } catch { }
         ok(true);
       },
-      error_callback: e => no(new Error(e && e.type === 'popup_closed' ? 'Glugganum var lokað' : 'Innskráning tókst ekki')),
+      error_callback: e => no(new Error(e && e.type === 'popup_closed' ? L('Glugganum var lokað', 'The window was closed') : L('Innskráning tókst ekki', 'Sign-in did not work'))),
     });
     client.requestAccessToken({ prompt: again ? '' : 'consent' });
   });

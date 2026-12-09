@@ -18,13 +18,14 @@ const [S, V, C, A, Q] = await Promise.all([
   import(CM + '@codemirror/autocomplete@6.20.4' + D),
   import(CM + '@codemirror/search@6.7.3' + D),
 ]);
-import { classify, prefixOf, nameOf, bare } from './fountain.js?v=20261209g';
+import { classify, prefixOf, nameOf, bare } from './fountain.js?v=20261209h';
+import { EN, LANG } from './ui.js?v=20261209h';
 
 const { EditorState, StateField, StateEffect, RangeSetBuilder, Prec, EditorSelection, Compartment, Annotation } = S;
 const fromDrive = Annotation.define();
 const { EditorView, Decoration, ViewPlugin, WidgetType, keymap, drawSelection, placeholder } = V;
 
-export const LABEL = { act: 'Þáttur', scene: 'Atriði', synopsis: 'Lýsing á atriði', character: 'Persóna', dialogue: 'Replika', paren: '(Innskot)', direction: 'Sviðslýsing', transition: 'Skipting', centered: 'Miðjað', lyric: 'Söngur', pagebreak: 'Síðuskil', note: 'Athugasemd', boneyard: 'Geymt', blank: 'Sviðslýsing' };
+export const LABEL = EN ? { act: 'Act', scene: 'Scene', synopsis: 'Scene synopsis', character: 'Character', dialogue: 'Speech', paren: '(Parenthetical)', direction: 'Stage direction', transition: 'Transition', centered: 'Centred', lyric: 'Lyric', pagebreak: 'Page break', note: 'Note', boneyard: 'Kept', blank: 'Stage direction' } : { act: 'Þáttur', scene: 'Atriði', synopsis: 'Lýsing á atriði', character: 'Persóna', dialogue: 'Replika', paren: '(Innskot)', direction: 'Sviðslýsing', transition: 'Skipting', centered: 'Miðjað', lyric: 'Söngur', pagebreak: 'Síðuskil', note: 'Athugasemd', boneyard: 'Geymt', blank: 'Sviðslýsing' };
 
 /* ── what every line is, kept beside the text ── */
 const typesField = StateField.define({
@@ -55,7 +56,7 @@ class Ghost extends WidgetType {
   toDOM() { const s = document.createElement('span'); s.className = 'sl-ghost'; s.textContent = this.text; s.setAttribute('aria-hidden', 'true'); return s; }
   ignoreEvent() { return true; }
 }
-const GHOST = { character: 'NAFN', dialogue: 'replikan…', scene: 'STAÐUR — TÍMI', act: 'Þáttur', transition: 'SKIPTING', synopsis: 'hvað gerist í atriðinu?' };
+const GHOST = EN ? { character: 'NAME', dialogue: 'the line…', scene: 'PLACE — TIME', act: 'Act', transition: 'TRANSITION', synopsis: 'what happens in the scene?' } : { character: 'NAFN', dialogue: 'replikan…', scene: 'STAÐUR — TÍMI', act: 'Þáttur', transition: 'SKIPTING', synopsis: 'hvað gerist í atriðinu?' };
 
 function build(view) {
   const st = view.state, types = st.field(typesField);
@@ -230,8 +231,8 @@ export function createEditor({ parent, doc = '', names = () => [], onChange = ()
         Prec.high(keymap.of(keys)),
         keymap.of([...C.defaultKeymap, ...C.historyKeymap, ...Q.searchKeymap]),
         tw.of(typewriterExt(false)),
-        placeholder('Byrjaðu að skrifa. Enter fer í næstu línu eins og í handritaforritum, Tab skiptir um gerð línunnar.'),
-        EditorView.contentAttributes.of({ spellcheck: 'true', lang: 'is', autocorrect: 'off', autocapitalize: 'sentences', 'aria-label': 'Handrit' }),
+        placeholder(EN ? 'Start writing. Enter goes to the next line as in script software, Tab changes what kind of line it is.' : 'Byrjaðu að skrifa. Enter fer í næstu línu eins og í handritaforritum, Tab skiptir um gerð línunnar.'),
+        EditorView.contentAttributes.of({ spellcheck: 'true', lang: LANG, autocorrect: 'off', autocapitalize: 'sentences', 'aria-label': EN ? 'Script' : 'Handrit' }),
         EditorView.updateListener.of(u => {
           if (u.docChanged && !u.transactions.some(t => t.annotation(fromDrive))) onChange(u.state.doc.toString(), u);
           if (u.docChanged || u.selectionSet) onMove(currentType(u.state), u.state.doc.lineAt(u.state.selection.main.head).number, u);

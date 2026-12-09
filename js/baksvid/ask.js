@@ -7,10 +7,70 @@
                 (names, ages, time, who knows what) — and only points.
    Gemini runs with her own key from Google AI Studio, kept only in this browser. The answers that
    must be questions come back as a list the page checks: anything that is not a question is dropped. */
-import { $, h, fill, grow } from './ui.js?v=20261209g';
-import * as F from './fountain.js?v=20261209g';
+import { $, h, fill, grow, L, EN, LANG } from './ui.js?v=20261209h';
+import * as F from './fountain.js?v=20261209h';
 
-export const DECK = {
+const DECK_EN = {
+  'The character': [
+    'What does the character want more than anything, and what stands in the way?',
+    'What would the character never say out loud?',
+    'What is the character hiding, and from whom?',
+    'What did the character do the day before the play begins?',
+    'What is the character afraid others will see in them?',
+    'How does the character talk when nobody is listening?',
+    'What is in the character’s pocket?',
+    'When did the character last lie, and why?',
+    'What has the character lost that they never mention?',
+    'Which object would the character save from a fire?',
+    'What does the character change about themself when they walk into a room full of people?',
+    'What would the character do if they had nothing to lose?',
+  ],
+  'The scene': [
+    'What does each person in this scene want, and does anyone get it?',
+    'What is different at the end of the scene from the beginning?',
+    'Why does nobody leave the room?',
+    'What happens if the scene starts later, in the middle of a conversation?',
+    'Who has the power in the scene, and when does it change hands?',
+    'What does everyone in the scene know that nobody says?',
+    'What does the audience know that the characters don’t, or the other way round?',
+    'What happens if one of the characters stays silent the whole scene?',
+    'Where in the scene does the silence matter most?',
+    'Which word in the scene means something other than what it says?',
+    'What stops the scene from resolving straight away?',
+    'Which image does the audience take away from the scene?',
+  ],
+  'The world': [
+    'Which rules hold in this world that don’t hold outside the theatre?',
+    'What can be heard outside the window?',
+    'What does something cost in this world, and who pays?',
+    'What is forbidden here, and who makes sure it stays forbidden?',
+    'What time of year is it, and does it matter?',
+    'What would a stranger notice first if they walked onto the stage?',
+    'Which object on the stage carries the most story?',
+    'What has just happened offstage?',
+  ],
+  'The play': [
+    'What is the play about, in one sentence you wouldn’t dare say out loud?',
+    'Which question does the play ask without answering it?',
+    'Why does this have to happen on a stage and not on a screen?',
+    'What do you want the audience to feel when the lights come back up?',
+    'Where in the play are you afraid to go further?',
+    'Which scene would you cut first, and what does that tell you?',
+    'Where is the play funny and painful at the same time?',
+    'Which line in the play is the truest?',
+  ],
+  'When nothing comes': [
+    'What is the worst thing that could happen now?',
+    'What if this scene happened ten years later?',
+    'Who is in the room who hasn’t said anything yet?',
+    'What would the character do if they knew nobody was watching?',
+    'What are you avoiding writing?',
+    'What happens if the conversation moves to another place?',
+    'Which sound would change everything in the scene?',
+    'What happened just before the scene began?',
+  ],
+};
+const DECK_IS = {
   'Persónan': [
     'Hvað vill persónan meira en nokkuð annað, og hvað stendur í veginum?',
     'Hvað myndi persónan aldrei segja upphátt?',
@@ -70,6 +130,7 @@ export const DECK = {
     'Hvað gerðist rétt áður en atriðið hófst?',
   ],
 };
+export const DECK = EN ? DECK_EN : DECK_IS;
 const recent = [];
 export function drawQuestion(cat) {
   const pool = (cat ? DECK[cat] : Object.values(DECK).flat()).filter(q => !recent.includes(q));
@@ -84,10 +145,12 @@ export const hasKey = () => !!localStorage.getItem(KEY);
 // a named model, not "latest": an alias can move to a dearer model without notice
 const model = () => localStorage.getItem(MODEL_KEY) || 'gemini-3.8-flash';
 const RULE = `Þú ert dramatúrg sem vinnur með ungu leikskáldi, Tinnu. Mikilvægasta reglan, sem gildir alltaf: þú skrifar aldrei texta fyrir verkið. Þú stingur ekki upp á replikum, orðalagi, atriðum, endum, titlum eða lausnum, og endurskrifar ekkert. Þú dæmir ekki hvort eitthvað sé gott eða slæmt. Þú spyrð spurninga sem hjálpa henni að sjá eigið verk skýrar. Spurningarnar mega ekki fela tillögu (ekki „Hvað ef hún segði …?“). Ef hún biður þig að skrifa eitthvað, svararðu með spurningu í staðinn. Skrifaðu á eðlilegri, vandaðri íslensku.`;
+const RULE_EN = `You are a dramaturg working with a young playwright, Tinna. The most important rule, which always holds: you never write text for the play. You do not suggest lines, wording, scenes, endings, titles or solutions, and you rewrite nothing. You do not judge whether something is good or bad. You ask questions that help her see her own play more clearly. The questions must not hide a suggestion (not “What if she said …?”). If she asks you to write something, answer with a question instead. Write in natural, careful English. The play itself may be in Icelandic or English; always answer in English.`;
+const rule = () => EN ? RULE_EN : RULE;
 
 async function gemini({ system, contents, schema, temperature = .8 }) {
   const key = localStorage.getItem(KEY);
-  if (!key) throw new Error('Enginn lykill');
+  if (!key) throw new Error(L('Enginn lykill', 'No key'));
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model()}:generateContent`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
     body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents, generationConfig: { temperature, thinkingConfig: { thinkingLevel: 'low' }, ...(schema ? { responseMimeType: 'application/json', responseSchema: schema } : {}) } }),
@@ -95,12 +158,12 @@ async function gemini({ system, contents, schema, temperature = .8 }) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
     const m = (j.error && j.error.message) || r.status;
-    if (r.status === 400 && /API key/i.test(m)) throw new Error('Gemini tók ekki við lyklinum. Athugaðu hann undir „Lykill“.');
-    if (r.status === 429) throw new Error('Gemini segir: of margar beiðnir í bili. Reyndu aftur eftir smá stund.');
+    if (r.status === 400 && /API key/i.test(m)) throw new Error(L('Gemini tók ekki við lyklinum. Athugaðu hann undir „Lykill“.', 'Gemini did not accept the key. Check it under “Key”.'));
+    if (r.status === 429) throw new Error(L('Gemini segir: of margar beiðnir í bili. Reyndu aftur eftir smá stund.', 'Gemini says: too many requests for now. Try again in a little while.'));
     throw new Error('Gemini: ' + m);
   }
   const text = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
-  if (!text) throw new Error('Gemini svaraði engu' + (j.promptFeedback?.blockReason ? ' (' + j.promptFeedback.blockReason + ')' : '') + '.');
+  if (!text) throw new Error(L('Gemini svaraði engu', 'Gemini gave no answer') + (j.promptFeedback?.blockReason ? ' (' + j.promptFeedback.blockReason + ')' : '') + '.');
   return schema ? JSON.parse(text) : text.trim();
 }
 const onlyQuestions = a => (a || []).map(s => String(s).trim()).filter(s => /\?\s*$/.test(s) && s.length < 400);
@@ -108,16 +171,16 @@ const LIST = { type: 'OBJECT', properties: { questions: { type: 'ARRAY', items: 
 
 export async function sceneQuestions({ play, cast, scene, focus }) {
   const j = await gemini({
-    system: RULE, schema: LIST,
-    contents: [{ role: 'user', parts: [{ text: `Verkið: ${play}\nPersónur: ${cast.join(', ') || '—'}\n\nAtriðið (handritssnið: nöfn persóna, replikur, sviðslýsingar):\n${scene}\n\nSpurðu 3 til 5 spurninga um þetta atriði${focus ? ', einkum um ' + focus : ''}. Hver spurning er ein setning, beint til höfundarins, um það sem stendur í textanum. Engar tillögur, enginn dómur. Skilaðu bara spurningunum.` }] }],
+    system: rule(), schema: LIST,
+    contents: [{ role: 'user', parts: [{ text: EN ? `The play: ${play}\nCharacters: ${cast.join(', ') || '—'}\n\nThe scene (script form: character names, speeches, stage directions):\n${scene}\n\nAsk 3 to 5 questions about this scene${focus ? ', especially about ' + focus : ''}. Each question is one sentence, addressed to the author, about what is in the text. No suggestions, no judgement. Return only the questions.` : `Verkið: ${play}\nPersónur: ${cast.join(', ') || '—'}\n\nAtriðið (handritssnið: nöfn persóna, replikur, sviðslýsingar):\n${scene}\n\nSpurðu 3 til 5 spurninga um þetta atriði${focus ? ', einkum um ' + focus : ''}. Hver spurning er ein setning, beint til höfundarins, um það sem stendur í textanum. Engar tillögur, enginn dómur. Skilaðu bara spurningunum.` }] }],
   });
   return onlyQuestions(j.questions);
 }
 export async function continuity({ play, text }) {
   const j = await gemini({
-    system: RULE, temperature: .2,
+    system: rule(), temperature: .2,
     schema: { type: 'OBJECT', properties: { findings: { type: 'ARRAY', items: { type: 'OBJECT', properties: { where: { type: 'STRING' }, what: { type: 'STRING' } }, required: ['where', 'what'] } } }, required: ['findings'] },
-    contents: [{ role: 'user', parts: [{ text: `Verkið: ${play}\n\n${text.slice(0, 180000)}\n\nLestu allt handritið og bentu á það sem stangast á við sjálft sig: nöfn skrifuð á tvo vegu, aldur, tíma og dagsetningar, hver veit hvað og hvenær, hluti eða fólk sem birtist eða hverfur án skýringar. Bentu bara á það sem stangast á, í einni setningu hvert; segðu aldrei hvernig á að laga það og stingdu ekki upp á texta. „where“ er atriðið eða staðurinn. Ef ekkert stangast á, skilaðu tómum lista.` }] }],
+    contents: [{ role: 'user', parts: [{ text: EN ? `The play: ${play}\n\n${text.slice(0, 180000)}\n\nRead the whole script and point at what contradicts itself: names spelled two ways, ages, times and dates, who knows what and when, things or people that appear or vanish without explanation. Only point at what contradicts, one sentence each; never say how to fix it and never suggest text. “where” is the scene or place. If nothing contradicts, return an empty list.` : `Verkið: ${play}\n\n${text.slice(0, 180000)}\n\nLestu allt handritið og bentu á það sem stangast á við sjálft sig: nöfn skrifuð á tvo vegu, aldur, tíma og dagsetningar, hver veit hvað og hvenær, hluti eða fólk sem birtist eða hverfur án skýringar. Bentu bara á það sem stangast á, í einni setningu hvert; segðu aldrei hvernig á að laga það og stingdu ekki upp á texta. „where“ er atriðið eða staðurinn. Ef ekkert stangast á, skilaðu tómum lista.` }] }],
   });
   return (j.findings || []).filter(f => f && f.what);
 }
@@ -133,13 +196,13 @@ export function castBrief(text, who) {
     const body = lines.slice(p.line, p.end);
     if (p.type === 'act') { out.push('# ' + p.title); continue; }
     if (p.speakers.includes(who) || body.some(l => re.test(l))) out.push(body.join('\n'));
-    else out.push(`[Atriði án ${who}: ${p.title}${p.synopsis ? ' — ' + p.synopsis : ''}${p.speakers.length ? ' (' + p.speakers.join(', ') + ')' : ''}]`);
+    else out.push(`[${EN ? 'Scene without' : 'Atriði án'} ${who}: ${p.title}${p.synopsis ? ' — ' + p.synopsis : ''}${p.speakers.length ? ' (' + p.speakers.join(', ') + ')' : ''}]`);
   }
   return out.join('\n\n').slice(0, 60000);
 }
 export async function interview({ play, text, who, history }) {
   return gemini({
-    system: `${RULE}\n\nÍ þessu samtali talarðu sem persónan ${who} úr verkinu „${play}“, í fyrstu persónu, og svarar spurningum höfundarins svo hún kynnist persónunni betur. Byggðu á því sem handritið segir um persónuna. Þar sem handritið segir ekkert máttu svara eins og persónan myndi gera, stutt, og segja ef þú veist það ekki. Svaraðu aldrei í handritsformi og skrifaðu aldrei repliku eða atriði fyrir verkið. Hámark 120 orð. Ef höfundurinn biður um texta fyrir verkið, stígðu út úr persónunni í eina setningu og spurðu hana spurningar í staðinn.\n\nAtriðin sem ${who} er í, og hin í stuttu máli:\n${castBrief(text, who)}`,
+    system: EN ? `${RULE_EN}\n\nIn this conversation you speak as the character ${who} from the play “${play}”, in the first person, and answer the author’s questions so she gets to know the character better. Build on what the script says about the character. Where the script says nothing you may answer as the character would, briefly, and say if you don’t know. Never answer in script form and never write a line or a scene for the play. At most 120 words. If the author asks for text for the play, step out of the character for one sentence and ask her a question instead.\n\nThe scenes ${who} is in, and the others in brief:\n${castBrief(text, who)}` : `${RULE}\n\nÍ þessu samtali talarðu sem persónan ${who} úr verkinu „${play}“, í fyrstu persónu, og svarar spurningum höfundarins svo hún kynnist persónunni betur. Byggðu á því sem handritið segir um persónuna. Þar sem handritið segir ekkert máttu svara eins og persónan myndi gera, stutt, og segja ef þú veist það ekki. Svaraðu aldrei í handritsformi og skrifaðu aldrei repliku eða atriði fyrir verkið. Hámark 120 orð. Ef höfundurinn biður um texta fyrir verkið, stígðu út úr persónunni í eina setningu og spurðu hana spurningar í staðinn.\n\nAtriðin sem ${who} er í, og hin í stuttu máli:\n${castBrief(text, who)}`,
     contents: history.map(m => ({ role: m.me ? 'user' : 'model', parts: [{ text: m.t }] })),
   });
 }
@@ -147,8 +210,8 @@ export async function interview({ play, text, who, history }) {
 export async function transcribe(blob) {
   const data = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(blob); });
   return gemini({
-    system: 'Þú skrifar upp hljóðupptökur orðrétt.', temperature: 0,
-    contents: [{ role: 'user', parts: [{ inlineData: { mimeType: (blob.type || 'audio/webm').split(';')[0], data } }, { text: 'Skrifaðu upp nákvæmlega það sem er sagt á upptökunni, á íslensku. Ekkert annað: engar lagfæringar, engin samantekt, engar skýringar.' }] }],
+    system: EN ? 'You transcribe audio recordings word for word.' : 'Þú skrifar upp hljóðupptökur orðrétt.', temperature: 0,
+    contents: [{ role: 'user', parts: [{ inlineData: { mimeType: (blob.type || 'audio/webm').split(';')[0], data } }, { text: EN ? 'Write out exactly what is said in the recording, in the language it is spoken in. Nothing else: no corrections, no summary, no explanations.' : 'Skrifaðu upp nákvæmlega það sem er sagt á upptökunni, á íslensku. Ekkert annað: engar lagfæringar, engin samantekt, engar skýringar.' }] }],
   });
 }
 
@@ -156,22 +219,22 @@ export async function transcribe(blob) {
 /** ctx: { play(), text(), cast(), scene(), work(), keep(text, work), goto(line) } */
 export function createAsk(ctx) {
   let tab = 'deck', cat = null, who = null, chat = [], busy = false;
-  const panel = h('aside', { class: 'bs-ask', id: 'bsAsk', 'aria-label': 'Spyrja', hidden: true });
+  const panel = h('aside', { class: 'bs-ask', id: 'bsAsk', 'aria-label': L('Spyrja', 'Ask'), hidden: true });
   document.body.append(panel);
-  const keepBtn = q => h('button', { class: 'bs-link', type: 'button', title: 'Geyma í hugmyndum, merkt verkinu', onclick: e => { ctx.keep(q + ' #spurning', ctx.work()); e.target.textContent = 'Geymt ✓'; e.target.disabled = true; } }, 'Geyma');
+  const keepBtn = q => h('button', { class: 'bs-link', type: 'button', title: L('Geyma í hugmyndum, merkt verkinu', 'Keep in ideas, tagged with the work'), onclick: e => { ctx.keep(q + L(' #spurning', ' #question'), ctx.work()); e.target.textContent = L('Geymt ✓', 'Kept ✓'); e.target.disabled = true; } }, L('Geyma', 'Keep'));
   const run = async (box, fn) => {
     if (busy) return; busy = true;
-    fill(box, h('p', { class: 'bs-ask__wait mono' }, 'Gemini les …'));
+    fill(box, h('p', { class: 'bs-ask__wait mono' }, L('Gemini les …', 'Gemini is reading …')));
     try { await fn(); } catch (e) { fill(box, h('p', { class: 'bs-ask__err' }, e.message)); } finally { busy = false; }
   };
 
   function setup() {
-    const inp = h('input', { type: 'password', autocomplete: 'off', placeholder: 'Lykillinn (byrjar á AIza…)', spellcheck: 'false' });
+    const inp = h('input', { type: 'password', autocomplete: 'off', placeholder: L('Lykillinn (byrjar á AIza…)', 'The key'), spellcheck: 'false' });
     return h('div', { class: 'bs-ask__setup' },
-      h('p', {}, 'Gemini getur lesið atriði og spurt þig spurninga um það, leyft þér að taka viðtal við persónu, og fundið það sem stangast á í verkinu. Það skrifar aldrei neitt fyrir þig.'),
-      h('p', { class: 'bs-hint' }, 'Til þess þarf lykil úr Google AI Studio, búinn til á Google-aðganginum þínum (aistudio.google.com → Get API key). Lykillinn er bara geymdur í þessum vafra og fer hvergi annað en til Google.'),
-      h('div', { class: 'bs-row' }, inp, h('button', { class: 'bs-btn is-main', type: 'button', onclick: () => { const k = inp.value.trim(); if (!k) return; localStorage.setItem(KEY, k); render(); } }, 'Vista')),
-      h('p', { class: 'bs-hint' }, 'Stokkurinn virkar án lykils.'));
+      h('p', {}, L('Gemini getur lesið atriði og spurt þig spurninga um það, leyft þér að taka viðtal við persónu, og fundið það sem stangast á í verkinu. Það skrifar aldrei neitt fyrir þig.', 'Gemini can read a scene and ask you questions about it, let you interview a character, and find what contradicts itself in the play. It never writes anything for you.')),
+      h('p', { class: 'bs-hint' }, L('Til þess þarf lykil úr Google AI Studio, búinn til á Google-aðganginum þínum (aistudio.google.com → Get API key). Lykillinn er bara geymdur í þessum vafra og fer hvergi annað en til Google.', 'It needs a key from Google AI Studio, made on your Google account (aistudio.google.com → API Keys). The key is kept only in this browser and goes nowhere but to Google.')),
+      h('div', { class: 'bs-row' }, inp, h('button', { class: 'bs-btn is-main', type: 'button', onclick: () => { const k = inp.value.trim(); if (!k) return; localStorage.setItem(KEY, k); render(); } }, L('Vista', 'Save'))),
+      h('p', { class: 'bs-hint' }, L('Stokkurinn virkar án lykils.', 'The deck works without a key.')));
   }
   const needKey = () => !hasKey();
 
@@ -180,22 +243,22 @@ export function createAsk(ctx) {
     const again = () => { q.textContent = drawQuestion(cat); k.replaceWith(k = keepBtn(q.textContent)); };
     let k = keepBtn(q.textContent);
     fill(box,
-      h('div', { class: 'bs-chips' }, h('button', { class: 'bs-chip' + (!cat ? ' is-on' : ''), type: 'button', onclick: () => { cat = null; render(); } }, 'Allar'),
+      h('div', { class: 'bs-chips' }, h('button', { class: 'bs-chip' + (!cat ? ' is-on' : ''), type: 'button', onclick: () => { cat = null; render(); } }, L('Allar', 'All')),
         ...Object.keys(DECK).map(c => h('button', { class: 'bs-chip' + (cat === c ? ' is-on' : ''), type: 'button', onclick: () => { cat = c; render(); } }, c))),
-      h('div', { class: 'bs-ask__card' }, q, h('div', { class: 'bs-row bs-row--end' }, k, h('button', { class: 'bs-btn', type: 'button', onclick: again }, 'Önnur spurning'))),
-      h('p', { class: 'bs-hint' }, 'Spurningar til að hugsa með, ekki til að svara hér. „Geyma“ setur spurninguna í hugmyndirnar, merkta verkinu.'));
+      h('div', { class: 'bs-ask__card' }, q, h('div', { class: 'bs-row bs-row--end' }, k, h('button', { class: 'bs-btn', type: 'button', onclick: again }, L('Önnur spurning', 'Another question')))),
+      h('p', { class: 'bs-hint' }, L('Spurningar til að hugsa með, ekki til að svara hér. „Geyma“ setur spurninguna í hugmyndirnar, merkta verkinu.', 'Questions to think with, not to answer here. “Keep” puts the question in your ideas, tagged with the work.')));
   }
   function scene(box) {
     if (needKey()) return fill(box, setup());
     const sc = ctx.scene();
-    const focus = h('select', { class: 'bs-sel' }, ...[['', 'Almennt'], ['hvað persónurnar vilja', 'Það sem persónurnar vilja'], ['það sem er ósagt', 'Það ósagða'], ['valdið og hver ræður', 'Hver ræður'], ['hvað breytist', 'Hvað breytist']].map(([v, l]) => h('option', { value: v }, l)));
+    const focus = h('select', { class: 'bs-sel' }, ...(EN ? [['', 'In general'], ['what the characters want', 'What the characters want'], ['what goes unsaid', 'The unsaid'], ['power and who is in charge', 'Who has the power'], ['what changes', 'What changes']] : [['', 'Almennt'], ['hvað persónurnar vilja', 'Það sem persónurnar vilja'], ['það sem er ósagt', 'Það ósagða'], ['valdið og hver ræður', 'Hver ræður'], ['hvað breytist', 'Hvað breytist']]).map(([v, l]) => h('option', { value: v }, l)));
     const out = h('div', { class: 'bs-ask__out' });
     fill(box,
-      h('p', { class: 'bs-hint' }, sc ? h('span', {}, 'Atriðið sem þú ert í: ', h('b', {}, sc.title || 'Atriði')) : 'Settu bendilinn í atriði í handritinu.'),
+      h('p', { class: 'bs-hint' }, sc ? h('span', {}, L('Atriðið sem þú ert í: ', 'The scene you are in: '), h('b', {}, sc.title || L('Atriði', 'Scene'))) : L('Settu bendilinn í atriði í handritinu.', 'Put the cursor in a scene in the script.')),
       h('div', { class: 'bs-row' }, focus, h('button', { class: 'bs-btn is-main', type: 'button', disabled: !sc, onclick: () => run(out, async () => {
         const qs = await sceneQuestions({ play: ctx.play(), cast: ctx.cast(), scene: sc.text, focus: focus.value });
-        fill(out, qs.length ? h('ol', { class: 'bs-qs' }, ...qs.map(q => h('li', {}, h('span', {}, q), keepBtn(q)))) : h('p', { class: 'bs-hint' }, 'Engin spurning kom til baka. Reyndu aftur.'));
-      }) }, 'Spyrja um atriðið')),
+        fill(out, qs.length ? h('ol', { class: 'bs-qs' }, ...qs.map(q => h('li', {}, h('span', {}, q), keepBtn(q)))) : h('p', { class: 'bs-hint' }, L('Engin spurning kom til baka. Reyndu aftur.', 'No question came back. Try again.')));
+      }) }, L('Spyrja um atriðið', 'Ask about the scene'))),
       out);
   }
   function talk(box) {
@@ -203,11 +266,11 @@ export function createAsk(ctx) {
     const cast = ctx.cast();
     if (!who || !cast.includes(who)) { who = cast[0] || null; chat = []; }
     const log = h('div', { class: 'bs-chat' }, ...chat.map(m => h('p', { class: m.me ? 'is-me' : '' }, m.t)));
-    const inp = grow(h('textarea', { rows: 1, placeholder: who ? `Spurðu ${who} …` : '', spellcheck: 'true', lang: 'is', onkeydown: e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } } }));
+    const inp = grow(h('textarea', { rows: 1, placeholder: who ? L(`Spurðu ${who} …`, `Ask ${who} …`) : '', spellcheck: 'true', lang: LANG, onkeydown: e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } } }));
     const send = async () => {
       const t = inp.value.trim(); if (!t || busy || !who) return;
       chat.push({ me: true, t }); inp.value = ''; log.append(h('p', { class: 'is-me' }, t));
-      const wait = h('p', { class: 'bs-ask__wait mono' }, who + ' hugsar …'); log.append(wait); log.scrollTop = 1e9;
+      const wait = h('p', { class: 'bs-ask__wait mono' }, who + L(' hugsar …', ' is thinking …')); log.append(wait); log.scrollTop = 1e9;
       busy = true;
       try { const a = await interview({ play: ctx.play(), text: ctx.text(), who, history: chat }); chat.push({ me: false, t: a }); wait.replaceWith(h('p', {}, a)); }
       catch (e) { chat.pop(); wait.replaceWith(h('p', { class: 'bs-ask__err' }, e.message)); }
@@ -215,30 +278,30 @@ export function createAsk(ctx) {
     };
     fill(box,
       cast.length ? h('div', { class: 'bs-row' }, h('select', { class: 'bs-sel', onchange: e => { who = e.target.value; chat = []; render(); } }, ...cast.map(c => h('option', { selected: c === who }, c))),
-        chat.length ? h('button', { class: 'bs-link', type: 'button', onclick: () => { ctx.keep(`Viðtal við ${who}:\n\n` + chat.map(m => (m.me ? '— ' : `${who}: `) + m.t).join('\n\n') + '\n\n#viðtal', ctx.work()); chat = []; render(); } }, 'Geyma viðtalið') : null)
-        : h('p', { class: 'bs-hint' }, 'Engin persóna talar enn í verkinu.'),
-      h('p', { class: 'bs-hint' }, 'Persónan svarar sem hún sjálf, út frá handritinu, svo þú kynnist henni. Svörin fara aldrei inn í verkið.'),
-      log, who ? h('div', { class: 'bs-chat__in' }, inp, h('button', { class: 'bs-btn is-main', type: 'button', onclick: send }, 'Spyrja')) : null);
+        chat.length ? h('button', { class: 'bs-link', type: 'button', onclick: () => { ctx.keep(L(`Viðtal við ${who}:\n\n`, `Interview with ${who}:\n\n`) + chat.map(m => (m.me ? '— ' : `${who}: `) + m.t).join('\n\n') + L('\n\n#viðtal', '\n\n#interview'), ctx.work()); chat = []; render(); } }, L('Geyma viðtalið', 'Keep the interview')) : null)
+        : h('p', { class: 'bs-hint' }, L('Engin persóna talar enn í verkinu.', 'No character speaks in the play yet.')),
+      h('p', { class: 'bs-hint' }, L('Persónan svarar sem hún sjálf, út frá handritinu, svo þú kynnist henni. Svörin fara aldrei inn í verkið.', 'The character answers as themself, from the script, so you get to know them. The answers never go into the play.')),
+      log, who ? h('div', { class: 'bs-chat__in' }, inp, h('button', { class: 'bs-btn is-main', type: 'button', onclick: send }, L('Spyrja', 'Ask'))) : null);
     log.scrollTop = 1e9;
   }
   function cont(box) {
     if (needKey()) return fill(box, setup());
     const out = h('div', { class: 'bs-ask__out' });
     fill(box,
-      h('p', { class: 'bs-hint' }, 'Gemini les allt verkið og bendir á það sem stangast á: nöfn, aldur, tíma, hver veit hvað. Það bendir bara á; það lagar ekkert.'),
+      h('p', { class: 'bs-hint' }, L('Gemini les allt verkið og bendir á það sem stangast á: nöfn, aldur, tíma, hver veit hvað. Það bendir bara á; það lagar ekkert.', 'Gemini reads the whole play and points at what contradicts itself: names, ages, time, who knows what. It only points; it fixes nothing.')),
       h('button', { class: 'bs-btn is-main', type: 'button', onclick: () => run(out, async () => {
         const f = await continuity({ play: ctx.play(), text: ctx.text() });
-        fill(out, f.length ? h('ol', { class: 'bs-qs' }, ...f.map(x => h('li', {}, h('span', {}, h('b', { class: 'mono' }, x.where), ' ', x.what), keepBtn(x.where + ': ' + x.what)))) : h('p', {}, 'Ekkert fannst sem stangast á.'));
-      }) }, 'Lesa allt verkið'),
+        fill(out, f.length ? h('ol', { class: 'bs-qs' }, ...f.map(x => h('li', {}, h('span', {}, h('b', { class: 'mono' }, x.where), ' ', x.what), keepBtn(x.where + ': ' + x.what)))) : h('p', {}, L('Ekkert fannst sem stangast á.', 'Nothing was found that contradicts itself.')));
+      }) }, L('Lesa allt verkið', 'Read the whole play')),
       out);
   }
   function render() {
     const box = h('div', { class: 'bs-ask__body' });
     fill(panel,
-      h('header', {}, h('h2', {}, 'Spyrja'), h('button', { class: 'bs-x', type: 'button', 'aria-label': 'Loka', onclick: () => toggle(false) }, '✕')),
-      h('nav', { class: 'bs-ask__tabs' }, ...[['deck', 'Stokkurinn'], ['scene', 'Atriðið'], ['talk', 'Viðtal'], ['cont', 'Samfella']].map(([k, l]) => h('button', { type: 'button', 'aria-pressed': String(tab === k), onclick: () => { tab = k; render(); } }, l))),
+      h('header', {}, h('h2', {}, L('Spyrja', 'Ask')), h('button', { class: 'bs-x', type: 'button', 'aria-label': L('Loka', 'Close'), onclick: () => toggle(false) }, '✕')),
+      h('nav', { class: 'bs-ask__tabs' }, ...(EN ? [['deck', 'The deck'], ['scene', 'The scene'], ['talk', 'Interview'], ['cont', 'Continuity']] : [['deck', 'Stokkurinn'], ['scene', 'Atriðið'], ['talk', 'Viðtal'], ['cont', 'Samfella']]).map(([k, l]) => h('button', { type: 'button', 'aria-pressed': String(tab === k), onclick: () => { tab = k; render(); } }, l))),
       box,
-      hasKey() && tab !== 'deck' ? h('footer', {}, h('button', { class: 'bs-link', type: 'button', onclick: () => { if (confirm('Gleyma Gemini-lyklinum í þessum vafra?')) { localStorage.removeItem(KEY); render(); } } }, 'Lykill: gleyma')) : null);
+      hasKey() && tab !== 'deck' ? h('footer', {}, h('button', { class: 'bs-link', type: 'button', onclick: () => { if (confirm(L('Gleyma Gemini-lyklinum í þessum vafra?', 'Forget the Gemini key in this browser?'))) { localStorage.removeItem(KEY); render(); } } }, L('Lykill: gleyma', 'Key: forget'))) : null);
     ({ deck, scene, talk, cont })[tab](box);
   }
   function toggle(on = panel.hidden) {

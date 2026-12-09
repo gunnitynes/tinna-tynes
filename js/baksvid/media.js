@@ -2,7 +2,7 @@
    1600 px, JPEG), so a board of forty photos from a phone stays light; its colours are read then too.
    A voice memo is recorded as sound and, where the browser can, written out as she speaks
    (the browser's own speech recognition, in Icelandic). */
-import { media, uid } from './store.js?v=20261209g';
+import { media, uid } from './store.js?v=20261209h';
 
 const urls = new Map();
 /** an address the page can show; made once per picture */
@@ -19,7 +19,7 @@ export const meta = id => media.get(id).then(m => m && { ...m, blob: undefined }
 export async function addImage(file) {
   let bmp;
   try { bmp = await createImageBitmap(file); }
-  catch { throw new Error(`Þessi vafri getur ekki opnað „${file.name || 'myndina'}“. Prófaðu JPEG eða PNG.`); }
+  catch { throw new Error(localStorage.getItem('bs.lang') === 'en' ? `This browser can’t open “${file.name || 'the picture'}”. Try JPEG or PNG.` : `Þessi vafri getur ekki opnað „${file.name || 'myndina'}“. Prófaðu JPEG eða PNG.`); }
   const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
   const w = Math.round(bmp.width * k), hh = Math.round(bmp.height * k);
   const c = new OffscreenCanvas(w, hh), g = c.getContext('2d');
@@ -82,7 +82,7 @@ export async function record({ onText = () => { } } = {}) {
   let heard = '', live = null, stopped = false;
   if (SR) {
     try {
-      live = new SR(); live.lang = 'is-IS'; live.continuous = true; live.interimResults = true;
+      live = new SR(); live.lang = localStorage.getItem('bs.lang') === 'en' ? 'en-GB' : 'is-IS'; live.continuous = true; live.interimResults = true;
       live.onresult = e => {
         let fin = '', tmp = '';
         for (let i = 0; i < e.results.length; i++) (e.results[i].isFinal ? (fin += e.results[i][0].transcript + ' ') : (tmp += e.results[i][0].transcript));
