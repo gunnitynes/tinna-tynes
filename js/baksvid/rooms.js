@@ -6,10 +6,10 @@
               links, notes and colours; each picture's colours are read and the board's own palette
               is drawn from all of them.
    Dagbók     the process diary, one page a day, per work (or for nothing in particular). */
-import { $, $$, h, fill, when, dialog, grow, today, dayName, dateLong, L, EN, LANG } from './ui.js?v=20261209n';
-import { items, media, uid } from './store.js?v=20261209n';
-import * as M from './media.js?v=20261209n';
-import { drawQuestion, transcribe, hasKey, pictureQuestions } from './ask.js?v=20261209n';
+import { $, $$, h, fill, when, dialog, grow, today, dayName, dateLong, L, EN, LANG } from './ui.js?v=20261209o';
+import { items, media, uid } from './store.js?v=20261209o';
+import * as M from './media.js?v=20261209o';
+import { drawQuestion, transcribe, hasKey, pictureQuestions } from './ask.js?v=20261209o';
 
 export const ROOMS = EN ? { handrit: 'Script', hugmyndir: 'Ideas', utlit: 'Looks', dagbok: 'Diary', umsoknir: 'Submissions' } : { handrit: 'Handrit', hugmyndir: 'Hugmyndir', utlit: 'Útlit', dagbok: 'Dagbók', umsoknir: 'Umsóknir' };
 // what a board is about is kept in Icelandic (so it is the same on every computer) and shown in her language
@@ -139,7 +139,7 @@ export function createRooms(ctx) {
       pics, audio, t,
       it.audio && !(it.text || '').trim() && hasKey() ? h('button', { class: 'bs-link', type: 'button', onclick: async e => {
         e.target.textContent = L('Skrifa upp…', 'Writing out…');
-        try { const m = await import('./store.js?v=20261209n').then(s => s.media.get(it.audio)); it.text = await transcribe(m.blob); t.value = it.text; t.dispatchEvent(new Event('input')); put(it); }
+        try { const m = await import('./store.js?v=20261209o').then(s => s.media.get(it.audio)); it.text = await transcribe(m.blob); t.value = it.text; t.dispatchEvent(new Event('input')); put(it); }
         catch (err) { alert(err.message); } e.target.remove();
       } }, L('Skrifa upptökuna upp', 'Write out the recording')) : null,
       h('footer', {},
@@ -312,6 +312,7 @@ export function createRooms(ctx) {
         h('header', {}, h('h3', {}, dayName(d.day)), h('span', { class: 'mono' }, d.day),
           h('span', { class: 'bs-idea__acts' },
             h('button', { class: 'bs-mini', type: 'button', title: L('Bæta við mynd', 'Add a picture'), onclick: () => picker(ms => { d.media = [...(d.media || []), ...ms.map(m => m.id)]; put(d); showPics(); }) }, icon('photo')),
+            h('button', { class: 'bs-mini', type: 'button', title: L('Gera drög fyrir vefinn úr þessari færslu', 'Make a draft for the website from this entry'), onclick: () => { flush(); postDlg({ title: d.work ? title(d.work) + ' — ' + dayName(d.day) : dayName(d.day), text: d.text || '', work: d.work || null, from: { kind: 'diary', id: d.id } }); } }, icon('web')),
             h('button', { class: 'bs-mini', type: 'button', title: L('Henda (í ruslafötuna)', 'Throw away (into the bin)'), onclick: () => { if (!(d.text || '').trim() || confirm(L('Henda þessari færslu í ruslafötuna?', 'Throw this entry in the bin?'))) { d.trashed = true; put(d); renderDiary(); } } }, icon('trash')))),
         grow(h('textarea', { class: 'bs-day__t', rows: 4, placeholder: ask[Math.abs(hash(d.id)) % ask.length], spellcheck: 'true', lang: LANG, oninput: e => { d.text = e.target.value; later(d); } }, d.text || '')),
         pics);
@@ -361,6 +362,7 @@ export function createRooms(ctx) {
       const days = live('diary');
       const row = (w, label) => h('button', { class: 'bs-filter' + ((S.dwork || '') === w ? ' is-on' : ''), type: 'button', onclick: () => { S.dwork = w; renderRoom(); } }, h('span', {}, label), h('small', { class: 'mono' }, String(days.filter(d => (d.work || '') === w).length)));
       fill(box, h('h2', { class: 'mono' }, L('Dagbækur', 'Diaries')), h('div', { class: 'bs-filters' }, row('', L('Almennt', 'General')), ...ctx.works().map(w => row(w.id, w.title || L('Án titils', 'Untitled')))),
+        postsBlock(),
         binBlock(IT.filter(i => i.kind === 'diary' && i.trashed)));
     }
   }
@@ -453,6 +455,35 @@ export function createRooms(ctx) {
     ];
   }
 
+  /* ═════════ drafts for the website: kind 'post' ═════════
+     Made here from a diary page or a scene; /admin (same site, same browser) shows them under
+     Nýir kaflar → Úr Baksviðs, and puts one in as a HIDDEN chapter in its own draft. Nothing reaches
+     the site until she switches the chapter on and publishes there herself. */
+  async function postDlg(p) {
+    const x = p.id ? p : { id: uid(), kind: 'post', status: 'draft', created: Date.now(), ...p };
+    const t = h('input', { type: 'text', value: x.title || '', spellcheck: 'true', lang: LANG });
+    const body = grow(h('textarea', { rows: 10, spellcheck: 'true', lang: LANG }, x.text || ''));
+    const d = dialog(L('Drög fyrir vefinn', 'A draft for the website'), [
+      h('p', { class: 'bs-hint' }, L('Þetta fer ekki á vefinn. Það bíður í stjórnborðinu (/admin → Nýir kaflar → Úr Baksviðs) þar sem þú getur sett það inn sem falinn kafla, lagað og birt þegar þú vilt.', 'This does not go on the website. It waits in the admin (/admin → New chapters → From Baksviðs), where you can put it in as a hidden chapter, work on it, and publish when you want.')),
+      h('label', { class: 'bs-f' }, h('span', {}, L('Fyrirsögn', 'Heading')), t),
+      h('label', { class: 'bs-f' }, h('span', {}, L('Texti', 'Text')), body),
+      h('p', { class: 'bs-hint' }, L('Auð lína á milli = ný efnisgrein. *Stjörnur* utan um orð lita þau á vefnum.', 'A blank line = a new paragraph. *Stars* round words colour them on the site.')),
+    ], [
+      x.status === 'taken' ? h('span', { class: 'bs-hint' }, L('Þegar sett inn í /admin.', 'Already put in at /admin.')) : null,
+      h('button', { class: 'bs-btn is-main', type: 'button', onclick: async () => { x.title = t.value.trim(); x.text = body.value; await put(x, { quiet: true }); d.close(); renderSide(); flash(L('Drögin bíða í /admin', 'The draft waits in /admin')); } }, L('Geyma sem drög', 'Keep as a draft')),
+    ].filter(Boolean));
+    t.focus();
+  }
+  const flash = msg => { const n = h('div', { class: 'bs-flash', role: 'status' }, msg); document.body.append(n); setTimeout(() => n.remove(), 3200); };
+  function postsBlock() {
+    const ps = live('post');
+    if (!ps.length) return null;
+    return h('details', { class: 'bs-bin', open: true }, h('summary', { class: 'mono' }, L(`Drög fyrir vefinn (${ps.length})`, `Drafts for the website (${ps.length})`)),
+      ...ps.map(x => h('div', { class: 'bs-bin__row' }, h('span', {}, x.title || L('Án fyrirsagnar', 'No heading'), h('small', { class: 'mono' }, ' · ' + (x.status === 'taken' ? L('komið í /admin', 'in /admin') : L('bíður', 'waiting')))),
+        h('button', { class: 'bs-link', type: 'button', onclick: () => postDlg(x) }, L('Opna', 'Open')),
+        h('button', { class: 'bs-link is-bad', type: 'button', onclick: () => { if (!confirm(L('Henda drögunum? (Það sem er komið inn í /admin verður þar áfram.)', 'Throw the draft away? (Whatever is already in /admin stays there.)'))) return; x.trashed = true; put(x); } }, L('Henda', 'Throw away')))));
+  }
+
   function renderRoom() {
     renderSide();
     if (room === 'umsoknir') renderSubs();
@@ -482,6 +513,8 @@ export function createRooms(ctx) {
     },
     /** what is due within a week and not yet sent (for the badge on the room button) */
     async dueSoon() { const all = (await items.all('sub')).filter(x => !x.trashed && notSent(x) && x.deadline); return all.map(x => ({ to: x.to, days: dayDiff(x.deadline) })).filter(x => x.days <= 7).sort((a, b) => a.days - b.days); },
+    /** a draft for the website, from anywhere (a scene from the script) */
+    async newPost(p) { await load(); postDlg(p); },
     /** open this board when Útlit is shown next */
     pickBoard(id) { S.board = id; },
     /** a question from the dramaturg, kept as an idea for its work */
@@ -499,6 +532,7 @@ const ICONS = {
   drawer: '<rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M3 12h18M10 15.5h4"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
   note: '<path d="M5 4h14v12l-4 4H5z"/><path d="M15 20v-4h4M8 9h8M8 12.5h6"/>',
+  web: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/>',
   drop: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
   grow: '<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>',
   shrink: '<path d="M4 14h6v6M20 10h-6V4M10 14l-6 6M14 10l6-6"/>',

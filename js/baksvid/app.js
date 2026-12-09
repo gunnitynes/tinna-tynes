@@ -4,20 +4,20 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261209n';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261209n';
-import { createEditor, LABEL } from './editor.js?v=20261209n';
-import * as realDrive from './drive.js?v=20261209n';
+import * as F from './fountain.js?v=20261209o';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261209o';
+import { createEditor, LABEL } from './editor.js?v=20261209o';
+import * as realDrive from './drive.js?v=20261209o';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261209n';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong } from './ui.js?v=20261209n';
-import { items, media } from './store.js?v=20261209n';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261209n';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261209n';
-import { renderTranslation } from './translation.js?v=20261209n';
-import { openTableRead } from './tableread.js?v=20261209n';
-import { createStage, renderMap, sidesHTML, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS } from './production.js?v=20261209n';
+import { createSync } from './sync.js?v=20261209o';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong } from './ui.js?v=20261209o';
+import { items, media } from './store.js?v=20261209o';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261209o';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261209o';
+import { renderTranslation } from './translation.js?v=20261209o';
+import { openTableRead } from './tableread.js?v=20261209o';
+import { createStage, renderMap, sidesHTML, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS } from './production.js?v=20261209o';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : (Math.round(p * 10) / 10).toLocaleString(LOC) + L(' bls', ' pp');
@@ -486,6 +486,25 @@ async function stopDay() {
   where.focus();
   draw();
 }
+/* a scene, as prose for the website: NAME: what is said, the directions as they are */
+function sceneToPost() {
+  const lines = SC.text.split('\n'), types = ED.types();
+  const p = F.outline(lines, types).filter(x => x.type === 'scene' && x.line < lineNow).pop();
+  if (!p) return alert(L('Settu bendilinn í atriði fyrst.', 'Put the cursor in a scene first.'));
+  const out = []; let who = null, para = [];
+  const end = () => { if (para.length) out.push(para.join(' ')); para = []; };
+  for (let i = p.line + 1; i < p.end; i++) {
+    const t = types[i], l = lines[i];
+    if (t === 'blank') { end(); who = null; continue; }
+    if (t === 'character') { end(); who = F.nameOf(l); para.push(who + ':'); continue; }
+    if (t === 'paren') { para.push(F.bare(l).trim()); continue; }
+    if (t === 'dialogue' || t === 'lyric') { para.push(F.bare(l).trim()); continue; }
+    if (t === 'note' || t === 'boneyard' || t === 'synopsis') continue;
+    end(); const s = F.bare(l.slice(F.prefixOf(l, t).length)).trim(); if (s) out.push(s);
+  }
+  end();
+  ROOMSX.newPost({ title: (SC.title ? SC.title + ' — ' : '') + p.title, text: out.join('\n\n'), work: SC.id, from: { kind: 'scene', work: SC.id, line: p.line } });
+}
 function sidesDlg() {
   const lines = SC.text.split('\n'), types = ED.types();
   const names = [...new Set([...F.cast(lines, types).map(x => x.name), ...Object.keys(SC.chars || {})])];
@@ -507,6 +526,7 @@ function moreMenu(btn) {
     item(L('Prenta / vista sem PDF', 'Print / save as PDF'), () => printScript(), '⌘P'),
     item(L('Prenta með ljósa- og hljóðmerkjum', 'Print with light and sound cues'), () => printScript({ cues: true }), L('eintak sýningarstjórans', 'the stage manager’s copy')),
     item(L('Hlutverk handa leikara…', 'Sides for an actor…'), sidesDlg, L('bara hennar/hans atriði', 'only their scenes')),
+    item(L('Atriðið sem drög fyrir vefinn…', 'This scene as a draft for the website…'), sceneToPost, L('bíður í /admin, ekkert birtist', 'waits in /admin, nothing is published')),
     h('hr'),
     item(L('Samlestur: lesið upphátt', 'Table read: read aloud'), () => { show('script'); openTableRead({ sc: () => SC, types: () => ED.types(), touch, goto: l => ED.goto(l), cursor: () => lineNow }); }, L('rödd fyrir hverja persónu, og tíminn', 'a voice per character, and the time')),
     h('hr'),

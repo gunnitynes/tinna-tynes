@@ -532,10 +532,38 @@
     draw();
     return wrap;
   }
+  /* ── from Baksviðs: drafts she made backstage. The studio is on this same site, so its storage is
+     this browser's too. A draft goes in as a HIDDEN chapter in this draft: nothing shows on the site
+     until she switches it on and publishes. */
+  function fromBaksvid() {
+    const box = h('div', {});
+    import('../js/baksvid/store.js?v=20261209o').then(async S => {
+      const list = (await S.items.all('post')).filter(p => !p.trashed && p.status !== 'taken');
+      if (!list.length) return;
+      box.append(group('Úr Baksviðs', h('p', { class: 'hint', style: { margin: '0 0 10px' } }, 'Drög sem þú gerðir baksviðs, úr dagbókinni eða handriti. Þau fara inn sem falinn kafli: ekkert sést á síðunni fyrr en þú kveikir á kaflanum og birtir.'),
+        ...list.map(p => h('div', { class: 'bak-draft' },
+          h('b', {}, p.title || 'Án fyrirsagnar'),
+          h('p', { class: 'hint', style: { margin: '2px 0 8px' } }, String(p.text || '').slice(0, 160) + (String(p.text || '').length > 160 ? '…' : '')),
+          h('button', { class: 'btn btn--small', onclick: async () => {
+            const id = 'k-' + Math.random().toString(36).slice(2, 7);
+            if (!Array.isArray(DRAFT.chapters)) DRAFT.chapters = [];
+            DRAFT.chapters.push({ id, type: 'text', cue: '', heading: p.title || '', intro: '', text: p.text || '' });
+            const at = DRAFT.sections.findIndex(s => s.id === 'contact');
+            DRAFT.sections.splice(at < 0 ? DRAFT.sections.length : at, 0, { id, show: false });
+            p.status = 'taken'; p.taken = Date.now(); p.updated = Date.now();
+            await S.items.put(p);
+            CHAP_OPEN.clear(); CHAP_OPEN.add(DRAFT.chapters.length - 1);
+            changed({ instant: true }); renderPanel();
+            toast('Kominn inn sem falinn kafli. Kveiktu á „Sýna þennan kafla“ þegar hann er tilbúinn, og birtu.');
+          } }, 'Setja inn sem falinn kafla')))));
+    }).catch(() => { });
+    return box;
+  }
   function chaptersPanel() {
     return [
       h('h2', {}, 'Nýir kaflar'),
       h('p', { class: 'lede' }, 'Hér stækkarðu síðuna. Veldu tegund og nýr kafli birtist, með sama útliti og hinir. Þú raðar honum og felur undir Röð kafla, og getur alltaf eytt honum (✕).'),
+      fromBaksvid(),
       group('Bæta við kafla', h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '8px' } },
         Object.entries(CHAP_TYPES).map(([k, l]) => h('button', { class: 'btn', title: CHAP_HINTS[k], onclick: () => addChapter(k) }, '+ ' + l)))),
       (get('chapters') || []).length

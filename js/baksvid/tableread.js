@@ -4,9 +4,9 @@
    It keeps the time: how long each scene took read aloud, kept on the script (sc.reads).
    Not every language has a voice on every computer (macOS has none for Icelandic); then the
    nearest one reads, and says so. */
-import * as F from './fountain.js?v=20261209n';
-import { h, fill, L, EN, dateLong } from './ui.js?v=20261209n';
-import { scenesOf } from './production.js?v=20261209n';
+import * as F from './fountain.js?v=20261209o';
+import { h, fill, L, EN, dateLong } from './ui.js?v=20261209o';
+import { scenesOf } from './production.js?v=20261209o';
 
 const ME = '__me', NONE = '__none';
 const mmss = s => { s = Math.round(s); const m = Math.floor(s / 60); return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${m}:${String(s % 60).padStart(2, '0')}`; };

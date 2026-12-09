@@ -14,7 +14,7 @@
    recordings go to Baksviðs/Myndir as real image/sound files she can open in Drive; they never change,
    so they are only copied where they are missing.
    decide() is the rule on its own, so it can be tested; createSync() runs it against Drive. */
-import { toFountain } from './fountain.js?v=20261209n';
+import { toFountain } from './fountain.js?v=20261209o';
 
 export function decide(local, remote, book) {
   const known = book || {};
@@ -132,6 +132,7 @@ export function createSync({ api, store, book, onChange = () => { }, onState = (
 
   const label = it => it.kind === 'board' ? 'Borð — ' + (it.title || 'Án titils')
     : it.kind === 'diary' ? 'Dagbók — ' + (it.day || '')
+    : it.kind === 'post' ? 'Drög — ' + (it.title || 'án fyrirsagnar')
     : it.kind === 'sub' ? 'Umsókn — ' + (it.to || 'án nafns') + (it.deadline ? ' (' + it.deadline + ')' : '')
     : 'Hugmynd — ' + (String(it.text || '').split('\n')[0].slice(0, 50) || new Date(it.created || 0).toISOString().slice(0, 10));
   async function rooms(b, changed) {
