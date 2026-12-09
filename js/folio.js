@@ -99,7 +99,7 @@
         <p class="fo-end__row">
           ${c.email ? `<a class="pill" href="#" data-mail="${mailKey(c.email)}">${T('Senda tölvupóst', 'Send an email')} →</a>` : ''}
           ${cv ? `<button class="pill pill--ghost" type="button" id="foCv"><i>${esc(about.cvLabel || T('Ferilskrá', 'CV'))}</i> ↓</button>` : ''}
-          ${f.kit !== false ? `<a class="pg-link mono" href="${at_('kynning/')}" target="_blank" rel="noopener">${T('Kynningarblað (PDF)', 'One-page summary (PDF)')} ↗</a>` : ''}
+          ${f.kit !== false ? `<a class="pg-link mono" href="${at_('ferilskra/')}${LANG === 'en' ? '?lang=en' : ''}" target="_blank" rel="noopener">${T('Ferilskrá', 'CV')} ↗</a>` : ''}
           <a class="pg-link mono" href="${at_('')}" target="_blank" rel="noopener">${esc(location.host || 'tinnatynes.com')} ↗</a>
         </p>
       </section>`;

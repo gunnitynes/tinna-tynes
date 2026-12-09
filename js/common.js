@@ -61,8 +61,8 @@
     } catch (e) { }
   }
 
-  // iPhone Safari ignores "no zoom" in the viewport tag: the pinch is stopped here (not on the printable kynning page)
-  if (!/\/kynning\//.test(location.pathname)) ['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+  // iPhone Safari ignores "no zoom" in the viewport tag: the pinch is stopped here (not on the printable CV page)
+  if (!/\/(kynning|ferilskra)\//.test(location.pathname)) ['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
 
   window.TTC = { video, pickLang, setLang, localize, count };
 })();

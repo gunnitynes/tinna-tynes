@@ -129,7 +129,7 @@
     return JSON.parse(s);
   }
   function sendPreview(focus) {
-    if (focus && ((PROG_V && focus !== 'work') || FOLIO_M)) { PROG_V = null; FOLIO_M = null; previewReady = false; frame().src = '../?preview'; }
+    if (focus && ((PROG_V && focus !== 'work') || FOLIO_M || CV_ON)) { PROG_V = null; FOLIO_M = null; CV_ON = false; previewReady = false; frame().src = '../?preview'; }
     if (focus) pendingFocus = focus;
     clearTimeout(previewTimer);
     previewTimer = setTimeout(() => {
@@ -264,12 +264,9 @@
         title: f => f.label, sub: f => f.value, blank: () => ({ label: '', value: '' }), addLabel: 'Bæta við línu',
         fields: p => [text(p + '.label', 'Heiti'), text(p + '.value', 'Gildi')],
       })),
-      group('Ferilskrá',
-        toggle('about.cv', 'Sýna „Ferilskrá“-hnapp', { hint: 'Hnappurinn sækir nýjustu útgáfuna af Google-skjalinu „Ferilskrá — Tinna Tynes“ í Drive-inu þínu sem PDF. Breyttu skjalinu og síðan er alltaf með nýjustu útgáfuna. Þarf Google-tenginguna.' }),
-        text('about.cvLabel', 'Texti á hnappi', { placeholder: 'Ferilskrá' }),
-        toggle('about.kit', 'Sýna „Kynning“-hnapp', { hint: 'Opnar kynningarblað (A4) sem er sett saman úr síðunni sjálfri: nafn, um mig, verk, umsagnir, myndir og samband. Þar er hnappur til að vista það sem PDF og senda með umsóknum.' }),
-        text('about.kitLabel', 'Texti á hnappi', { placeholder: 'Kynning' })),
+      h('p', { class: 'hint' }, 'Ferilskráin (hnappurinn undir textanum) er í sínum eigin flipa: „Ferilskrá“.'),
     ],
+    cv: () => cvPanel(),
     folios: () => folioPanel(),
     work: () => [
       h('h2', {}, 'Verk'), h('p', { class: 'lede' }, 'Sýningar og verkefni, eins og leikskrá. Þegar músin fer yfir línu rennur heiti verksins yfir hana.'),
@@ -887,7 +884,51 @@
 
   /* ── visits: totals from her own script, no cookies, nothing about anyone ── */
   /* ── portfolios (mappa/?m=id): works picked for one application, with a letter; she sees when it is opened ── */
-  function previewFolio(id) { PROG_V = null; FOLIO_M = id; previewReady = false; frame().src = '../mappa/?preview&m=' + encodeURIComponent(id); }
+  /* ── ferilskrá: a one-page CV made from the site plus what only a CV needs ── */
+  let CV_ON = false;
+  function previewCV() { PROG_V = null; FOLIO_M = null; CV_ON = true; previewReady = false; frame().src = '../ferilskra/?preview'; }
+  function cvPanel() {
+    if (!CV_ON) previewCV();
+    return [
+      h('h2', {}, 'Ferilskrá'),
+      h('p', { class: 'lede' }, 'Eins síðu ferilskrá (A4) sem er sett saman úr vefnum: nafnið, samband, inngangurinn úr Um mig og öll verkin. Hér bætirðu við því sem á bara heima í ferilskrá. Á síðunni er hnappur sem vistar hana sem PDF, til að senda með umsóknum.'),
+      group('Hnappurinn á vefnum',
+        toggle('about.kit', 'Sýna „Ferilskrá“-hnapp undir Um mig'),
+        text('about.kitLabel', 'Texti á hnappi', { placeholder: 'Ferilskrá' }),
+        h('p', { class: 'hint' }, 'Slóðin er tinnatynes.com/ferilskra — hana má líka senda beint.')),
+      group('Efst',
+        text('cv.title', 'Starfsheiti', { placeholder: get('hero.role') || 'Sviðshöfundur', hint: 'Autt = það sama og á forsíðunni.' }),
+        area('cv.profile', 'Stutt kynning', { rows: 4, hint: 'Autt = inngangurinn og fyrsta efnisgreinin úr Um mig. 2–3 setningar eru bestar.' }),
+        image('cv.photo', 'Andlitsmynd (valfrjálst, skorin 4:5)')),
+      group('Menntun', list('cv.education', {
+        title: x => x.title || x.place, sub: x => [x.year, x.place].filter(Boolean).join(' · '), blank: () => ({ year: '', title: '', place: '' }), addLabel: 'Bæta við námi',
+        fields: p => [text(p + '.year', 'Ár', { placeholder: '2024–' }), text(p + '.title', 'Nám', { placeholder: 'Sviðshöfundabraut, BA' }), text(p + '.place', 'Skóli', { placeholder: 'Listaháskóli Íslands' })],
+      })),
+      group('Verk og reynsla',
+        toggle('cv.works', 'Taka verkin af vefnum með', { hint: 'Öll verkin úr „Verk“ birtast, nýjust efst. Falin verk eru ekki með.' }),
+        text('cv.worksHeading', 'Fyrirsögn', { placeholder: 'Verk og reynsla' }),
+        h('p', { class: 'hint', style: { margin: '10px 0 6px' } }, 'Önnur reynsla sem á ekki heima á vefnum (vinna, námskeið, aðstoð …) raðast inn eftir árum:'),
+        list('cv.extra', {
+          title: x => x.title, sub: x => [x.year, x.role].filter(Boolean).join(' · '), blank: () => ({ year: '', title: '', role: '', place: '' }), addLabel: 'Bæta við reynslu',
+          fields: p => [text(p + '.year', 'Ár'), text(p + '.title', 'Heiti'), text(p + '.role', 'Hlutverk'), text(p + '.place', 'Staður')],
+        })),
+      group('Hæfni', list('cv.skills', {
+        title: x => x.text, blank: () => ({ text: '' }), addLabel: 'Bæta við',
+        fields: p => [text(p + '.text', 'Hæfni', { placeholder: 'Handritaskrif' })],
+      })),
+      group('Tungumál', list('cv.languages', {
+        title: x => x.name, sub: x => x.level, blank: () => ({ name: '', level: '' }), addLabel: 'Bæta við tungumáli',
+        fields: p => [text(p + '.name', 'Tungumál'), text(p + '.level', 'Kunnátta', { placeholder: 'Móðurmál / Mjög góð / Góð' })],
+      })),
+      group('Annað',
+        area('cv.other', 'Annað (valfrjálst)', { rows: 3, hint: 'Ökuréttindi, viðurkenningar, meðmælendur „gefnir upp ef óskað er“ …' }),
+        toggle('cv.quotes', 'Sýna tvær umsagnir neðst', { hint: 'Fyrstu tvær úr „Umsagnir“.' })),
+      group('Google-skjalið (eldri leið)',
+        flag('about.cv', 'Sýna líka hnapp sem sækir Google-skjalið „Ferilskrá — Tinna Tynes“', { hint: 'Ef þú vilt frekar skrifa ferilskrána sjálf í Google Docs: hnappurinn sækir nýjustu útgáfuna sem PDF. Þarf Google-tenginguna.' }),
+        text('about.cvLabel', 'Texti á þeim hnappi', { placeholder: 'Ferilskrá' })),
+    ];
+  }
+  function previewFolio(id) { CV_ON = false; PROG_V = null; FOLIO_M = id; previewReady = false; frame().src = '../mappa/?preview&m=' + encodeURIComponent(id); }
   const folioId = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
   let OPENS = null;
   function opensOf(id) { return OPENS && OPENS.m ? OPENS.m[id] || null : null; }
@@ -938,7 +979,7 @@
             area(p + '.bio', 'Um mig (valfrjálst)', { rows: 4, shared: true, hint: 'Autt = inngangurinn og fyrsta efnisgreinin úr Um mig. Skrifaðu annað hér ef þessi umsókn þarf aðra kynningu.' }),
             toggle(p + '.about', 'Sýna „Um mig“'),
             toggle(p + '.cv', 'Hnappur fyrir ferilskrána', { hint: 'Ef ferilskráin er á í Um mig og Google-tengingin komin.' }),
-            toggle(p + '.kit', 'Hlekkur á kynningarblaðið (PDF)'),
+            toggle(p + '.kit', 'Hlekkur á ferilskrána'),
             choice(p + '.lang', 'Tungumál', [['is', 'Íslenska'], ['en', 'Enska']], { hint: 'Á ensku notar mappan ensku textana úr síðunni (þar sem þeir eru til).' }),
             text(p + '.until', 'Opin til (valfrjálst)', { type: 'date', hint: 'Eftir þennan dag segir mappan að hún sé lokuð.' }),
             toggle(p + '.on', 'Opin'),
@@ -977,7 +1018,7 @@
           j.days.map(([d, n]) => h('i', { style: { height: Math.max(2, n / max * 100) + '%' }, title: fmt(d) + ' — ' + n }))),
         h('div', { class: 'stats__axis mono' }, h('span', {}, fmt(j.days[0][0])), h('span', {}, 'í dag')));
       const table = (title, rows, name) => rows.length ? group(title, h('div', { class: 'stats__rows' }, rows.map(([k, n]) => h('div', {}, h('span', {}, name ? name(k) : k), h('b', { class: 'mono' }, String(n)))))) : null;
-      const pageName = p => p.indexOf('/mappa/') === 0 ? 'Mappa · ' + (((DRAFT.folios || []).find(f => f.id === p.slice(7)) || {}).title || p.slice(7)) : p === '/' ? 'Forsíðan' : p === '/jol' ? 'Jólakveðjan' : p.indexOf('/leikskra/') === 0 ? 'Leikskrá · ' + p.slice(10) : p === '/kynning' ? 'Kynning (PDF)' : p;
+      const pageName = p => p.indexOf('/mappa/') === 0 ? 'Mappa · ' + (((DRAFT.folios || []).find(f => f.id === p.slice(7)) || {}).title || p.slice(7)) : p === '/' ? 'Forsíðan' : p === '/jol' ? 'Jólakveðjan' : p.indexOf('/leikskra/') === 0 ? 'Leikskrá · ' + p.slice(10) : p === '/kynning' || p === '/ferilskra' ? 'Ferilskrá' : p;
       [table('Síður', j.pages, pageName), table('Komu frá', j.refs),
        group('Tæki & mál', h('div', { class: 'stats__rows' },
          h('div', {}, h('span', {}, 'Sími'), h('b', { class: 'mono' }, String(j.dev['sími'] || 0))), h('div', {}, h('span', {}, 'Tölva'), h('b', { class: 'mono' }, String(j.dev['tölva'] || 0))),
@@ -1052,7 +1093,7 @@
     { id: 'hero', label: 'Forsíða', focus: 'hero' }, { id: 'about', label: 'Um mig', focus: 'about' }, { id: 'work', label: 'Verk', focus: 'work' }, { id: 'reviews', label: 'Umsagnir', focus: 'reviews' },
     { id: 'gallery', label: 'Myndir', focus: 'gallery' }, { id: 'quote', label: 'Tilvitnun', focus: 'quote' }, { id: 'contact', label: 'Samband', focus: 'contact' },
     { id: 'google', label: 'Google', focus: 'booking' },
-    { id: 'chapters', label: 'Nýir kaflar' }, { id: 'folios', label: 'Möppur' },
+    { id: 'chapters', label: 'Nýir kaflar' }, { id: 'cv', label: 'Ferilskrá' }, { id: 'folios', label: 'Möppur' },
     null, { id: 'order', label: 'Röð kafla' }, { id: 'look', label: 'Útlit' }, { id: 'meta', label: 'Leit & deiling' }, { id: 'stats', label: 'Tölfræði' }, { id: 'history', label: 'Saga' }, { id: 'account', label: 'Aðgangur' },
   ];
   const TABS_BY = Object.fromEntries(TABS.filter(Boolean).map(t => [t.id, t]));

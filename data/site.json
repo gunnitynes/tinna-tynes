@@ -286,5 +286,49 @@
     "intro": "",
     "items": [],
     "heading_en": "Reviews"
+  },
+  "cv": {
+    "education": [
+      {
+        "year": "2024–",
+        "title": "Sviðshöfundabraut, BA (í námi)",
+        "title_en": "Theatre making, BA (in progress)",
+        "place": "Listaháskóli Íslands",
+        "place_en": "Iceland University of the Arts"
+      }
+    ],
+    "skills": [
+      {
+        "text": "Handritaskrif",
+        "text_en": "Playwriting"
+      },
+      {
+        "text": "Leikstjórn",
+        "text_en": "Directing"
+      },
+      {
+        "text": "Aðstoðarleikstjórn",
+        "text_en": "Assistant directing"
+      },
+      {
+        "text": "Búningagerð",
+        "text_en": "Costume making"
+      }
+    ],
+    "languages": [
+      {
+        "name": "Íslenska",
+        "name_en": "Icelandic",
+        "level": "",
+        "level_en": ""
+      },
+      {
+        "name": "Enska",
+        "name_en": "English",
+        "level": "",
+        "level_en": ""
+      }
+    ],
+    "extra": []
   }
 }

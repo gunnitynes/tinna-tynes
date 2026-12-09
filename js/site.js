@@ -294,7 +294,7 @@
           <div class="about__body" data-fade>${paras(a.body)}</div>
           ${facts ? `<ul class="facts" data-stagger>${facts}</ul>` : ''}
         </div>
-        ${(a.cv !== false && scriptUrl(DATA)) || a.kit !== false ? `<div class="about__cv" data-fade>${a.cv !== false && scriptUrl(DATA) ? `<button type="button" class="pill cvbtn" data-cv><span>${esc(a.cvLabel || T('Ferilskrá', 'CV'))}</span><i class="mono">PDF ↓</i></button>` : ''}${a.kit !== false ? `<a class="pill cvbtn" href="kynning/${LANG === 'en' ? '?lang=en' : ''}"><span>${esc(a.kitLabel || T('Kynning', 'Press kit'))}</span><i class="mono">A4 ↗</i></a>` : ''}</div>` : ''}
+        ${(a.cv === true && scriptUrl(DATA)) || a.kit !== false ? `<div class="about__cv" data-fade>${a.kit !== false ? `<a class="pill cvbtn" href="ferilskra/${LANG === 'en' ? '?lang=en' : ''}"><span>${esc(a.kitLabel || T('Ferilskrá', 'CV'))}</span><i class="mono">A4 ↗</i></a>` : ''}${a.cv === true && scriptUrl(DATA) ? `<button type="button" class="pill cvbtn" data-cv><span>${esc(a.cvLabel || T('Ferilskrá', 'CV'))}</span><i class="mono">PDF ↓</i></button>` : ''}</div>` : ''}
       </section>`;
     },
     work(w, d) {
