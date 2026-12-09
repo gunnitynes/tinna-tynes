@@ -6,12 +6,12 @@
               links, notes and colours; each picture's colours are read and the board's own palette
               is drawn from all of them.
    Dagbók     the process diary, one page a day, per work (or for nothing in particular). */
-import { $, $$, h, fill, when, dialog, grow, today, dayName, L, EN, LANG } from './ui.js?v=20261209l';
-import { items, media, uid } from './store.js?v=20261209l';
-import * as M from './media.js?v=20261209l';
-import { drawQuestion, transcribe, hasKey, pictureQuestions } from './ask.js?v=20261209l';
+import { $, $$, h, fill, when, dialog, grow, today, dayName, dateLong, L, EN, LANG } from './ui.js?v=20261209m';
+import { items, media, uid } from './store.js?v=20261209m';
+import * as M from './media.js?v=20261209m';
+import { drawQuestion, transcribe, hasKey, pictureQuestions } from './ask.js?v=20261209m';
 
-export const ROOMS = EN ? { handrit: 'Script', hugmyndir: 'Ideas', utlit: 'Looks', dagbok: 'Diary' } : { handrit: 'Handrit', hugmyndir: 'Hugmyndir', utlit: L('Útlit', 'Looks'), dagbok: L('Dagbók', 'Diary') };
+export const ROOMS = EN ? { handrit: 'Script', hugmyndir: 'Ideas', utlit: 'Looks', dagbok: 'Diary', umsoknir: 'Submissions' } : { handrit: 'Handrit', hugmyndir: 'Hugmyndir', utlit: 'Útlit', dagbok: 'Dagbók', umsoknir: 'Umsóknir' };
 // what a board is about is kept in Icelandic (so it is the same on every computer) and shown in her language
 const KINDS = ['Leikmynd', 'Búningar', 'Ljós', 'Hljóð', 'Leikmunir', 'Annað'];
 const KL = k => EN ? ({ Leikmynd: 'Set', Búningar: 'Costumes', Ljós: 'Light', Hljóð: 'Sound', Leikmunir: 'Props', Annað: 'Other' })[k] || k : k;
@@ -21,7 +21,7 @@ const tagsOf = t => [...String(t || '').matchAll(TAG)].map(m => m[2].toLocaleLow
 /** ctx: { works(): [{id,title}], openWork(id), changed(), forget(id, mediaIds) } */
 export function createRooms(ctx) {
   let room = 'handrit', IT = [];
-  const S = { f: 'all', q: '', board: null, dwork: '' };   // what each room is looking at
+  const S = { f: 'all', q: '', board: null, dwork: '', sf: 'all' };   // what each room is looking at
   const timers = new Map();
 
   const load = async () => { IT = await items.all(); };
@@ -139,7 +139,7 @@ export function createRooms(ctx) {
       pics, audio, t,
       it.audio && !(it.text || '').trim() && hasKey() ? h('button', { class: 'bs-link', type: 'button', onclick: async e => {
         e.target.textContent = L('Skrifa upp…', 'Writing out…');
-        try { const m = await import('./store.js?v=20261209l').then(s => s.media.get(it.audio)); it.text = await transcribe(m.blob); t.value = it.text; t.dispatchEvent(new Event('input')); put(it); }
+        try { const m = await import('./store.js?v=20261209m').then(s => s.media.get(it.audio)); it.text = await transcribe(m.blob); t.value = it.text; t.dispatchEvent(new Event('input')); put(it); }
         catch (err) { alert(err.message); } e.target.remove();
       } }, L('Skrifa upptökuna upp', 'Write out the recording')) : null,
       h('footer', {},
@@ -333,7 +333,7 @@ export function createRooms(ctx) {
   function binBlock(bin, onBack) {
     if (!bin.length) return null;
     return h('details', { class: 'bs-bin' }, h('summary', { class: 'mono' }, L(`Ruslafata (${bin.length})`, `Bin (${bin.length})`)),
-      ...bin.map(b => h('div', { class: 'bs-bin__row' }, h('span', {}, b.title || (b.text || '').slice(0, 40) || dayName(b.day || today())),
+      ...bin.map(b => h('div', { class: 'bs-bin__row' }, h('span', {}, b.title || b.to || (b.text || '').slice(0, 40) || dayName(b.day || today())),
         h('button', { class: 'bs-link', type: 'button', onclick: () => { b.trashed = false; put(b); onBack && onBack(b); renderRoom(); } }, L('Sækja', 'Restore')),
         h('button', { class: 'bs-link is-bad', type: 'button', onclick: () => destroy(b, renderRoom) }, L('Eyða alveg', 'Delete forever')))));
   }
@@ -356,6 +356,7 @@ export function createRooms(ctx) {
         h('p', { class: 'bs-hint' }, L('Skrifaðu #orð í hugmynd til að merkja hana.', 'Write #word in an idea to tag it.')));
     }
     if (room === 'utlit') fill(box, ...boardSide());
+    if (room === 'umsoknir') fill(box, ...subSide());
     if (room === 'dagbok') {
       const days = live('diary');
       const row = (w, label) => h('button', { class: 'bs-filter' + ((S.dwork || '') === w ? ' is-on' : ''), type: 'button', onclick: () => { S.dwork = w; renderRoom(); } }, h('span', {}, label), h('small', { class: 'mono' }, String(days.filter(d => (d.work || '') === w).length)));
@@ -364,8 +365,97 @@ export function createRooms(ctx) {
     }
   }
 
+  /* ═════════ Umsóknir: where the work is sent, the grants, and when they are due ═════════
+     { kind:'sub', type, to, work, what, deadline, sent, answerBy, status, amount, link, note }
+     type and status are kept in Icelandic, shown in her language */
+  const SUB_TYPES = ['Leikhús', 'Keppni', 'Styrkur', 'Hátíð', 'Annað'];
+  const ST = ['Hugmynd', 'Í vinnslu', 'Send', 'Já', 'Biðlisti', 'Nei'];
+  const TL = k => EN ? ({ Leikhús: 'Theatre', Keppni: 'Competition', Styrkur: 'Grant', Hátíð: 'Festival', Annað: 'Other', Hugmynd: 'Idea', 'Í vinnslu': 'Working on it', Send: 'Sent', Já: 'Yes', Biðlisti: 'Waiting list', Nei: 'No' })[k] || k : k;
+  const dayDiff = d => Math.round((new Date(d + 'T12:00') - new Date(today() + 'T12:00')) / 864e5);
+  const notSent = x => ['Hugmynd', 'Í vinnslu'].includes(x.status || 'Hugmynd');
+  const dueText = n => n < 0 ? L(`fresturinn rann út fyrir ${-n} ${-n === 1 ? 'degi' : 'dögum'}`, `deadline passed ${-n} ${-n === 1 ? 'day' : 'days'} ago`) : n === 0 ? L('skilafrestur í dag', 'due today') : n === 1 ? L('skilafrestur á morgun', 'due tomorrow') : L(`eftir ${n} daga`, `in ${n} days`);
+  const fmtDay = d => d ? dateLong(new Date(d + 'T12:00')) : '';
+  function ics(x) {
+    // a calendar file for her own calendar, with reminders a week and a day before
+    const d = x.deadline.replace(/-/g, ''), e = new Date(new Date(x.deadline + 'T12:00').getTime() + 864e5).toISOString().slice(0, 10).replace(/-/g, '');
+    const t = s => String(s || '').replace(/([,;\\])/g, '\\$1').replace(/\n/g, '\\n');
+    const what = L('Skilafrestur: ', 'Deadline: ') + (x.to || '') + (x.what ? ' — ' + x.what : '');
+    const alarm = tr => ['BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + t(what), 'TRIGGER:' + tr, 'END:VALARM'];
+    return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Baksvids//IS', 'BEGIN:VEVENT', 'UID:' + x.id + '@baksvid', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z',
+      'DTSTART;VALUE=DATE:' + d, 'DTEND;VALUE=DATE:' + e, 'SUMMARY:' + t(what), 'DESCRIPTION:' + t([x.note, x.link].filter(Boolean).join('\n')), ...(x.link ? ['URL:' + x.link] : []),
+      ...alarm('-P7D'), ...alarm('-P1D'), 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  }
+  function subDlg(x) {
+    const isNew = !IT.includes(x);
+    const f = (k, label, type = 'text', o = {}) => h('label', { class: 'bs-f' + (o.half ? ' bs-f--half' : '') }, h('span', {}, label),
+      o.area ? grow(h('textarea', { rows: 3, spellcheck: 'true', lang: LANG, oninput: e => { x[k] = e.target.value; } }, x[k] || ''))
+        : h('input', { type, value: x[k] || '', placeholder: o.ph || '', oninput: e => { x[k] = e.target.value; } }));
+    const sel = (k, list, label) => h('label', { class: 'bs-f bs-f--half' }, h('span', {}, label), h('select', { class: 'bs-sel', onchange: e => { x[k] = e.target.value; if (k === 'status' && e.target.value === 'Send' && !x.sent) { x.sent = today(); } } }, ...list.map(v => h('option', { value: v, selected: v === x[k] }, TL(v)))));
+    const d = dialog(isNew ? L('Ný umsókn', 'New submission') : (x.to || L('Umsókn', 'Submission')), [
+      f('to', L('Hvert', 'Where to'), 'text', { ph: L('t.d. Þjóðleikhúsið, Leiklistarráð, Grímuhátíðin …', 'e.g. a theatre, a fund, a festival …') }),
+      h('div', { class: 'bs-f2' }, sel('type', SUB_TYPES, L('Hvers konar', 'Kind')), sel('status', ST, L('Staða', 'Status'))),
+      h('label', { class: 'bs-f' }, h('span', {}, L('Verk', 'Work')), workSelect(x.work, v => { x.work = v; })),
+      f('what', L('Hvað er sent', 'What is sent'), 'text', { ph: L('t.d. handrit + ferilskrá, umsókn um ritlaun …', 'e.g. script + CV, application for a writing grant …') }),
+      h('div', { class: 'bs-f2' }, f('deadline', L('Skilafrestur', 'Deadline'), 'date', { half: true }), f('sent', L('Sent', 'Sent'), 'date', { half: true })),
+      h('div', { class: 'bs-f2' }, f('answerBy', L('Svar væntanlegt', 'Answer expected'), 'date', { half: true }), f('amount', L('Upphæð (styrkir)', 'Amount (grants)'), 'text', { half: true, ph: L('t.d. 500.000 kr.', 'e.g. £2,000') })),
+      f('link', L('Hlekkur', 'Link'), 'url', { ph: 'https://' }),
+      f('note', L('Athugasemd', 'Note'), 'text', { area: true }),
+    ], [
+      !isNew ? h('button', { class: 'bs-link is-bad', type: 'button', onclick: () => { if (!confirm(L('Setja í ruslafötuna?', 'Put in the bin?'))) return; x.trashed = true; put(x); d.close(); renderRoom(); } }, L('Henda', 'Throw away')) : null,
+      h('button', { class: 'bs-btn is-main', type: 'button', onclick: async () => { if (!String(x.to || '').trim()) return alert(L('Skrifaðu hvert umsóknin fer.', 'Write where it goes.')); await put(x, { quiet: true }); d.close(); renderRoom(); } }, L('Vista', 'Save')),
+    ].filter(Boolean));
+    d.querySelector('input').focus();
+  }
+  function renderSubs() {
+    const all = live('sub').filter(x => S.sf === 'all' || !S.sf || (S.sf === 'grants' ? x.type === 'Styrkur' : S.sf === 'w:' ? false : S.sf.startsWith('w:') ? x.work === S.sf.slice(2) : true));
+    const coming = all.filter(notSent).sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999'));
+    const waiting = all.filter(x => x.status === 'Send').sort((a, b) => (a.answerBy || '9999').localeCompare(b.answerBy || '9999'));
+    const answered = all.filter(x => ['Já', 'Nei', 'Biðlisti'].includes(x.status)).sort((a, b) => (b.updated || 0) - (a.updated || 0));
+    const card = x => {
+      const n = x.deadline ? dayDiff(x.deadline) : null, wait = x.status === 'Send' && x.answerBy ? dayDiff(x.answerBy) : null;
+      const urgent = notSent(x) && n != null && n <= 7;
+      const w = x.work && title(x.work);
+      return h('article', { class: 'bs-sub' + (urgent ? ' is-urgent' : '') + ' is-' + (x.status || 'Hugmynd').replace(/\s/g, '').toLowerCase() },
+        h('button', { class: 'bs-sub__main', type: 'button', onclick: () => subDlg(x) },
+          h('span', { class: 'bs-sub__type mono' }, TL(x.type || 'Annað') + (w ? ' · ' + w : '')),
+          h('b', {}, x.to || '—'),
+          x.what ? h('span', { class: 'bs-sub__what' }, x.what) : null,
+          h('span', { class: 'bs-sub__meta mono' }, [
+            notSent(x) && x.deadline ? fmtDay(x.deadline) + ' — ' + dueText(n) : null,
+            x.status === 'Send' ? L('Sent ', 'Sent ') + fmtDay(x.sent) + (x.answerBy ? (wait < 0 ? L(' · svar átti að koma ', ' · answer was due ') : L(' · svar um ', ' · answer around ')) + fmtDay(x.answerBy) : '') : null,
+            ['Já', 'Nei', 'Biðlisti'].includes(x.status) ? TL(x.status) + (x.amount ? ' · ' + x.amount : '') : null].filter(Boolean).join(' '))),
+        h('div', { class: 'bs-sub__acts' },
+          notSent(x) && x.deadline ? h('button', { class: 'bs-link', type: 'button', title: L('Sækir dagatalsskrá með áminningu viku og degi fyrir', 'Downloads a calendar file with a reminder a week and a day before'), onclick: () => { const u = URL.createObjectURL(new Blob([ics(x)], { type: 'text/calendar' })); const a = h('a', { href: u, download: (x.to || 'umsokn').replace(/[\\/:*?"<>|]+/g, '') + '.ics' }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); } }, L('Í dagatalið', 'To my calendar')) : null,
+          notSent(x) ? h('button', { class: 'bs-link', type: 'button', onclick: () => { x.status = 'Send'; x.sent = x.sent || today(); put(x); renderRoom(); } }, L('Merkja sem sent', 'Mark as sent')) : null,
+          x.status === 'Send' ? h('span', { class: 'bs-sub__ans' }, L('Svar: ', 'Answer: '), ...['Já', 'Biðlisti', 'Nei'].map(v => h('button', { class: 'bs-link', type: 'button', onclick: () => { x.status = v; x.answered = today(); put(x); renderRoom(); } }, TL(v)))) : null,
+          x.link ? h('a', { class: 'bs-link', href: x.link, target: '_blank', rel: 'noopener noreferrer' }, L('Opna', 'Open')) : null));
+    };
+    const col = (t, list, hint) => h('section', { class: 'bs-subs__col' }, h('h3', { class: 'mono' }, t, h('small', {}, ' ' + list.length)), ...(list.length ? list.map(card) : [h('p', { class: 'bs-hint' }, hint)]));
+    fill($('#bsRoom'), h('div', { class: 'bs-subs' },
+      h('div', { class: 'bs-cards__head' },
+        h('p', { class: 'bs-hint' }, L('Hvert verkin fara og styrkirnir sem sótt er um: skilafrestir, hvað var sent, hvenær svar kemur. Fresturinn sést á hnappnum vinstra megin viku áður.', 'Where the work goes and the grants you apply for: deadlines, what was sent, when an answer is due. A deadline shows on the button on the left a week before.')),
+        h('button', { class: 'bs-btn is-main', type: 'button', onclick: () => subDlg({ id: uid(), kind: 'sub', type: 'Leikhús', status: 'Hugmynd', work: S.sf && S.sf.startsWith('w:') ? S.sf.slice(2) : (ctx.current() || null), created: Date.now() }) }, L('+ Ný umsókn', '+ New submission'))),
+      h('div', { class: 'bs-subs__cols' },
+        col(L('Framundan', 'Coming up'), coming, L('Ekkert framundan. Skrifaðu niður næsta frest um leið og þú heyrir af honum.', 'Nothing coming up. Write down the next deadline as soon as you hear of it.')),
+        col(L('Sent, bíður svars', 'Sent, waiting'), waiting, L('Ekkert sem bíður.', 'Nothing waiting.')),
+        col(L('Svör', 'Answers'), answered, L('Engin svör enn.', 'No answers yet.')))));
+  }
+  function subSide() {
+    const all = live('sub'), f = (key, label, n) => h('button', { class: 'bs-filter' + ((S.sf || 'all') === key ? ' is-on' : ''), type: 'button', onclick: () => { S.sf = key; renderRoom(); } }, h('span', {}, label), h('small', { class: 'mono' }, String(n)));
+    const year = String(new Date().getFullYear()), sentYear = all.filter(x => (x.sent || '').startsWith(year)), yes = sentYear.filter(x => x.status === 'Já');
+    const works = ctx.works().map(w => [w, all.filter(x => x.work === w.id).length]).filter(([, n]) => n);
+    return [
+      h('div', { class: 'bs-filters' }, f('all', L('Allt', 'All'), all.length), f('grants', L('Styrkir', 'Grants'), all.filter(x => x.type === 'Styrkur').length)),
+      works.length ? h('h2', { class: 'mono' }, L('Eftir verkum', 'By work')) : null,
+      works.length ? h('div', { class: 'bs-filters' }, ...works.map(([w, n]) => f('w:' + w.id, w.title || L('Án titils', 'Untitled'), n))) : null,
+      h('p', { class: 'bs-hint' }, L(`Árið ${year}: ${sentYear.length} send, ${yes.length} já.`, `${year}: ${sentYear.length} sent, ${yes.length} yes.`)),
+      binBlock(IT.filter(i => i.kind === 'sub' && i.trashed)),
+    ];
+  }
+
   function renderRoom() {
     renderSide();
+    if (room === 'umsoknir') renderSubs();
     if (room === 'hugmyndir') {
       fill($('#bsRoom'), h('div', { class: 'bs-ideasroom' }, capture(), h('p', { class: 'mono bs-ideas__head', id: 'bsIdeasHead' }), h('div', { class: 'bs-ideas', id: 'bsIdeas' })));
       renderIdeas();
@@ -390,6 +480,8 @@ export function createRooms(ctx) {
       if (d) { d.text = (d.text || '').replace(/\s+$/, '') + (d.text ? '\n\n' : '') + text; await put(d, { quiet: true }); }
       else await put({ id: uid(), kind: 'diary', work: work || null, day: today(), text, media: [], created: Date.now() }, { quiet: true });
     },
+    /** what is due within a week and not yet sent (for the badge on the room button) */
+    async dueSoon() { const all = (await items.all('sub')).filter(x => !x.trashed && notSent(x) && x.deadline); return all.map(x => ({ to: x.to, days: dayDiff(x.deadline) })).filter(x => x.days <= 7).sort((a, b) => a.days - b.days); },
     /** open this board when Útlit is shown next */
     pickBoard(id) { S.board = id; },
     /** a question from the dramaturg, kept as an idea for its work */

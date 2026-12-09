@@ -4,19 +4,19 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261209l';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261209l';
-import { createEditor, LABEL } from './editor.js?v=20261209l';
-import * as realDrive from './drive.js?v=20261209l';
+import * as F from './fountain.js?v=20261209m';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261209m';
+import { createEditor, LABEL } from './editor.js?v=20261209m';
+import * as realDrive from './drive.js?v=20261209m';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261209l';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong } from './ui.js?v=20261209l';
-import { items, media } from './store.js?v=20261209l';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261209l';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261209l';
-import { renderTranslation } from './translation.js?v=20261209l';
-import { createStage, renderMap, sidesHTML, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS } from './production.js?v=20261209l';
+import { createSync } from './sync.js?v=20261209m';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong } from './ui.js?v=20261209m';
+import { items, media } from './store.js?v=20261209m';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261209m';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261209m';
+import { renderTranslation } from './translation.js?v=20261209m';
+import { createStage, renderMap, sidesHTML, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS } from './production.js?v=20261209m';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : (Math.round(p * 10) / 10).toLocaleString(LOC) + L(' bls', ' pp');
@@ -732,7 +732,7 @@ async function boot() {
   ROOMSX = createRooms({
     works: () => ALL.filter(s => !s.trashed).map(s => ({ id: s.id, title: s.id === SC?.id ? SC.title : s.title })),
     current: () => SC && SC.id,
-    changed: () => changed(),
+    changed: () => { changed(); if (ROOMSX && ROOMSX.room === 'umsoknir') ROOMSX.dueSoon().then(d => { const b = $('.bs-rooms [data-room="umsoknir"]'); b.dataset.due = d.length ? String(d.length) : ''; }); },
     forget: (id, gone) => { if (SYNC) { SYNC.forgetItem(id, gone); changed(500); } },
   });
   ASK = createAsk({
@@ -758,6 +758,15 @@ async function boot() {
   $('#bsAskBtn').addEventListener('click', () => ASK.toggle());
   $$('.bs-rooms [data-room]').forEach(b => b.addEventListener('click', () => { setRoom(b.dataset.room); if (NARROW.matches) drawer(false); }));
   setupDrive();
+  // a deadline within a week, not yet sent: a mark on the room button, and a word in the corner once a day
+  const due = async () => {
+    const d = await ROOMSX.dueSoon(), b = $('.bs-rooms [data-room="umsoknir"]');
+    b.dataset.due = d.length ? String(d.length) : '';
+    b.title = d.map(x => `${x.to}: ${x.days < 0 ? L('fresturinn liðinn', 'deadline passed') : x.days === 0 ? L('í dag', 'today') : x.days === 1 ? L('á morgun', 'tomorrow') : L(`eftir ${x.days} daga`, `in ${x.days} days`)}`).join('\n');
+    return d;
+  };
+  due().then(d => { const k = 'bs.dueTold'; if (d.length && localStorage.getItem(k) !== new Date().toDateString()) { localStorage.setItem(k, new Date().toDateString()); setTimeout(() => status(L('Skilafrestur: ', 'Deadline: ') + d[0].to + ' — ' + (d[0].days <= 0 ? L('í dag', 'today') : d[0].days === 1 ? L('á morgun', 'tomorrow') : L(`eftir ${d[0].days} daga`, `in ${d[0].days} days`)), 'is-due'), 1500); } }).catch(() => { });
+  setInterval(() => due().catch(() => { }), 10 * 60e3);
   ALL = await scripts.all();
   if (!ALL.length) await newScript(EN ? DEMO_EN : DEMO, { title: L('Prufa — svona virkar þetta', 'Try me — this is how it works') });
   else await open((ALL.find(s => s.id === prefs.last && !s.trashed) || ALL.find(s => !s.trashed) || ALL[0]).id);
