@@ -48,6 +48,9 @@ export const versions = {
   of: id => tx('versions', 'readonly', s => req(s.index('script').getAll(id))).then(a => a.sort((x, y) => y.at - x.at)),
   add: v => tx('versions', 'readwrite', s => req(s.put({ id: uid(), at: Date.now(), ...v }))),
   get: id => tx('versions', 'readonly', s => req(s.get(id))),
+  all: () => tx('versions', 'readonly', s => req(s.getAll())),
+  /** one that came from Drive, kept with its own id */
+  put: v => tx('versions', 'readwrite', s => req(s.put(v))),
 };
 
 /** ask the browser not to clear this when the disk runs low */

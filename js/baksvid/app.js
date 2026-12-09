@@ -5,6 +5,10 @@
 import * as F from './fountain.js';
 import { scripts, versions, persist, dump, restore, uid } from './store.js';
 import { createEditor, LABEL } from './editor.js';
+import * as realDrive from './drive.js';
+// on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
+const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
+import { createSync } from './sync.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -86,7 +90,7 @@ async function save() {
     SC._dayCopy = new Date().toDateString();
   }
   const { _before, ...keep } = SC;
-  try { await scripts.put(keep); status('Vistað', 'is-ok'); }
+  try { await scripts.put(keep); status('Vistað', 'is-ok'); if (SYNC && drive.signedIn()) SYNC.soon(); }
   catch (e) { status('Tókst ekki að vista!', 'is-bad'); console.error(e); }
   renderList();
 }
@@ -126,7 +130,7 @@ function renderList() {
         h('button', { class: 'bs-link', type: 'button', onclick: async () => { s.trashed = false; await scripts.put(s); ALL = await scripts.all(); renderList(); } }, 'Sækja'),
         h('button', { class: 'bs-link is-bad', type: 'button', onclick: async () => {
           if (!confirm(`Eyða „${s.title}“ fyrir fullt og allt, með öllum vistuðum útgáfum? Það er ekki hægt að afturkalla.`)) return;
-          await scripts.destroy(s.id); ALL = await scripts.all(); renderList();
+          await scripts.destroy(s.id); if (SYNC) { SYNC.forget(s.id); if (drive.signedIn()) SYNC.soon(500); } ALL = await scripts.all(); renderList();
         } }, 'Eyða alveg')))) : null].filter(Boolean));
 }
 function renderOutline() {
@@ -363,6 +367,15 @@ function moreMenu(btn) {
     item('Sækja sem .fountain', () => download(fileName('.fountain'), F.toFountain(SC.text, { ...(SC.meta || {}), title: SC.meta?.title || SC.title })), 'opnast í Highland, Final Draft …'),
     item('Opna .fountain-skrá…', () => $('#bsFile').click(), 'verður nýtt verk'),
     h('hr'),
+    ...(SYNC ? [
+      drive.signedIn() || localStorage.getItem('bs.driveOn')
+        ? item('Opna möppuna í Google Drive', () => { const r = SYNC.book().root; r ? window.open(drive.folderUrl(r), '_blank', 'noopener') : connect(); }, 'Baksviðs-mappan þín')
+        : item('Tengja Google Drive', connect, 'allt geymt líka í Drive-inu þínu'),
+      localStorage.getItem('bs.driveOn') ? item('Aftengja Google Drive', () => {
+        if (!confirm('Aftengja Drive á þessari tölvu? Ekkert er tekið úr Drive og ekkert af þessari tölvu; það hættir bara að samstilla hér þar til þú tengir aftur.')) return;
+        drive.signOut(); localStorage.removeItem('bs.driveOn'); driveState('off');
+      }) : null,
+      h('hr')] : []),
     item('Taka afrit af öllu', async () => download('baksvid-afrit-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(await dump()), 'application/json'), 'ein skrá með öllum verkum og útgáfum'),
     item('Setja inn afrit…', () => $('#bsBackup').click()),
     h('hr'),
@@ -382,6 +395,62 @@ function moreMenu(btn) {
   document.body.append(m);
   addEventListener('pointerdown', out, true);
 }
+/* ── Google Drive: this computer writes, Drive keeps (drive.js, sync.js) ── */
+let SYNC = null, DSTATE = 'off';
+function driveState(st, err) {
+  DSTATE = st;
+  const b = $('#bsDrive'); if (!b) return;
+  const was = !!localStorage.getItem('bs.driveOn');
+  const last = SYNC && SYNC.book().last;
+  const T = {
+    off: ['Drive', 'Tengja Google Drive: allt geymt líka í Drive-inu þínu'],
+    auth: ['Drive · tengja', 'Tengingin rennur út eftir klukkutíma. Smelltu til að tengja aftur; á meðan er allt vistað hér.'],
+    busy: ['Drive …', 'Samstilli við Google Drive'],
+    ok: ['Í Drive', 'Allt komið í Drive' + (last ? ' — síðast kl. ' + new Date(last).toLocaleTimeString('is-IS', { hour: '2-digit', minute: '2-digit', hour12: false }) : '')],
+    error: ['Drive · villa', 'Tókst ekki að samstilla: ' + ((err && err.message) || 'óþekkt villa') + '. Allt er samt vistað á þessari tölvu.'],
+  }[st === 'off' && was ? 'auth' : st];
+  b.querySelector('.bs-drive__t').textContent = T[0]; b.title = T[1]; b.dataset.state = st === 'off' && was ? 'auth' : st;
+}
+async function connect() {
+  try {
+    await drive.signIn({ again: !!localStorage.getItem('bs.driveOn') });
+    localStorage.setItem('bs.driveOn', '1');
+    await SYNC.now();
+  } catch (e) { if (e && e.name !== 'AuthError') { driveState(drive.signedIn() ? 'error' : 'off', e); console.warn(e); } }
+}
+async function fromDrive(ids) {
+  ALL = await scripts.all(); renderList();
+  if (!SC || !ids.includes(SC.id)) return;
+  const fresh = await scripts.get(SC.id);
+  if (!fresh) return;
+  if (fresh.trashed) { const next = ALL.find(x => !x.trashed); return next ? open(next.id) : newScript(); }
+  if (dirty) return;   // her own typing is newer: it goes out on the next round
+  SC = { ...fresh, _before: SC._before, _dayCopy: SC._dayCopy };
+  ED.setQuietly(SC.text || '');
+  if ($('#bsTitle') !== document.activeElement) $('#bsTitle').value = SC.title || '';
+  refresh();
+}
+function setupDrive() {
+  if (!drive.configured()) return;
+  SYNC = createSync({
+    api: drive, store: { scripts, versions },
+    book: { get: () => { try { return JSON.parse(localStorage.getItem('bs.sync') || 'null'); } catch { return null; } }, set: b => localStorage.setItem('bs.sync', JSON.stringify(b)) },
+    onChange: ids => fromDrive(ids),
+    onState: (st, e) => { driveState(st, e); if (st === 'error') console.warn('Drive', e); },
+  });
+  const b = h('button', { class: 'bs-drive mono', id: 'bsDrive', type: 'button', onclick: () => drive.signedIn() ? SYNC.now().catch(() => { }) : connect() },
+    h('i', { 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 9.2 4.5 4.5 0 0 0 7 18z"/></svg>' }), h('span', { class: 'bs-drive__t' }, 'Drive'));
+  $('#bsVersions').before(b);
+  driveState('off');
+  drive.prepare();
+  // the rhythm: at the start, when she comes back to the window, and every minute while it is open
+  const tick = () => { if (drive.signedIn() && !document.hidden) SYNC.now().catch(() => { }); else if (localStorage.getItem('bs.driveOn') && !drive.signedIn()) driveState('auth'); };
+  if (drive.signedIn()) setTimeout(tick, 400);
+  addEventListener('focus', tick);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+  setInterval(tick, 60e3);
+}
+
 const NARROW = matchMedia('(max-width: 820px)');
 function applyPrefs() {
   document.body.dataset.font = prefs.font;
@@ -432,6 +501,7 @@ async function boot() {
     if (e.key === '?' && !e.target.closest('input, textarea, .cm-content, dialog')) helpDlg();
   });
 
+  setupDrive();
   ALL = await scripts.all();
   if (!ALL.length) await newScript(DEMO, { title: 'Prufa — svona virkar þetta' });
   else await open((ALL.find(s => s.id === prefs.last && !s.trashed) || ALL.find(s => !s.trashed) || ALL[0]).id);

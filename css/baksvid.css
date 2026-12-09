@@ -55,6 +55,15 @@ input, textarea { font: inherit; color: inherit; }
 .bs-icon:hover { background: var(--ink-3); color: var(--cream); }
 .bs-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 .bs-icon circle { fill: currentColor; stroke: none; }
+.bs-drive { display: inline-flex; align-items: center; gap: 6px; background: none; border: 1px solid var(--rule); border-radius: 999px; padding: 5px 11px 5px 9px; color: var(--dim); text-transform: uppercase; white-space: nowrap; }
+.bs-drive i { display: grid; }
+.bs-drive svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+.bs-drive:hover { color: var(--cream); border-color: var(--dim); }
+.bs-drive[data-state="ok"] { color: var(--cream); }
+.bs-drive[data-state="ok"] svg { fill: color-mix(in srgb, var(--cream) 25%, transparent); }
+.bs-drive[data-state="busy"] svg { animation: bs-pulse 1s ease-in-out infinite; }
+.bs-drive[data-state="auth"], .bs-drive[data-state="error"] { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
+@keyframes bs-pulse { 50% { opacity: .3; } }
 .bs-link { background: none; border: 0; padding: 0; color: var(--dim); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
 .bs-link:hover { color: var(--cream); }
 .bs-link.is-bad:hover { color: var(--accent); }
@@ -229,6 +238,8 @@ body.is-focus .bs-paper { box-shadow: none; }
   .bs-saved { display: none; }
   .bs-title { font-size: 16px; }
   #bsVersions, #bsFocus { display: none; }
+  .bs-drive__t { display: none; }
+  .bs-drive { padding: 6px 8px; }
   .bs-views button { padding: 5px 9px; font-size: 12px; }
   .bs-mark { display: none; }
   .bs-paper { width: 100%; margin: 0 0 30vh; border-radius: 0; box-shadow: none; }

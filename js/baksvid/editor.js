@@ -20,7 +20,8 @@ const [S, V, C, A, Q] = await Promise.all([
 ]);
 import { classify, prefixOf, nameOf, bare } from './fountain.js';
 
-const { EditorState, StateField, StateEffect, RangeSetBuilder, Prec, EditorSelection, Compartment } = S;
+const { EditorState, StateField, StateEffect, RangeSetBuilder, Prec, EditorSelection, Compartment, Annotation } = S;
+const fromDrive = Annotation.define();
 const { EditorView, Decoration, ViewPlugin, WidgetType, keymap, drawSelection, placeholder } = V;
 
 export const LABEL = { act: 'Þáttur', scene: 'Atriði', synopsis: 'Lýsing á atriði', character: 'Persóna', dialogue: 'Replika', paren: '(Innskot)', direction: 'Sviðslýsing', transition: 'Skipting', centered: 'Miðjað', lyric: 'Söngur', pagebreak: 'Síðuskil', note: 'Athugasemd', boneyard: 'Geymt', blank: 'Sviðslýsing' };
@@ -232,7 +233,7 @@ export function createEditor({ parent, doc = '', names = () => [], onChange = ()
         placeholder('Byrjaðu að skrifa. Enter fer í næstu línu eins og í handritaforritum, Tab skiptir um gerð línunnar.'),
         EditorView.contentAttributes.of({ spellcheck: 'true', lang: 'is', autocorrect: 'off', autocapitalize: 'sentences', 'aria-label': 'Handrit' }),
         EditorView.updateListener.of(u => {
-          if (u.docChanged) onChange(u.state.doc.toString(), u);
+          if (u.docChanged && !u.transactions.some(t => t.annotation(fromDrive))) onChange(u.state.doc.toString(), u);
           if (u.docChanged || u.selectionSet) onMove(currentType(u.state), u.state.doc.lineAt(u.state.selection.main.head).number, u);
         }),
   ];
@@ -243,6 +244,14 @@ export function createEditor({ parent, doc = '', names = () => [], onChange = ()
     /** another script: a fresh undo history, the cursor at the top */
     load: text => { view.setState(EditorState.create({ doc: text, extensions })); if (twOn) view.dispatch({ effects: tw.reconfigure(typewriterExt(true)) }); },
     replaceAll: text => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } }),
+    /** the same script, changed on another computer */
+    setQuietly: text => {
+      const old = view.state.doc.toString();
+      if (old === text) return;
+      let a = 0; while (a < old.length && a < text.length && old[a] === text[a]) a++;
+      let z = 0; while (z < old.length - a && z < text.length - a && old[old.length - 1 - z] === text[text.length - 1 - z]) z++;
+      view.dispatch({ changes: { from: a, to: old.length - z, insert: text.slice(a, text.length - z) }, annotations: [fromDrive.of(true), S.Transaction.addToHistory.of(false)] });
+    },
     goto: lineNo => {
       const l = view.state.doc.line(Math.min(Math.max(1, lineNo), view.state.doc.lines));
       view.dispatch({ selection: EditorSelection.cursor(l.to), effects: EditorView.scrollIntoView(l.from, { y: 'start', yMargin: 80 }) });
