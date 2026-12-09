@@ -1,0 +1,42 @@
+/* Baksviðs — the small things every room uses: making elements, dates, dialogs. */
+export const $ = (s, r = document) => r.querySelector(s);
+export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const h = (tag, attrs = {}, ...kids) => {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'html') el.innerHTML = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  el.append(...kids.flat().filter(x => x != null && x !== false));
+  return el;
+};
+export const fill = (box, ...kids) => box.replaceChildren(...kids.flat().filter(x => x != null && x !== false));
+export const when = t => {
+  const d = new Date(t), now = new Date(), day = 864e5;
+  const hm = d.toLocaleTimeString('is-IS', { hour: '2-digit', minute: '2-digit', hour12: false });
+  if (now - d < day && d.getDate() === now.getDate()) return 'í dag ' + hm;
+  if (now - d < 2 * day && new Date(now - day).getDate() === d.getDate()) return 'í gær ' + hm;
+  return d.toLocaleDateString('is-IS', { day: 'numeric', month: 'short', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' }) + ' ' + hm;
+};
+export const dayName = day => {
+  const d = new Date(day + 'T12:00'), today = new Date().toISOString().slice(0, 10);
+  if (day === today) return 'Í dag';
+  return d.toLocaleDateString('is-IS', { weekday: 'long', day: 'numeric', month: 'long', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }).replace(/^./, c => c.toUpperCase());
+};
+export const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+
+export function dialog(title, body, actions = [], cls = '') {
+  const d = h('dialog', { class: 'bs-dlg ' + cls },
+    h('header', {}, h('h2', {}, title), h('button', { class: 'bs-x', type: 'button', 'aria-label': 'Loka', onclick: () => d.close() }, '✕')),
+    h('div', { class: 'bs-dlg__body' }, body),
+    actions.length ? h('footer', {}, ...actions) : null);
+  d.addEventListener('close', () => d.remove());
+  d.addEventListener('click', e => { if (e.target === d) d.close(); });
+  document.body.append(d); d.showModal();
+  return d;
+}
+/** a textarea that grows with what is in it */
+export function grow(t) { const f = () => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; }; t.addEventListener('input', f); requestAnimationFrame(f); return t; }

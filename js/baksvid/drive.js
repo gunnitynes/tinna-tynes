@@ -5,7 +5,9 @@
    In her Drive:  Baksviðs/                      the folder
                     <Heiti>.baksvid.json         the work as the studio keeps it
                     <Heiti>.fountain             the same work, readable, for her and other software
-                    Útgáfur/<Heiti> — <útgáfa>.json   saved versions (written once, never changed) */
+                    Útgáfur/<Heiti> — <útgáfa>.json   saved versions (written once, never changed)
+                    Minnisbók/…json              ideas, boards, diary pages
+                    Myndir/…jpg / …webm          pictures and recordings */
 
 // the site's key with Google: public by design (it says which site is asking, not who she is)
 export const CLIENT_ID = '80111042367-eajfsve9ssban2e4n1ahsffe795u43es.apps.googleusercontent.com';
@@ -93,6 +95,15 @@ export async function write({ id, name, parent, mime = 'application/json', props
   const r = await call(`${UP}/files${id ? '/' + id : ''}?uploadType=multipart&fields=id,modifiedTime`, { method: id ? 'PATCH' : 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body: payload });
   return r.json();
 }
+/** a picture or recording: the file itself, so it opens in Drive like any other */
+export async function writeBlob({ id, name, parent, mime, props = {}, blob }) {
+  const meta = { name, mimeType: mime, appProperties: props, ...(id ? {} : { parents: [parent] }) };
+  const b = 'bs' + Math.random().toString(36).slice(2);
+  const payload = new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: ${mime}\r\n\r\n`, blob, `\r\n--${b}--`]);
+  const r = await call(`${UP}/files${id ? '/' + id : ''}?uploadType=multipart&fields=id`, { method: id ? 'PATCH' : 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body: payload });
+  return r.json();
+}
+export const readBlob = async id => (await call(`${API}/files/${id}?alt=media`)).blob();
 /** into Drive's bin (she can still get it back there for 30 days) */
 export const trash = id => call(`${API}/files/${id}?fields=id`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) });
 export const folderUrl = id => 'https://drive.google.com/drive/folders/' + id;

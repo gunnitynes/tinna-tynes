@@ -1,0 +1,392 @@
+/* Baksviðs — the rooms beside the script:
+   Hugmyndir  the idea box: a line, a photo, a voice memo, from the phone or the desk; tied to a work
+              or to nothing yet. #orð in the text become tags. The drawer (Skúffan) keeps what is not
+              ready to be thrown away.
+   Útlit      boards of looks — set, costume, light: pictures (dragged in, pasted, from the camera),
+              links, notes and colours; each picture's colours are read and the board's own palette
+              is drawn from all of them.
+   Dagbók     the process diary, one page a day, per work (or for nothing in particular). */
+import { $, $$, h, fill, when, dialog, grow, today, dayName } from './ui.js?v=20261209f';
+import { items, uid } from './store.js?v=20261209f';
+import * as M from './media.js?v=20261209f';
+import { drawQuestion, transcribe, hasKey } from './ask.js?v=20261209f';
+
+export const ROOMS = { handrit: 'Handrit', hugmyndir: 'Hugmyndir', utlit: 'Útlit', dagbok: 'Dagbók' };
+const KINDS = ['Leikmynd', 'Búningar', 'Ljós', 'Hljóð', 'Leikmunir', 'Annað'];
+const TAG = /(^|\s)#([\p{L}\d_-]{2,})/gu;
+const tagsOf = t => [...String(t || '').matchAll(TAG)].map(m => m[2].toLocaleLowerCase('is'));
+
+/** ctx: { works(): [{id,title}], openWork(id), changed(), forget(id, mediaIds) } */
+export function createRooms(ctx) {
+  let room = 'handrit', IT = [];
+  const S = { f: 'all', q: '', board: null, dwork: '' };   // what each room is looking at
+  const timers = new Map();
+
+  const load = async () => { IT = await items.all(); };
+  const live = kind => IT.filter(i => i.kind === kind && !i.trashed);
+  const title = id => (ctx.works().find(w => w.id === id) || {}).title || '';
+
+  async function put(it, { quiet = false } = {}) {
+    it.updated = Date.now();
+    await items.put(it);
+    const i = IT.findIndex(x => x.id === it.id); if (i >= 0) IT[i] = it; else IT.unshift(it);
+    ctx.changed();
+    if (!quiet) renderSide();
+  }
+  // typing: saved half a second after the last key
+  const later = it => { clearTimeout(timers.get(it.id)); timers.set(it.id, setTimeout(() => put(it, { quiet: true }), 500)); };
+  const flush = () => { for (const [id, t] of timers) { clearTimeout(t); const it = IT.find(x => x.id === id); if (it) put(it, { quiet: true }); } timers.clear(); };
+  addEventListener('beforeunload', flush);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+
+  const workSelect = (value, onchange, none = 'Ekkert verk') => h('select', { class: 'bs-sel', onchange: e => onchange(e.target.value || null) },
+    h('option', { value: '' }, none), ...ctx.works().map(w => h('option', { value: w.id, selected: w.id === value }, w.title || 'Án titils')));
+
+  /* pictures: in through the button, a drop, or a paste */
+  let reading = Promise.resolve();
+  function takeImages(files, done) { const p = readImages(files, done); reading = reading.then(() => p); return p; }
+  async function readImages(files, done) {
+    const out = [];
+    for (const f of [...files].filter(f => /^image\//.test(f.type) || /\.(heic|heif)$/i.test(f.name))) {
+      try { out.push(await M.addImage(f)); } catch (e) { alert(e.message); }
+    }
+    if (out.length) done(out);
+  }
+  const picker = (done, multiple = true) => {
+    const i = h('input', { type: 'file', accept: 'image/*', multiple, hidden: true, onchange: () => { takeImages(i.files, done); i.remove(); } });
+    document.body.append(i); i.click();
+  };
+  async function thumb(id, cls = 'bs-thumb', onclick) {
+    const img = h('img', { class: cls, alt: '', loading: 'lazy', decoding: 'async' });
+    img.src = await M.url(id);
+    if (onclick) { img.addEventListener('click', onclick); img.style.cursor = 'zoom-in'; }
+    return img;
+  }
+  async function lightbox(id, extra = []) {
+    const m = await M.meta(id) || {};
+    const sw = (m.colors || []).map(c => h('button', { class: 'bs-swatch', type: 'button', title: c + ' — afrita', style: `background:${c}`, onclick: e => { navigator.clipboard && navigator.clipboard.writeText(c); e.currentTarget.dataset.copied = '✓'; } }, h('span', { class: 'mono' }, c)));
+    const d = dialog('', [h('img', { class: 'bs-light__img', src: await M.url(id), alt: '' }), sw.length ? h('div', { class: 'bs-swatches' }, ...sw) : null, ...extra], [], 'bs-light');
+    return d;
+  }
+
+  /* ═════════ Hugmyndir ═════════ */
+  let pend = { media: [], audio: null, rec: null, timer: null };
+  function capture() {
+    const t = grow(h('textarea', { class: 'bs-capture__t', rows: 2, placeholder: 'Hvað datt þér í hug?', spellcheck: 'true', lang: 'is',
+      onkeydown: e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); keep(); } } }));
+    const strip = h('div', { class: 'bs-capture__strip' });
+    let work = S.f.startsWith('w:') ? S.f.slice(2) : null;
+    const showPend = async () => fill(strip, ...(await Promise.all(pend.media.map(async m => h('span', { class: 'bs-pend' }, await thumb(m.id),
+      h('button', { type: 'button', class: 'bs-pend__x', 'aria-label': 'Taka út', onclick: () => { pend.media = pend.media.filter(x => x !== m); showPend(); } }, '✕'))))),
+      pend.audio ? h('span', { class: 'bs-pend bs-pend--audio' }, h('audio', { controls: true, src: URL.createObjectURL(pend.audio.blob) }),
+        h('button', { type: 'button', class: 'bs-pend__x', onclick: () => { pend.audio = null; showPend(); } }, '✕')) : null);
+    const mic = h('button', { class: 'bs-tool', type: 'button', title: 'Taka upp rödd', hidden: !M.canRecord(), onclick: async () => {
+      if (pend.rec) {
+        const r = await pend.rec.stop(); clearInterval(pend.timer); pend.rec = null;
+        mic.classList.remove('is-rec'); mic.lastChild.textContent = 'Rödd';
+        const a = await M.addAudio(r.blob, 'hugmynd-' + today()); pend.audio = { id: a.id, blob: r.blob }; showPend();
+        return;
+      }
+      try {
+        const before = t.value.replace(/\s*$/, '');
+        pend.rec = await M.record({ onText: s => { t.value = (before ? before + '\n' : '') + s; t.dispatchEvent(new Event('input')); } });
+        mic.classList.add('is-rec');
+        pend.timer = setInterval(() => { mic.lastChild.textContent = '■ ' + pend.rec.seconds() + ' s'; }, 500);
+      } catch { alert('Fékk ekki aðgang að hljóðnemanum.'); }
+    } }, icon('mic'), h('span', {}, 'Rödd'));
+    async function keep() {
+      if (pend.rec) return;
+      await reading;   // a picture still being read comes along
+      const text = t.value.trim();
+      if (!text && !pend.media.length && !pend.audio) return t.focus();
+      const it = { id: uid(), kind: 'idea', text, media: pend.media.map(m => m.id), audio: pend.audio && pend.audio.id, work, created: Date.now() };
+      pend = { media: [], audio: null };
+      await put(it); t.value = ''; t.dispatchEvent(new Event('input')); showPend(); renderIdeas(); t.focus();
+    }
+    const form = h('div', { class: 'bs-capture' }, t, strip,
+      h('div', { class: 'bs-capture__row' },
+        h('button', { class: 'bs-tool', type: 'button', title: 'Mynd eða ljósmynd', onclick: () => picker(ms => { pend.media.push(...ms); showPend(); }) }, icon('photo'), h('span', {}, 'Mynd')),
+        mic,
+        h('button', { class: 'bs-tool', type: 'button', title: 'Spurning úr stokknum, þegar ekkert kemur', onclick: () => { const q = drawQuestion(); t.value = (t.value ? t.value.replace(/\s*$/, '') + '\n' : '') + q + ' '; t.dispatchEvent(new Event('input')); t.focus(); } }, icon('q'), h('span', {}, 'Spurning')),
+        workSelect(work, v => { work = v; }),
+        h('button', { class: 'bs-btn is-main', type: 'button', onclick: keep, title: '⌘ Enter' }, 'Geyma')));
+    form.addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); takeImages(f, ms => { pend.media.push(...ms); showPend(); }); } });
+    showPend();
+    return form;
+  }
+
+  function ideaCard(it) {
+    const t = grow(h('textarea', { class: 'bs-idea__t', rows: 1, spellcheck: 'true', lang: 'is', placeholder: '…', oninput: e => { it.text = e.target.value; later(it); } }, it.text || ''));
+    const pics = h('div', { class: 'bs-idea__pics' });
+    (it.media || []).forEach(async id => pics.append(await thumb(id, 'bs-thumb', () => lightbox(id, [h('button', { class: 'bs-link is-bad', type: 'button', onclick: e => { it.media = it.media.filter(x => x !== id); put(it); e.target.closest('dialog').close(); renderIdeas(); } }, 'Taka myndina úr hugmyndinni')]))));
+    const audio = h('div', { class: 'bs-idea__audio' });
+    if (it.audio) M.url(it.audio).then(u => { if (u) audio.append(h('audio', { controls: true, preload: 'none', src: u })); });
+    const tags = tagsOf(it.text);
+    return h('article', { class: 'bs-idea' + (it.pinned ? ' is-pinned' : '') + (it.drawer ? ' is-drawer' : '') },
+      pics, audio, t,
+      it.audio && !(it.text || '').trim() && hasKey() ? h('button', { class: 'bs-link', type: 'button', onclick: async e => {
+        e.target.textContent = 'Skrifa upp…';
+        try { const m = await import('./store.js?v=20261209f').then(s => s.media.get(it.audio)); it.text = await transcribe(m.blob); t.value = it.text; t.dispatchEvent(new Event('input')); put(it); }
+        catch (err) { alert(err.message); } e.target.remove();
+      } }, 'Skrifa upptökuna upp') : null,
+      h('footer', {},
+        h('span', { class: 'mono bs-idea__when' }, when(it.created)),
+        tags.length ? h('span', { class: 'bs-idea__tags' }, ...tags.map(g => h('button', { class: 'bs-tag', type: 'button', onclick: () => { S.f = '#' + g; renderRoom(); } }, '#' + g))) : null,
+        workSelect(it.work, v => { it.work = v; put(it); }, '—'),
+        h('span', { class: 'bs-idea__acts' },
+          h('button', { class: 'bs-mini' + (it.pinned ? ' is-on' : ''), type: 'button', title: it.pinned ? 'Losa' : 'Festa efst', onclick: () => { it.pinned = !it.pinned; put(it); renderIdeas(); } }, icon('pin')),
+          h('button', { class: 'bs-mini' + (it.drawer ? ' is-on' : ''), type: 'button', title: it.drawer ? 'Úr skúffunni' : 'Í skúffuna (ekki tilbúið, ekki hent)', onclick: () => { it.drawer = !it.drawer; put(it); renderIdeas(); } }, icon('drawer')),
+          h('button', { class: 'bs-mini', type: 'button', title: 'Henda (í ruslafötuna)', onclick: () => { it.trashed = true; put(it); renderIdeas(); } }, icon('trash')))));
+  }
+
+  function ideaList() {
+    const q = S.q.trim().toLocaleLowerCase('is');
+    let list = IT.filter(i => i.kind === 'idea');
+    if (S.f === 'bin') list = list.filter(i => i.trashed);
+    else {
+      list = list.filter(i => !i.trashed);
+      if (S.f === 'drawer') list = list.filter(i => i.drawer);
+      else {
+        list = list.filter(i => !i.drawer);
+        if (S.f === 'pinned') list = list.filter(i => i.pinned);
+        if (S.f === 'none') list = list.filter(i => !i.work);
+        if (S.f.startsWith('w:')) list = list.filter(i => i.work === S.f.slice(2));
+        if (S.f.startsWith('#')) list = list.filter(i => tagsOf(i.text).includes(S.f.slice(1)));
+      }
+    }
+    if (q) list = list.filter(i => (i.text || '').toLocaleLowerCase('is').includes(q));
+    return list.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.created - a.created);
+  }
+  function renderIdeas() {
+    const grid = $('#bsIdeas'); if (!grid) return;
+    const list = ideaList();
+    const label = { all: 'Allar hugmyndir', pinned: 'Festar', drawer: 'Skúffan', bin: 'Ruslafatan', none: 'Ekki tengdar verki' }[S.f] || (S.f.startsWith('#') ? S.f : 'Fyrir „' + title(S.f.slice(2)) + '“');
+    $('#bsIdeasHead').textContent = `${label} · ${list.length}`;
+    fill(grid, list.length ? null : h('p', { class: 'bs-empty' }, S.f === 'drawer' ? 'Skúffan er tóm. Það sem er ekki tilbúið en of gott til að henda fer hingað.' : S.f === 'bin' ? 'Ruslafatan er tóm.' : 'Engar hugmyndir hér enn.'),
+      ...list.map(it => S.f === 'bin' ? h('article', { class: 'bs-idea is-binned' }, h('p', {}, (it.text || '(mynd / upptaka)').slice(0, 200)),
+        h('footer', {}, h('button', { class: 'bs-link', type: 'button', onclick: () => { it.trashed = false; put(it); renderIdeas(); } }, 'Sækja'),
+          h('button', { class: 'bs-link is-bad', type: 'button', onclick: () => destroy(it, renderIdeas) }, 'Eyða alveg'))) : ideaCard(it)));
+  }
+  async function destroy(it, then) {
+    if (!confirm('Eyða þessu fyrir fullt og allt, með myndum og upptökum sem ekkert annað notar? Það er ekki hægt að afturkalla.')) return;
+    const gone = await items.destroy(it.id);
+    IT = IT.filter(x => x.id !== it.id);
+    ctx.forget(it.id, gone);
+    renderSide(); then && then();
+  }
+
+  /* ═════════ Útlit ═════════ */
+  function boardSide() {
+    const boards = live('board'), bin = IT.filter(i => i.kind === 'board' && i.trashed);
+    const byWork = new Map(); boards.forEach(b => { const k = b.work || ''; byWork.set(k, [...(byWork.get(k) || []), b]); });
+    return [
+      h('h2', { class: 'mono' }, 'Borðin'),
+      boards.length ? null : h('p', { class: 'bs-hint' }, 'Eitt borð fyrir hvert útlit: leikmynd, búninga persónu, ljós …'),
+      ...[...byWork].map(([w, list]) => h('div', { class: 'bs-group' }, h('small', { class: 'mono' }, w ? title(w) || 'Án titils' : 'Ekkert verk'),
+        ...list.map(b => {
+          const btn = h('button', { class: 'bs-work bs-boardlink' + (b.id === S.board ? ' is-on' : ''), type: 'button', onclick: () => { S.board = b.id; renderRoom(); } },
+            h('i', { class: 'bs-boardlink__img' }), h('span', {}, b.title || 'Án titils'), h('small', { class: 'mono' }, [b.about, b.for, (b.cards || []).length + ' atr.'].filter(Boolean).join(' · ')));
+          const first = (b.cards || []).find(c => c.media);
+          if (first) M.url(first.media).then(u => { btn.firstChild.style.backgroundImage = `url(${u})`; });
+          else if ((b.cards || []).find(c => c.color)) btn.firstChild.style.background = b.cards.find(c => c.color).color;
+          return btn;
+        }))),
+      h('button', { class: 'bs-btn bs-btn--wide', type: 'button', onclick: () => newBoard() }, '+ Nýtt borð'),
+      binBlock(bin, b => { S.board = b.id; }),
+    ];
+  }
+  async function newBoard(kind = 'Leikmynd') {
+    const it = { id: uid(), kind: 'board', title: 'Nýtt borð', about: kind, work: ctx.current() || null, cards: [], created: Date.now() };
+    await put(it); S.board = it.id; renderRoom();
+    requestAnimationFrame(() => { const i = $('.bs-boardhead__t'); i && (i.focus(), i.select()); });
+  }
+  function renderBoard() {
+    const box = $('#bsRoom');
+    const boards = live('board');
+    // the board she was on last time, or the newest
+    if (!boards.find(i => i.id === S.board)) S.board = (boards.find(i => i.id === localStorage.getItem('bs.board')) || boards[0] || {}).id || null;
+    if (S.board) localStorage.setItem('bs.board', S.board);
+    const b = boards.find(i => i.id === S.board);
+    if (!b) {
+      return fill(box, h('div', { class: 'bs-room__empty' },
+        h('h1', {}, 'Útlit'),
+        h('p', {}, 'Borð fyrir það sem verkið á að líta út fyrir: myndir, efni, liti, hlekki, orð. Hvert borð les litina úr myndunum og dregur fram litaspjald borðsins.'),
+        h('div', { class: 'bs-row bs-row--wrap' }, ...['Leikmynd', 'Búningar', 'Ljós'].map(k => h('button', { class: 'bs-btn', type: 'button', onclick: () => newBoard(k) }, '+ ' + k)))));
+    }
+    const pal = M.boardPalette(b.cards.map(c => c.colors || (c.color ? [c.color] : [])));
+    const gal = h('div', { class: 'bs-gallery' });
+    let drag = null;
+    const add = cards => { b.cards.push(...cards); put(b); renderBoard(); };
+    const fromImages = ms => add(ms.map(m => ({ id: uid(), media: m.id, a: +(m.w / m.h).toFixed(3), colors: m.colors, size: 1 })));
+    b.cards.forEach((c, i) => {
+      const a = c.a || (c.color ? .8 : c.note && !c.media && !c.url ? 1.3 : 1.4), s = c.size || 1;
+      const el = h('figure', { class: 'bs-tile' + (c.note && !c.media && !c.url ? ' bs-tile--note' : '') + (c.color ? ' bs-tile--color' : ''), draggable: 'true', style: `flex:${a * s} 1 ${Math.round(a * s * 250)}px;--a:${a}` });
+      if (c.media) thumb(c.media, 'bs-tile__img', () => openCard(b, c)).then(img => el.prepend(img));
+      else if (c.url) el.append(/\.(jpe?g|png|gif|webp|avif)(\?|$)/i.test(c.url) ? h('img', { class: 'bs-tile__img', src: c.url, alt: '', referrerpolicy: 'no-referrer', onclick: () => openCard(b, c), onload: e => { if (!c.a) { c.a = +(e.target.naturalWidth / e.target.naturalHeight).toFixed(3); later(b); el.style.flex = `${c.a * s} 1 ${Math.round(c.a * s * 250)}px`; } } })
+        : h('a', { class: 'bs-tile__link', href: c.url, target: '_blank', rel: 'noopener noreferrer' }, h('span', { class: 'mono' }, new URL(c.url).hostname.replace(/^www\./, '')), h('b', {}, c.title || c.url)));
+      else if (c.color) el.append(h('div', { class: 'bs-tile__color', style: `background:${c.color}`, onclick: () => openCard(b, c) }, h('span', { class: 'mono' }, c.color)));
+      else el.append(h('div', { class: 'bs-tile__note', onclick: () => openCard(b, c) }, c.note));
+      if (c.note && (c.media || c.url || c.color)) el.append(h('figcaption', {}, c.note));
+      el.append(h('div', { class: 'bs-tile__acts' },
+        h('button', { class: 'bs-mini', type: 'button', title: s > 1 ? 'Minnka' : 'Stækka', onclick: () => { c.size = s > 1 ? 1 : 2; put(b); renderBoard(); } }, icon(s > 1 ? 'shrink' : 'grow')),
+        h('button', { class: 'bs-mini', type: 'button', title: 'Taka af borðinu', onclick: () => { b.cards.splice(i, 1); put(b); renderBoard(); } }, icon('trash'))));
+      el.addEventListener('dragstart', e => { drag = i; el.classList.add('is-drag'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-bs', String(i)); });
+      el.addEventListener('dragend', () => el.classList.remove('is-drag'));
+      el.addEventListener('dragover', e => { if (drag != null) { e.preventDefault(); el.classList.add('is-over'); } });
+      el.addEventListener('dragleave', () => el.classList.remove('is-over'));
+      el.addEventListener('drop', e => { if (drag == null) return; e.preventDefault(); e.stopPropagation(); const [x] = b.cards.splice(drag, 1); b.cards.splice(i, 0, x); drag = null; put(b); renderBoard(); });
+      gal.append(el);
+    });
+    gal.append(h('i', { class: 'bs-gallery__end' }));
+    const urlBox = h('input', { type: 'url', class: 'bs-urlbox', placeholder: 'Líma hlekk eða myndslóð og Enter', onkeydown: e => {
+      if (e.key !== 'Enter') return; const u = e.target.value.trim(); if (!/^https?:\/\//.test(u)) return;
+      add([{ id: uid(), url: u, size: 1 }]);
+    } });
+    fill(box, h('div', { class: 'bs-boardroom' },
+      h('header', { class: 'bs-boardhead' },
+        h('input', { class: 'bs-boardhead__t', value: b.title || '', 'aria-label': 'Heiti borðsins', spellcheck: 'true', lang: 'is', oninput: e => { b.title = e.target.value; later(b); }, onchange: () => renderSide() }),
+        h('div', { class: 'bs-boardhead__meta' },
+          h('select', { class: 'bs-sel', onchange: e => { b.about = e.target.value; put(b); } }, ...KINDS.map(k => h('option', { selected: k === b.about }, k))),
+          workSelect(b.work, v => { b.work = v; put(b); }),
+          h('input', { class: 'bs-sel bs-sel--text', placeholder: 'fyrir … (t.d. Anna, 2. þáttur)', value: b.for || '', oninput: e => { b.for = e.target.value; later(b); } }))),
+      pal.length ? h('div', { class: 'bs-palette', title: 'Litir borðsins, lesnir úr myndunum. Smelltu til að afrita.' }, ...pal.map(c => h('button', { type: 'button', style: `background:${c}`, title: c, onclick: e => { navigator.clipboard && navigator.clipboard.writeText(c); e.currentTarget.classList.add('is-copied'); } }, h('span', { class: 'mono' }, c)))) : null,
+      h('div', { class: 'bs-boardtools' },
+        h('button', { class: 'bs-tool', type: 'button', onclick: () => picker(fromImages) }, icon('photo'), h('span', {}, 'Myndir')),
+        h('button', { class: 'bs-tool', type: 'button', onclick: () => { const n = { id: uid(), note: '', size: 1 }; b.cards.push(n); put(b); openCard(b, n); } }, icon('note'), h('span', {}, 'Texti')),
+        h('label', { class: 'bs-tool', title: 'Litur' }, icon('drop'), h('span', {}, 'Litur'), h('input', { type: 'color', value: pal[0] || '#ff5a36', onchange: e => add([{ id: uid(), color: e.target.value, size: 1 }]) })),
+        urlBox,
+        h('span', { class: 'bs-hint bs-boardtools__hint' }, 'Dragðu myndir hingað eða límdu (⌘V). Dragðu til að raða.')),
+      b.cards.length ? gal : h('div', { class: 'bs-drop' }, h('p', {}, 'Dragðu myndir hingað, límdu þær inn, eða smelltu á „Myndir“. Í símanum geturðu tekið mynd beint.')),
+      h('footer', { class: 'bs-boardfoot' }, h('button', { class: 'bs-link is-bad', type: 'button', onclick: () => { if (!confirm(`Setja „${b.title}“ í ruslafötuna?`)) return; b.trashed = true; put(b); S.board = null; renderRoom(); } }, 'Henda borðinu'))));
+    const room = $('.bs-boardroom');
+    room.addEventListener('dragover', e => { if (drag == null && [...(e.dataTransfer.types || [])].includes('Files')) { e.preventDefault(); room.classList.add('is-dropping'); } });
+    room.addEventListener('dragleave', e => { if (e.target === room) room.classList.remove('is-dropping'); });
+    room.addEventListener('drop', e => {
+      room.classList.remove('is-dropping');
+      if (drag != null) return;
+      e.preventDefault();
+      if (e.dataTransfer.files.length) return takeImages(e.dataTransfer.files, fromImages);
+      const u = e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain');
+      if (/^https?:\/\//.test(u)) add([{ id: uid(), url: u.split('\n')[0].trim(), size: 1 }]);
+    });
+  }
+  async function openCard(b, c) {
+    const note = grow(h('textarea', { class: 'bs-light__note', rows: 2, placeholder: 'Orð um þetta: efni, áferð, hvers vegna …', spellcheck: 'true', lang: 'is', oninput: e => { c.note = e.target.value; later(b); } }, c.note || ''));
+    const i = b.cards.indexOf(c);
+    const move = d => { const j = i + d; if (j < 0 || j >= b.cards.length) return; b.cards.splice(i, 1); b.cards.splice(j, 0, c); put(b); dlg.close(); };
+    const extra = [note, h('div', { class: 'bs-row bs-row--end' },
+      h('button', { class: 'bs-link', type: 'button', onclick: () => move(-1) }, '← Færa fyrr'),
+      h('button', { class: 'bs-link', type: 'button', onclick: () => move(1) }, 'Færa aftar →'),
+      c.url ? h('a', { class: 'bs-link', href: c.url, target: '_blank', rel: 'noopener noreferrer' }, 'Opna hlekkinn') : null)];
+    let dlg;
+    if (c.media) dlg = await lightbox(c.media, extra);
+    else dlg = dialog(c.color ? c.color : '', [c.color ? h('div', { class: 'bs-light__color', style: `background:${c.color}` }) : null, c.url && !c.media ? h('img', { class: 'bs-light__img', src: c.url, alt: '', referrerpolicy: 'no-referrer' }) : null, ...extra], [], 'bs-light');
+    dlg.addEventListener('close', () => renderBoard());
+    if (!c.media && !c.url && !c.color) note.focus();
+  }
+
+  /* ═════════ Dagbók ═════════ */
+  function renderDiary() {
+    const box = $('#bsRoom');
+    const w = S.dwork || '';
+    const list = live('diary').filter(d => (d.work || '') === w).sort((a, b) => b.day.localeCompare(a.day) || b.created - a.created);
+    const ask = ['Hvað gerðist í dag?', 'Hvað kom á óvart?', 'Hvað þarf að muna fyrir næst?', 'Hvað virkaði ekki, og af hverju?', 'Hver sagði eitthvað sem situr í þér?'];
+    const page = d => {
+      const pics = h('div', { class: 'bs-idea__pics' });
+      const showPics = () => { pics.replaceChildren(); (d.media || []).forEach(async id => pics.append(await thumb(id, 'bs-thumb', () => lightbox(id)))); };
+      showPics();
+      return h('article', { class: 'bs-day' },
+        h('header', {}, h('h3', {}, dayName(d.day)), h('span', { class: 'mono' }, d.day),
+          h('span', { class: 'bs-idea__acts' },
+            h('button', { class: 'bs-mini', type: 'button', title: 'Bæta við mynd', onclick: () => picker(ms => { d.media = [...(d.media || []), ...ms.map(m => m.id)]; put(d); showPics(); }) }, icon('photo')),
+            h('button', { class: 'bs-mini', type: 'button', title: 'Henda (í ruslafötuna)', onclick: () => { if (!(d.text || '').trim() || confirm('Henda þessari færslu í ruslafötuna?')) { d.trashed = true; put(d); renderDiary(); } } }, icon('trash')))),
+        grow(h('textarea', { class: 'bs-day__t', rows: 4, placeholder: ask[Math.abs(hash(d.id)) % ask.length], spellcheck: 'true', lang: 'is', oninput: e => { d.text = e.target.value; later(d); } }, d.text || '')),
+        pics);
+    };
+    const hasToday = list.find(d => d.day === today());
+    fill(box, h('div', { class: 'bs-diary' },
+      h('header', { class: 'bs-diary__head' },
+        h('h1', {}, w ? title(w) || 'Án titils' : 'Dagbók'),
+        h('p', { class: 'bs-hint' }, w ? 'Dagbók verksins: æfingar, fundir, það sem gerðist og það sem þarf að muna. Getur seinna orðið ferlisskrif á vefnum.' : 'Dagbók án verks: dagar, hugsanir, það sem kemur ekki inn í neitt annað enn.'),
+        h('button', { class: 'bs-btn is-main', type: 'button', onclick: async () => {
+          if (hasToday) { $('.bs-day__t').focus(); return; }
+          const d = { id: uid(), kind: 'diary', work: w || null, day: today(), text: '', media: [], created: Date.now() };
+          await put(d); renderDiary(); requestAnimationFrame(() => $('.bs-day__t') && $('.bs-day__t').focus());
+        } }, hasToday ? 'Í dag ↓' : '+ Færsla í dag')),
+      list.length ? h('div', { class: 'bs-days' }, ...list.map(page)) : h('p', { class: 'bs-empty' }, 'Engar færslur enn.')));
+  }
+
+  /* ═════════ the side, per room ═════════ */
+  function binBlock(bin, onBack) {
+    if (!bin.length) return null;
+    return h('details', { class: 'bs-bin' }, h('summary', { class: 'mono' }, `Ruslafata (${bin.length})`),
+      ...bin.map(b => h('div', { class: 'bs-bin__row' }, h('span', {}, b.title || (b.text || '').slice(0, 40) || dayName(b.day || today())),
+        h('button', { class: 'bs-link', type: 'button', onclick: () => { b.trashed = false; put(b); onBack && onBack(b); renderRoom(); } }, 'Sækja'),
+        h('button', { class: 'bs-link is-bad', type: 'button', onclick: () => destroy(b, renderRoom) }, 'Eyða alveg'))));
+  }
+  function renderSide() {
+    const box = $('#bsRoomSide'); if (!box || room === 'handrit') return;
+    const f = (key, label, n) => h('button', { class: 'bs-filter' + (S.f === key ? ' is-on' : ''), type: 'button', onclick: () => { S.f = key; renderIdeas(); renderSide(); } }, h('span', {}, label), n != null ? h('small', { class: 'mono' }, String(n)) : null);
+    if (room === 'hugmyndir') {
+      const all = IT.filter(i => i.kind === 'idea');
+      const on = all.filter(i => !i.trashed && !i.drawer);
+      const tags = new Map(); on.forEach(i => tagsOf(i.text).forEach(t => tags.set(t, (tags.get(t) || 0) + 1)));
+      const works = ctx.works().map(w => [w, on.filter(i => i.work === w.id).length]).filter(([, n]) => n);
+      fill(box,
+        h('input', { class: 'bs-search', type: 'search', placeholder: 'Leita í hugmyndum', value: S.q, oninput: e => { S.q = e.target.value; renderIdeas(); } }),
+        h('div', { class: 'bs-filters' }, f('all', 'Allar', on.length), f('pinned', 'Festar', on.filter(i => i.pinned).length), f('none', 'Ekki tengdar verki', on.filter(i => !i.work).length)),
+        works.length ? h('h2', { class: 'mono' }, 'Eftir verkum') : null,
+        works.length ? h('div', { class: 'bs-filters' }, ...works.map(([w, n]) => f('w:' + w.id, w.title || 'Án titils', n))) : null,
+        tags.size ? h('h2', { class: 'mono' }, 'Merki') : null,
+        tags.size ? h('div', { class: 'bs-tags' }, ...[...tags].sort((a, b) => b[1] - a[1]).map(([t, n]) => h('button', { class: 'bs-tag' + (S.f === '#' + t ? ' is-on' : ''), type: 'button', onclick: () => { S.f = '#' + t; renderIdeas(); renderSide(); } }, '#' + t, h('small', {}, ' ' + n)))) : null,
+        h('div', { class: 'bs-filters bs-filters--low' }, f('drawer', 'Skúffan', all.filter(i => !i.trashed && i.drawer).length), f('bin', 'Ruslafatan', all.filter(i => i.trashed).length)),
+        h('p', { class: 'bs-hint' }, 'Skrifaðu #orð í hugmynd til að merkja hana.'));
+    }
+    if (room === 'utlit') fill(box, ...boardSide());
+    if (room === 'dagbok') {
+      const days = live('diary');
+      const row = (w, label) => h('button', { class: 'bs-filter' + ((S.dwork || '') === w ? ' is-on' : ''), type: 'button', onclick: () => { S.dwork = w; renderRoom(); } }, h('span', {}, label), h('small', { class: 'mono' }, String(days.filter(d => (d.work || '') === w).length)));
+      fill(box, h('h2', { class: 'mono' }, 'Dagbækur'), h('div', { class: 'bs-filters' }, row('', 'Almennt'), ...ctx.works().map(w => row(w.id, w.title || 'Án titils'))),
+        binBlock(IT.filter(i => i.kind === 'diary' && i.trashed)));
+    }
+  }
+
+  function renderRoom() {
+    renderSide();
+    if (room === 'hugmyndir') {
+      fill($('#bsRoom'), h('div', { class: 'bs-ideasroom' }, capture(), h('p', { class: 'mono bs-ideas__head', id: 'bsIdeasHead' }), h('div', { class: 'bs-ideas', id: 'bsIdeas' })));
+      renderIdeas();
+    }
+    if (room === 'utlit') renderBoard();
+    if (room === 'dagbok') renderDiary();
+  }
+
+  return {
+    get room() { return room; },
+    async show(r) {
+      flush();
+      room = r;
+      if (r !== 'handrit') { await load(); renderRoom(); }
+    },
+    /** something came from Drive */
+    async reload() { await load(); if (room !== 'handrit' && !document.activeElement?.matches('textarea, input')) renderRoom(); else renderSide(); },
+    /** a question from the dramaturg, kept as an idea for its work */
+    async keepIdea(text, work) { await put({ id: uid(), kind: 'idea', text, media: [], work: work || null, created: Date.now() }); },
+    flush,
+  };
+}
+
+const hash = s => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7);
+const ICONS = {
+  photo: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-9 8"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+  q: '<path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"/><circle cx="12" cy="17.5" r=".6"/><circle cx="12" cy="12" r="9"/>',
+  pin: '<path d="M9 4h6l-1 6 3 3H7l3-3-1-6zM12 13v7"/>',
+  drawer: '<rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M3 12h18M10 15.5h4"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  note: '<path d="M5 4h14v12l-4 4H5z"/><path d="M15 20v-4h4M8 9h8M8 12.5h6"/>',
+  drop: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
+  grow: '<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>',
+  shrink: '<path d="M4 14h6v6M20 10h-6V4M10 14l-6 6M14 10l6-6"/>',
+};
+export const icon = n => h('i', { class: 'bs-ic', 'aria-hidden': 'true', html: `<svg viewBox="0 0 24 24">${ICONS[n] || ''}</svg>` });

@@ -1,43 +1,27 @@
 /* Baksviðs — Tinna's own room behind the site. Not linked, not indexed, nothing in it on the server:
    the work lives in this browser (store.js) until her Google Drive is connected.
    Three views of one script: Handrit (the page), Spjöld (scenes as index cards to move about),
-   Persónur (who is in it, how much they say, a line on each for the cast list). */
-import * as F from './fountain.js?v=20261209e';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261209e';
-import { createEditor, LABEL } from './editor.js?v=20261209e';
-import * as realDrive from './drive.js?v=20261209e';
+   Persónur (who is in it, how much they say, a line on each for the cast list),
+   Búningar (the costume plot: who is on in which scene, what they wear, where the changes are quick).
+   Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
+import * as F from './fountain.js?v=20261209f';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261209f';
+import { createEditor, LABEL } from './editor.js?v=20261209f';
+import * as realDrive from './drive.js?v=20261209f';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261209e';
+import { createSync } from './sync.js?v=20261209f';
+import { $, $$, h, fill, when, dialog } from './ui.js?v=20261209f';
+import { items, media } from './store.js?v=20261209f';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261209f';
+import { createAsk } from './ask.js?v=20261209f';
 
-const $ = (s, r = document) => r.querySelector(s);
-const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const h = (tag, attrs = {}, ...kids) => {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (v == null || v === false) continue;
-    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
-    else if (k === 'html') el.innerHTML = v;
-    else el.setAttribute(k, v === true ? '' : v);
-  }
-  el.append(...kids.flat().filter(x => x != null && x !== false));
-  return el;
-};
-const fill = (box, ...kids) => box.replaceChildren(...kids.flat().filter(x => x != null && x !== false));
-const when = t => {
-  const d = new Date(t), now = new Date(), day = 864e5;
-  const hm = d.toLocaleTimeString('is-IS', { hour: '2-digit', minute: '2-digit', hour12: false });
-  if (now - d < day && d.getDate() === now.getDate()) return 'í dag ' + hm;
-  if (now - d < 2 * day && new Date(now - day).getDate() === d.getDate()) return 'í gær ' + hm;
-  return d.toLocaleDateString('is-IS', { day: 'numeric', month: 'short', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' }) + ' ' + hm;
-};
 const mins = m => m < 1 ? '< 1 mín' : m < 60 ? Math.round(m) + ' mín' : Math.floor(m / 60) + ' klst ' + Math.round(m % 60) + ' mín';
 const pages = p => p < 1 ? '< 1 bls' : (Math.round(p * 10) / 10).toLocaleString('is-IS') + ' bls';
 
 /* ── preferences (this browser) ── */
 const PREF_KEY = 'bs.prefs';
-const prefs = Object.assign({ font: 'ritvel', typewriter: false, view: 'script', last: null, side: true, dark: false, toldStore: false }, (() => { try { return JSON.parse(localStorage.getItem(PREF_KEY) || '{}'); } catch { return {}; } })());
+const prefs = Object.assign({ room: 'handrit', font: 'ritvel', typewriter: false, view: 'script', last: null, side: true, dark: false, toldStore: false }, (() => { try { return JSON.parse(localStorage.getItem(PREF_KEY) || '{}'); } catch { return {}; } })());
 const savePrefs = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch { } };
 
 /* ── state ── */
@@ -159,6 +143,8 @@ function refresh() {
   clearTimeout(outlineTimer); outlineTimer = setTimeout(renderOutline, 120);
   if (prefs.view === 'cards') renderCards();
   if (prefs.view === 'cast') renderCast();
+  if (prefs.view === 'plot') renderPlot();
+  if (ASK) ASK.refresh();
 }
 
 /* ── Spjöld: scenes as cards ── */
@@ -227,6 +213,50 @@ function renderCast() {
     })));
 }
 
+/* ── Búningar: the costume plot ── */
+const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function renderPlot() {
+  const box = $('#bsPlot');
+  const lines = SC.text.split('\n'), types = ED.types();
+  const scenes = F.outline(lines, types).filter(p => p.type === 'scene');
+  const c = F.cast(lines, types);
+  const names = [...new Set([...c.map(x => x.name), ...Object.keys(SC.chars || {})])];
+  SC.plot = SC.plot || {};
+  // each scene keeps its costumes under its heading (and which time that heading comes, if it repeats)
+  const seen = {}; const keyOf = p => { const t = (p.title || 'atriði').toLocaleLowerCase('is'); seen[t] = (seen[t] || 0) + 1; return t + '#' + seen[t]; };
+  const keys = scenes.map(keyOf);
+  // on stage: speaks in the scene, or is named in its stage directions
+  const on = names.map(nm => {
+    const re = new RegExp('(^|[^\\p{L}])' + reEsc(nm) + '([^\\p{L}]|$)', 'iu');
+    return scenes.map(p => p.speakers.includes(nm) || lines.slice(p.line, p.end).some((l, k) => types[p.line + k] === 'direction' && re.test(l)));
+  });
+  if (!scenes.length || !names.length) return fill(box, h('p', { class: 'bs-empty' }, 'Búningaplanið verður til úr handritinu: atriðin eru dálkarnir, persónurnar línurnar. Það þarf að minnsta kosti eitt atriði og eina persónu.'));
+  const quick = (ni, si) => {
+    // a change straight from the scene before: no scene off in between to change in
+    if (si === 0 || !on[ni][si] || !on[ni][si - 1]) return false;
+    const a = ((SC.plot[names[ni]] || {})[keys[si]] || '').trim(), b = ((SC.plot[names[ni]] || {})[keys[si - 1]] || '').trim();
+    return a && b && a !== b;
+  };
+  const cell = (nm, ni, si) => {
+    const v = (SC.plot[nm] || {})[keys[si]] || '';
+    const ta = h('textarea', { rows: 2, spellcheck: 'true', lang: 'is', placeholder: on[ni][si] ? '…' : '', 'aria-label': nm + ', atriði ' + (si + 1),
+      oninput: e => { SC.plot[nm] = { ...(SC.plot[nm] || {}), [keys[si]]: e.target.value }; if (!e.target.value) delete SC.plot[nm][keys[si]]; touch(); },
+      onchange: mark }, v);
+    return (tds[ni] = tds[ni] || [])[si] = h('td', { class: on[ni][si] ? 'is-on' : 'is-off' }, ta);
+  };
+  const tds = [];
+  // the quick-change marks, redrawn in place (so Tab from cell to cell keeps going)
+  function mark() { tds.forEach((row, ni) => row.forEach((td, si) => { const q = quick(ni, si); td.classList.toggle('is-quick', !!q); td.title = q ? 'Hröð skipting: í atriðinu á undan, í öðru' : ''; })); }
+  fill(box,
+    h('div', { class: 'bs-cards__head' },
+      h('p', { class: 'bs-hint' }, 'Hver er á sviðinu í hvaða atriði (litaðir reitir: talar, eða er nefnd í sviðslýsingu) og í hverju. ', h('span', { class: 'bs-plot__key' }, '↻'), ' merkir hraða skiptingu: annar búningur beint úr atriðinu á undan.')),
+    h('div', { class: 'bs-plot' }, h('table', {},
+      h('thead', {}, h('tr', {}, h('th', { class: 'bs-plot__corner mono' }, 'Persóna / atriði'),
+        ...scenes.map((p, i) => h('th', {}, h('button', { type: 'button', onclick: () => { show('script'); ED.goto(p.line + 1); }, title: p.title }, h('span', { class: 'mono' }, String(i + 1)), h('small', {}, p.title || 'Atriði')))))),
+      h('tbody', {}, ...names.map((nm, ni) => h('tr', {}, h('th', {}, nm, h('small', { class: 'mono' }, on[ni].filter(Boolean).length + ' atr.')), ...scenes.map((p, si) => cell(nm, ni, si))))))));
+  mark();
+}
+
 /* ── views ── */
 function show(v) {
   prefs.view = v; savePrefs();
@@ -234,24 +264,15 @@ function show(v) {
   $('#bsPaper').hidden = v !== 'script';
   $('#bsCards').hidden = v !== 'cards';
   $('#bsCast').hidden = v !== 'cast';
+  $('#bsPlot').hidden = v !== 'plot';
   document.body.dataset.view = v;
   if (v === 'cards') renderCards();
   if (v === 'cast') renderCast();
+  if (v === 'plot') renderPlot();
   if (v === 'script') requestAnimationFrame(() => ED.view.focus());
 }
 
 /* ── dialogs ── */
-function dialog(title, body, actions = []) {
-  const d = h('dialog', { class: 'bs-dlg' },
-    h('header', {}, h('h2', {}, title), h('button', { class: 'bs-x', type: 'button', 'aria-label': 'Loka', onclick: () => d.close() }, '✕')),
-    h('div', { class: 'bs-dlg__body' }, body),
-    actions.length ? h('footer', {}, ...actions) : null);
-  d.addEventListener('close', () => d.remove());
-  d.addEventListener('click', e => { if (e.target === d) d.close(); });
-  document.body.append(d); d.showModal();
-  return d;
-}
-
 async function versionsDlg() {
   await save();
   const list = await versions.of(SC.id);
@@ -420,6 +441,7 @@ async function connect() {
 }
 async function fromDrive(ids) {
   ALL = await scripts.all(); renderList();
+  if (ROOMSX && ids.some(id => !ALL.find(s => s.id === id))) ROOMSX.reload();
   if (!SC || !ids.includes(SC.id)) return;
   const fresh = await scripts.get(SC.id);
   if (!fresh) return;
@@ -433,7 +455,7 @@ async function fromDrive(ids) {
 function setupDrive() {
   if (!drive.configured()) return;
   SYNC = createSync({
-    api: drive, store: { scripts, versions },
+    api: drive, store: { scripts, versions, items, media },
     book: { get: () => { try { return JSON.parse(localStorage.getItem('bs.sync') || 'null'); } catch { return null; } }, set: b => localStorage.setItem('bs.sync', JSON.stringify(b)) },
     onChange: ids => fromDrive(ids),
     onState: (st, e) => { driveState(st, e); if (st === 'error') console.warn('Drive', e); },
@@ -449,6 +471,25 @@ function setupDrive() {
   addEventListener('focus', tick);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
   setInterval(tick, 60e3);
+}
+
+/* ── the rooms ── */
+let ROOMSX = null, ASK = null;
+function setRoom(r) {
+  if (!ROOMS[r]) r = 'handrit';
+  if (r !== 'handrit') save();
+  prefs.room = r; savePrefs();
+  document.body.dataset.room = r;
+  $$('.bs-rooms [data-room]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.room === r)));
+  $$('.bs-side [data-for="handrit"]').forEach(x => { x.hidden = r !== 'handrit'; });
+  $('#bsRoomSide').hidden = r === 'handrit';
+  $('#bsRoom').hidden = r === 'handrit';
+  $('#bsRoomName').textContent = r === 'handrit' ? '' : ROOMS[r];
+  if (r !== 'handrit') ['#bsPaper', '#bsCards', '#bsCast', '#bsPlot'].forEach(x => { $(x).hidden = true; });
+  if (ASK) ASK.toggle(false);
+  if (r === 'handrit') show(prefs.view || 'script');
+  ROOMSX.show(r);
+  $('.bs-desk').scrollTop = 0;
 }
 
 const NARROW = matchMedia('(max-width: 820px)');
@@ -477,7 +518,7 @@ async function boot() {
   $('#bsMore').addEventListener('click', e => moreMenu(e.currentTarget));
   $('#bsVersions').addEventListener('click', versionsDlg);
   $('#bsSide').addEventListener('click', () => { if (NARROW.matches) return drawer(!document.body.classList.contains('is-sideopen')); prefs.side = !prefs.side; savePrefs(); applyPrefs(); });
-  $('.bs-side').addEventListener('click', e => { if (NARROW.matches && e.target.closest('.bs-work, .bs-ol, #bsNew')) drawer(false); });
+  $('.bs-side').addEventListener('click', e => { if (NARROW.matches && e.target.closest('.bs-work, .bs-ol, #bsNew, .bs-filter, .bs-tag')) drawer(false); });
   $('.bs-desk').addEventListener('pointerdown', () => drawer(false));
   NARROW.addEventListener('change', applyPrefs);
   $('#bsFocus').addEventListener('click', () => { document.body.classList.toggle('is-focus'); if (document.body.classList.contains('is-focus')) ED.view.focus(); });
@@ -497,15 +538,39 @@ async function boot() {
   addEventListener('keydown', e => {
     if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); save(); }
     if ((e.metaKey || e.ctrlKey) && e.key === 'p') { e.preventDefault(); printScript(); }
+    if (e.key === 'Escape' && document.body.classList.contains('is-asking') && !document.querySelector('dialog[open]')) ASK.toggle(false);
     if (e.key === 'Escape' && document.body.classList.contains('is-focus') && !document.querySelector('dialog[open]')) document.body.classList.remove('is-focus');
     if (e.key === '?' && !e.target.closest('input, textarea, .cm-content, dialog')) helpDlg();
   });
 
+  ROOMSX = createRooms({
+    works: () => ALL.filter(s => !s.trashed).map(s => ({ id: s.id, title: s.id === SC?.id ? SC.title : s.title })),
+    current: () => SC && SC.id,
+    changed: () => { if (SYNC && drive.signedIn()) SYNC.soon(); },
+    forget: (id, gone) => { if (SYNC) { SYNC.forgetItem(id, gone); if (drive.signedIn()) SYNC.soon(500); } },
+  });
+  ASK = createAsk({
+    play: () => SC.title || 'Án titils',
+    text: () => SC.text,
+    cast: () => [...new Set([...F.cast(SC.text.split('\n'), ED.types()).map(c => c.name), ...Object.keys(SC.chars || {})])],
+    work: () => SC.id,
+    keep: (t, w) => ROOMSX.keepIdea(t, w),
+    scene: () => {
+      const lines = SC.text.split('\n'), types = ED.types();
+      const sc = F.outline(lines, types).filter(p => p.type === 'scene');
+      const p = sc.filter(x => x.line < lineNow).pop() || sc[0];
+      if (!p) return lines.length > 3 ? { title: 'Allt verkið', text: SC.text.slice(0, 20000) } : null;
+      return { title: p.title, text: lines.slice(p.line, p.end).join('\n') };
+    },
+  });
+  $('#bsAskBtn').addEventListener('click', () => ASK.toggle());
+  $$('.bs-rooms [data-room]').forEach(b => b.addEventListener('click', () => { setRoom(b.dataset.room); if (NARROW.matches) drawer(false); }));
   setupDrive();
   ALL = await scripts.all();
   if (!ALL.length) await newScript(DEMO, { title: 'Prufa — svona virkar þetta' });
   else await open((ALL.find(s => s.id === prefs.last && !s.trashed) || ALL.find(s => !s.trashed) || ALL[0]).id);
   show(prefs.view || 'script');
+  setRoom(prefs.room || 'handrit');
   persist();
   // the site's keeper of copies, so this room opens and works without a connection too
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('../sw.js').catch(() => { });
@@ -513,7 +578,8 @@ async function boot() {
     prefs.toldStore = true; savePrefs();
     dialog('Velkomin baksviðs', [
       h('p', {}, 'Þetta herbergi er bara fyrir þig. Það er hvergi tengt af vefnum og ekkert sem þú skrifar hér fer á netið.'),
-      h('p', {}, 'Allt er geymt í þessum vafra, á þessari tölvu. Taktu afrit af og til (⋯ → Taka afrit af öllu) — þar til Google Drive-tengingin kemur og geymir allt sjálf.'),
+      h('p', {}, 'Til vinstri eru herbergin: Handrit, Hugmyndir (líka úr símanum: texti, myndir, rödd), Útlit (borð fyrir leikmynd, búninga og ljós) og Dagbók. „Spyrja“ efst er dramatúrginn: hann spyr spurninga og skrifar aldrei neitt fyrir þig.'),
+      h('p', {}, 'Allt er geymt í þessum vafra. Smelltu á „Drive“ efst og þá er allt líka geymt í Google Drive-inu þínu, og bíður þín á hinum tölvunum og í símanum.'),
       h('p', { class: 'bs-hint' }, 'Ýttu á ? hvenær sem er til að sjá flýtilyklana.'),
     ], [h('button', { class: 'bs-btn is-main', type: 'button', onclick: e => e.target.closest('dialog').close() }, 'Byrjum')]);
   }
