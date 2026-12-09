@@ -6,10 +6,10 @@
               links, notes and colours; each picture's colours are read and the board's own palette
               is drawn from all of them.
    Dagbók     the process diary, one page a day, per work (or for nothing in particular). */
-import { $, $$, h, fill, when, dialog, grow, today, dayName, L, EN, LANG } from './ui.js?v=20261209k';
-import { items, uid } from './store.js?v=20261209k';
-import * as M from './media.js?v=20261209k';
-import { drawQuestion, transcribe, hasKey } from './ask.js?v=20261209k';
+import { $, $$, h, fill, when, dialog, grow, today, dayName, L, EN, LANG } from './ui.js?v=20261209l';
+import { items, media, uid } from './store.js?v=20261209l';
+import * as M from './media.js?v=20261209l';
+import { drawQuestion, transcribe, hasKey, pictureQuestions } from './ask.js?v=20261209l';
 
 export const ROOMS = EN ? { handrit: 'Script', hugmyndir: 'Ideas', utlit: 'Looks', dagbok: 'Diary' } : { handrit: 'Handrit', hugmyndir: 'Hugmyndir', utlit: L('Útlit', 'Looks'), dagbok: L('Dagbók', 'Diary') };
 // what a board is about is kept in Icelandic (so it is the same on every computer) and shown in her language
@@ -64,10 +64,21 @@ export function createRooms(ctx) {
     if (onclick) { img.addEventListener('click', onclick); img.style.cursor = 'zoom-in'; }
     return img;
   }
-  async function lightbox(id, extra = []) {
+  async function lightbox(id, extra = [], about = '') {
     const m = await M.meta(id) || {};
+    // the dramaturg looks at the picture with her: questions only, kept as ideas if she wants
+    const askBox = h('div', { class: 'bs-light__ask' });
+    if (hasKey()) askBox.append(h('button', { class: 'bs-btn', type: 'button', onclick: async e => {
+      e.target.disabled = true; fill(askBox, h('p', { class: 'bs-ask__wait mono' }, L('Gemini horfir …', 'Gemini is looking …')));
+      try {
+        const full = await media.get(id);
+        const w = ctx.works().find(x => x.id === ctx.current());
+        const qs = await pictureQuestions({ play: (w && w.title) || '', blob: full.blob, about });
+        fill(askBox, qs.length ? h('ol', { class: 'bs-qs' }, ...qs.map(q => h('li', {}, h('span', {}, q), h('button', { class: 'bs-link', type: 'button', onclick: async ev => { await put({ id: uid(), kind: 'idea', text: q + L(' #spurning', ' #question'), media: [id], work: ctx.current() || null, created: Date.now() }); ev.target.textContent = L('Geymt ✓', 'Kept ✓'); ev.target.disabled = true; } }, L('Geyma', 'Keep'))))) : h('p', { class: 'bs-hint' }, L('Engin spurning kom til baka.', 'No question came back.')));
+      } catch (err) { fill(askBox, h('p', { class: 'bs-ask__err' }, err.message)); }
+    } }, L('Spyrja um myndina', 'Ask about the picture')));
     const sw = (m.colors || []).map(c => h('button', { class: 'bs-swatch', type: 'button', title: c + L(' — afrita', ' — copy'), style: `background:${c}`, onclick: e => { navigator.clipboard && navigator.clipboard.writeText(c); e.currentTarget.dataset.copied = '✓'; } }, h('span', { class: 'mono' }, c)));
-    const d = dialog('', [h('img', { class: 'bs-light__img', src: await M.url(id), alt: '' }), sw.length ? h('div', { class: 'bs-swatches' }, ...sw) : null, ...extra], [], 'bs-light');
+    const d = dialog('', [h('img', { class: 'bs-light__img', src: await M.url(id), alt: '' }), sw.length ? h('div', { class: 'bs-swatches' }, ...sw) : null, ...extra, askBox], [], 'bs-light');
     return d;
   }
 
@@ -128,7 +139,7 @@ export function createRooms(ctx) {
       pics, audio, t,
       it.audio && !(it.text || '').trim() && hasKey() ? h('button', { class: 'bs-link', type: 'button', onclick: async e => {
         e.target.textContent = L('Skrifa upp…', 'Writing out…');
-        try { const m = await import('./store.js?v=20261209k').then(s => s.media.get(it.audio)); it.text = await transcribe(m.blob); t.value = it.text; t.dispatchEvent(new Event('input')); put(it); }
+        try { const m = await import('./store.js?v=20261209l').then(s => s.media.get(it.audio)); it.text = await transcribe(m.blob); t.value = it.text; t.dispatchEvent(new Event('input')); put(it); }
         catch (err) { alert(err.message); } e.target.remove();
       } }, L('Skrifa upptökuna upp', 'Write out the recording')) : null,
       h('footer', {},
@@ -281,7 +292,7 @@ export function createRooms(ctx) {
       h('button', { class: 'bs-link', type: 'button', onclick: () => move(1) }, L('Færa aftar →', 'Move later →')),
       c.url ? h('a', { class: 'bs-link', href: c.url, target: '_blank', rel: 'noopener noreferrer' }, L('Opna hlekkinn', 'Open the link')) : null)];
     let dlg;
-    if (c.media) dlg = await lightbox(c.media, extra);
+    if (c.media) dlg = await lightbox(c.media, extra, [b.title, KL(b.about), b.for, c.note].filter(Boolean).join(' · '));
     else dlg = dialog(c.color ? c.color : '', [c.color ? h('div', { class: 'bs-light__color', style: `background:${c.color}` }) : null, c.url && !c.media ? h('img', { class: 'bs-light__img', src: c.url, alt: '', referrerpolicy: 'no-referrer' }) : null, ...extra], [], 'bs-light');
     dlg.addEventListener('close', () => renderBoard());
     if (!c.media && !c.url && !c.color) note.focus();
@@ -372,6 +383,13 @@ export function createRooms(ctx) {
     },
     /** something came from Drive */
     async reload() { await load(); if (room !== 'handrit' && !document.activeElement?.matches('textarea, input')) renderRoom(); else renderSide(); },
+    /** a few lines added to today's page in a work's diary (a new page if there is none yet) */
+    async appendDiary(text, work) {
+      await load();
+      const d = live('diary').find(x => x.day === today() && (x.work || null) === (work || null));
+      if (d) { d.text = (d.text || '').replace(/\s+$/, '') + (d.text ? '\n\n' : '') + text; await put(d, { quiet: true }); }
+      else await put({ id: uid(), kind: 'diary', work: work || null, day: today(), text, media: [], created: Date.now() }, { quiet: true });
+    },
     /** open this board when Útlit is shown next */
     pickBoard(id) { S.board = id; },
     /** a question from the dramaturg, kept as an idea for its work */

@@ -639,3 +639,37 @@ td .bs-chips { margin: 0; }
   .pp-plan .pl-handle { display: none; }
 }
 @media (max-width: 820px) { .cm-line.sl-rev::after { right: 3px; } }
+
+/* Þýðing: her translation beside the original */
+.bs-f--inline { margin: 0; min-width: 180px; }
+.bs-tr__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin: 0 0 18px; position: sticky; top: 0; z-index: 3; background: var(--ink); padding: 10px 0; }
+.bs-tr__bar .bs-chips { margin: 0; }
+.bs-tr__bar .bs-row { margin-left: auto; }
+.bs-tr__progress { width: 140px; height: 6px; background: var(--ink-3); border-radius: 3px; overflow: hidden; }
+.bs-tr__progress i { display: block; height: 100%; background: #9be3a8; }
+.bs-tr__row { border-top: 1px solid var(--rule); padding: 16px 0 22px; }
+.bs-tr__head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+.bs-tr__head > .bs-link:first-child { font: 400 18px/1.2 var(--serif); color: var(--cream); text-decoration: none; text-transform: uppercase; letter-spacing: .03em; }
+.bs-tr__row--act .bs-tr__head > .bs-link:first-child { text-decoration: underline; }
+.bs-trbadge { font: 400 9.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; padding: 4px 7px; border-radius: 4px; background: var(--ink-3); color: var(--dim); }
+.bs-trbadge.is-done { background: color-mix(in srgb, #9be3a8 18%, transparent); color: #9be3a8; }
+.bs-trbadge.is-changed { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+.bs-tr__pair { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-items: start; }
+@media (max-width: 820px) { .bs-tr__pair { grid-template-columns: 1fr; } }
+.bs-tr__src { background: var(--ink-2); border-radius: 10px; padding: 14px 18px; font: 13.5px/1.5 "Courier Prime", "Courier New", monospace; color: color-mix(in srgb, var(--cream) 80%, transparent); }
+.tr-l { margin: 0; }
+.tr-character { text-align: center; text-transform: uppercase; margin-top: 8px; }
+.tr-paren { padding-left: 18%; font-style: italic; }
+.tr-direction { padding-left: 24%; font-style: italic; color: var(--dim); }
+.tr-scene, .tr-act { text-transform: uppercase; font-weight: 700; }
+.tr-synopsis, .tr-note { color: var(--dim); font-size: 12px; }
+.tr-blank { line-height: .7; }
+.bs-tr__in { width: 100%; background: var(--ink); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; color: var(--cream); font: 13.5px/1.5 "Courier Prime", "Courier New", monospace; resize: vertical; outline: none; }
+.bs-tr__in:focus { border-color: var(--dim); }
+.bs-tr__row.is-changed .bs-tr__in { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+.bs-tr__diff { margin-top: 10px; border: 1px solid var(--rule); border-radius: 10px; padding: 10px 12px; font-size: 13px; display: grid; gap: 3px; }
+.bs-tr__diff .mono { color: var(--dim); margin: 0 0 4px; }
+.bs-tr__diff .bs-btn { justify-self: start; margin-top: 8px; }
+.bs-tr__diff .bs-diff__add { background: color-mix(in srgb, #9be3a8 16%, transparent); color: var(--cream); padding: 2px 6px; border-radius: 4px; }
+.bs-tr__diff .bs-diff__del { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--dim); padding: 2px 6px; border-radius: 4px; }
+.bs-light__ask { margin-top: 12px; } .bs-light__ask .bs-qs { margin: 0; }

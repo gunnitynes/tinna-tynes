@@ -4,18 +4,19 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261209k';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261209k';
-import { createEditor, LABEL } from './editor.js?v=20261209k';
-import * as realDrive from './drive.js?v=20261209k';
+import * as F from './fountain.js?v=20261209l';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261209l';
+import { createEditor, LABEL } from './editor.js?v=20261209l';
+import * as realDrive from './drive.js?v=20261209l';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261209k';
-import { $, $$, h, fill, when, dialog, L, EN, LANG, LOC, setLang, dateLong } from './ui.js?v=20261209k';
-import { items, media } from './store.js?v=20261209k';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261209k';
-import { createAsk } from './ask.js?v=20261209k';
-import { createStage, renderMap, sidesHTML, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS } from './production.js?v=20261209k';
+import { createSync } from './sync.js?v=20261209l';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong } from './ui.js?v=20261209l';
+import { items, media } from './store.js?v=20261209l';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261209l';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261209l';
+import { renderTranslation } from './translation.js?v=20261209l';
+import { createStage, renderMap, sidesHTML, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS } from './production.js?v=20261209l';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : (Math.round(p * 10) / 10).toLocaleString(LOC) + L(' bls', ' pp');
@@ -172,6 +173,7 @@ function refresh() {
   if (prefs.view === 'cast') renderCast();
   if (prefs.view === 'plot') renderPlot();
   if (prefs.view === 'map') renderMapView();
+  if (prefs.view === 'tr') renderTr();
   if (SC && SC.rev) applyRev();
   if (ASK) ASK.refresh();
 }
@@ -266,6 +268,10 @@ function renderPlot() {
   STAGE.render($('#bsPlot'));
   loadBoards().catch(() => { });
 }
+function renderTr() {
+  if ($('#bsTr').contains(document.activeElement) && document.activeElement.matches('textarea, input')) return;
+  renderTranslation($('#bsTr'), { sc: () => SC, types: () => ED.types(), touch, goto: goScript, print: (html, t) => printHTML(html, t), download });
+}
 function renderMapView() { renderMap($('#bsMap'), { sc: () => SC, types: () => ED.types(), goto: goScript }); }
 
 /* ── revisions: what changed since a version she picks, starred in the margin and on paper ── */
@@ -289,11 +295,13 @@ function show(v) {
   $('#bsCast').hidden = v !== 'cast';
   $('#bsPlot').hidden = v !== 'plot';
   $('#bsMap').hidden = v !== 'map';
+  $('#bsTr').hidden = v !== 'tr';
   document.body.dataset.view = v;
   if (v === 'cards') renderCards();
   if (v === 'cast') renderCast();
   if (v === 'plot') renderPlot();
   if (v === 'map') renderMapView();
+  if (v === 'tr') renderTr();
   if (v === 'script') requestAnimationFrame(() => ED.view.focus());
 }
 
@@ -439,6 +447,44 @@ function printDoc(kind, o = {}) {
   if (kind === 'plot') return printHTML(plotHTML(SC, t), SC.title + L(' — búningar', ' — costumes'));
   if (kind === 'plan') return printHTML(`<header class="pp-dochead"><h1>${F.inline(SC.title || '')}</h1><p>${F.inline(L('Grunnmynd — ', 'Ground plan — ') + o.title)}</p></header><div class="pp-plan">${o.svg}</div>`, SC.title + ' — ' + o.title);
 }
+/* ── stopping for the day: where she stopped, and one question to take home, both kept in the diary ── */
+async function stopDay() {
+  await save();
+  const ls = SC.text.split('\n');
+  const vs = await versions.of(SC.id);
+  const morning = vs.filter(v => v.auto && new Date(v.at).toDateString() === new Date().toDateString()).pop();
+  const set = morning ? changedLines(morning.text, SC.text) : null;
+  const todayText = set ? [...set].sort((a, b) => a - b).map(i => ls[i]).filter(l => l.trim()).join('\n') : '';
+  const words = morning ? F.measure(ls).words - F.measure(morning.text.split('\n')).words : null;
+  const where = grow(h('textarea', { rows: 2, spellcheck: 'true', lang: LANG, placeholder: L('Hvar hættirðu? Hvað ætlaðirðu að gera næst? (fyrir þig á morgun)', 'Where did you stop? What were you about to do next? (for you tomorrow)') }));
+  const qBox = h('p', { class: 'bs-ask__q' }, h('span', { class: 'bs-ask__wait mono' }, L('Ein spurning er á leiðinni …', 'A question is on its way …')));
+  let q = null;
+  const draw = async () => {
+    try {
+      const scene = F.outline(ls, ED.types()).filter(p => p.type === 'scene' && p.line < lineNow).pop();
+      q = hasKey() ? await dayQuestion({ play: SC.title, today: todayText, scene: scene ? ls.slice(scene.line, scene.end).join('\n') : SC.text.slice(0, 20000) }) : null;
+    } catch (e) { console.warn(e); }
+    q = q || drawQuestion();
+    fill(qBox, q);
+  };
+  const d = dialog(L('Hætta í dag', 'Stopping for today'), [
+    words != null ? h('p', { class: 'bs-hint' }, words > 0 ? L(`Í dag: ${words} orð bættust við.`, `Today: ${words} words more.`) : words < 0 ? L(`Í dag: verkið styttist um ${-words} orð.`, `Today: the play got ${-words} words shorter.`) : L('Í dag: jafnmörg orð og í morgun, en annar texti.', 'Today: as many words as this morning, but different ones.')) : null,
+    h('label', { class: 'bs-f' }, h('span', {}, L('Þar sem ég hætti', 'Where I stopped')), where),
+    h('p', { class: 'bs-hint' }, L('Og ein spurning til að taka með heim, ekki til að svara núna:', 'And one question to take home, not to answer now:')),
+    qBox,
+    h('button', { class: 'bs-link', type: 'button', onclick: () => { fill(qBox, h('span', { class: 'bs-ask__wait mono' }, '…')); draw(); } }, L('Önnur spurning', 'Another question')),
+  ], [h('button', { class: 'bs-btn is-main', type: 'button', onclick: async e => {
+    e.target.disabled = true;
+    const at = new Date().toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit', hour12: false });
+    const lines = [L(`Hætti kl. ${at}`, `Stopped at ${at}`) + (words != null && words !== 0 ? ` (${words > 0 ? '+' : ''}${words} ${L('orð', 'words')})` : '') + '.'];
+    if (where.value.trim()) lines.push(where.value.trim());
+    if (q) lines.push(L('Spurning til morguns: ', 'A question for tomorrow: ') + q);
+    await ROOMSX.appendDiary(lines.join('\n\n'), SC.id);
+    d.close(); status(L('Komið í dagbókina', 'In the diary'), 'is-ok');
+  } }, L('Geyma í dagbókinni', 'Keep in the diary'))]);
+  where.focus();
+  draw();
+}
 function sidesDlg() {
   const lines = SC.text.split('\n'), types = ED.types();
   const names = [...new Set([...F.cast(lines, types).map(x => x.name), ...Object.keys(SC.chars || {})])];
@@ -486,6 +532,7 @@ function moreMenu(btn) {
       ALL = await scripts.all(); const next = ALL.find(x => !x.trashed);
       next ? open(next.id) : newScript();
     }),
+    item(L('Hætta í dag…', 'Stop for today…'), stopDay, L('hvar þú hættir, og ein spurning heim', 'where you stopped, and one question home')),
     item(L('Flýtilyklar og hjálp', 'Shortcuts and help'), helpDlg, '?'),
     h('hr'),
     item(EN ? 'Íslenska' : 'English', async () => { await save(); setLang(EN ? 'is' : 'en'); }, EN ? 'skipta yfir á íslensku' : 'show Baksviðs in English'));
@@ -614,7 +661,7 @@ function setRoom(r) {
   $('#bsRoomSide').hidden = r === 'handrit';
   $('#bsRoom').hidden = r === 'handrit';
   $('#bsRoomName').textContent = r === 'handrit' ? '' : ROOMS[r];
-  if (r !== 'handrit') ['#bsPaper', '#bsCards', '#bsCast', '#bsPlot', '#bsMap'].forEach(x => { $(x).hidden = true; });
+  if (r !== 'handrit') ['#bsPaper', '#bsCards', '#bsCast', '#bsPlot', '#bsMap', '#bsTr'].forEach(x => { $(x).hidden = true; });
   if (ASK) ASK.toggle(false);
   if (r === 'handrit') show(prefs.view || 'script');
   ROOMSX.show(r);
@@ -700,6 +747,12 @@ async function boot() {
       const p = sc.filter(x => x.line < lineNow).pop() || sc[0];
       if (!p) return lines.length > 3 ? { title: L('Allt verkið', 'The whole play'), text: SC.text.slice(0, 20000) } : null;
       return { title: p.title, text: lines.slice(p.line, p.end).join('\n') };
+    },
+    act: () => {
+      const lines = SC.text.split('\n'), parts = F.outline(lines, ED.types()), acts = parts.filter(p => p.type === 'act');
+      if (!acts.length) return SC.text.trim() ? { title: L('Allt verkið', 'The whole play'), text: SC.text } : null;
+      const i = Math.max(0, acts.findLastIndex(a => a.line < lineNow));
+      return { title: acts[i].title, text: lines.slice(acts[i].line, acts[i + 1] ? acts[i + 1].line : lines.length).join('\n') };
     },
   });
   $('#bsAskBtn').addEventListener('click', () => ASK.toggle());

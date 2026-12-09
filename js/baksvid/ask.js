@@ -7,8 +7,8 @@
                 (names, ages, time, who knows what) — and only points.
    Gemini runs with her own key from Google AI Studio, kept only in this browser. The answers that
    must be questions come back as a list the page checks: anything that is not a question is dropped. */
-import { $, h, fill, grow, L, EN, LANG } from './ui.js?v=20261209k';
-import * as F from './fountain.js?v=20261209k';
+import { $, h, fill, grow, L, EN, LANG } from './ui.js?v=20261209l';
+import * as F from './fountain.js?v=20261209l';
 
 const DECK_EN = {
   'The character': [
@@ -206,6 +206,38 @@ export async function interview({ play, text, who, history }) {
     contents: history.map(m => ({ role: m.me ? 'user' : 'model', parts: [{ text: m.t }] })),
   });
 }
+/** the play's shape in short: each act and scene, with its line of synopsis and who is in it */
+export function shapeOf(text) {
+  const lines = text.split('\n'), parts = F.outline(lines, F.classify(lines));
+  let n = 0;
+  return parts.map(p => p.type === 'act' ? '# ' + p.title : `${++n}. ${p.title}${p.synopsis ? ' — ' + p.synopsis : ''}${p.speakers.length ? ' (' + p.speakers.join(', ') + ')' : ''} [${p.words} ${EN ? 'words' : 'orð'}]`).join('\n');
+}
+/** a whole act: questions about its structure, not about lines */
+export async function actQuestions({ play, act, shape }) {
+  const j = await gemini({
+    system: rule(), schema: LIST,
+    contents: [{ role: 'user', parts: [{ text: EN ? `The play: ${play}\n\nThe shape of the whole play (acts, scenes, synopsis, who is in each):\n${shape}\n\nThe act to read, in full (“${act.title}”):\n${act.text.slice(0, 150000)}\n\nRead the act as a whole and ask 4 to 6 questions about its structure: where it starts and where it ends up, what drives it forward, the order of the scenes, what each scene changes, where the weight lies, who is missing for long stretches, how it hands over to what comes after. Each question is one sentence to the author. Never propose a structure, a cut, a move or an addition, and never judge. Return only the questions.` : `Verkið: ${play}\n\nLögun alls verksins (þættir, atriði, lýsing, hver er í hverju):\n${shape}\n\nÞátturinn sem á að lesa, í heild („${act.title}“):\n${act.text.slice(0, 150000)}\n\nLestu þáttinn sem heild og spurðu 4 til 6 spurninga um byggingu hans: hvar hann byrjar og hvar hann endar, hvað knýr hann áfram, röð atriðanna, hverju hvert atriði breytir, hvar þunginn liggur, hver hverfur lengi, hvernig hann skilar af sér til þess sem kemur á eftir. Hver spurning er ein setning til höfundarins. Aldrei stinga upp á byggingu, niðurskurði, tilfærslu eða viðbót, og aldrei dæma. Skilaðu bara spurningunum.` }] }],
+  });
+  return onlyQuestions(j.questions);
+}
+/** a picture from a board: questions about what it does for the play, never what to do with it */
+export async function pictureQuestions({ play, blob, about }) {
+  const data = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(blob); });
+  const j = await gemini({
+    system: rule(), schema: LIST,
+    contents: [{ role: 'user', parts: [{ inlineData: { mimeType: blob.type || 'image/jpeg', data } }, { text: EN ? `The play: ${play}\n${about ? 'Where the picture is kept: ' + about + '\n' : ''}\nThis picture is on one of the author’s mood boards. Ask 3 to 4 questions that help her see what she sees in it: what in it belongs to the play, the light, the material, the colour, the time, who would stand in it, what it leaves out. Look closely and name what is actually in the picture. One sentence each. Never suggest a design, never describe what the set or costume should be, never judge. Return only the questions.` : `Verkið: ${play}\n${about ? 'Hvar myndin er geymd: ' + about + '\n' : ''}\nÞessi mynd er á einu af útlitsborðum höfundarins. Spurðu 3 til 4 spurninga sem hjálpa henni að sjá hvað hún sér í henni: hvað í henni tilheyrir verkinu, birtan, efnið, liturinn, tíminn, hver myndi standa í henni, hvað vantar í hana. Horfðu vel og nefndu það sem raunverulega er á myndinni. Ein setning hver. Aldrei stinga upp á hönnun, aldrei lýsa því hvernig leikmynd eða búningur eigi að vera, aldrei dæma. Skilaðu bara spurningunum.` }] }],
+  });
+  return onlyQuestions(j.questions);
+}
+/** stopping for the day: one question to carry home, about what she wrote today */
+export async function dayQuestion({ play, today, scene }) {
+  const j = await gemini({
+    system: rule(), schema: LIST, temperature: .9,
+    contents: [{ role: 'user', parts: [{ text: EN ? `The play: ${play}\n\n${today ? 'What the author wrote or changed today:\n' + today.slice(0, 40000) : 'The scene she was working in:\n' + (scene || '').slice(0, 30000)}\n\nShe is stopping for the day. Ask her ONE question to carry with her until tomorrow: open, about what she wrote, the kind that works on its own in the back of the mind. One sentence. No suggestion, no judgement, no praise. Return a list with that one question.` : `Verkið: ${play}\n\n${today ? 'Það sem höfundurinn skrifaði eða breytti í dag:\n' + today.slice(0, 40000) : 'Atriðið sem hún var að vinna í:\n' + (scene || '').slice(0, 30000)}\n\nHún er að hætta í dag. Spurðu hana EINNAR spurningar til að bera með sér til morguns: opinnar, um það sem hún skrifaði, af því tagi sem vinnur sjálf aftast í huganum. Ein setning. Engin tillaga, enginn dómur, ekkert hrós. Skilaðu lista með þessari einu spurningu.` }] }],
+  });
+  return onlyQuestions(j.questions)[0] || null;
+}
+
 /** a voice memo written out, word for word (her own words, nothing added) */
 export async function transcribe(blob) {
   const data = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(blob); });
@@ -216,9 +248,9 @@ export async function transcribe(blob) {
 }
 
 /* ── the panel ── */
-/** ctx: { play(), text(), cast(), scene(), work(), keep(text, work), goto(line) } */
+/** ctx: { play(), text(), cast(), scene(), act(), work(), keep(text, work), goto(line) } */
 export function createAsk(ctx) {
-  let tab = 'deck', cat = null, who = null, chat = [], busy = false;
+  let tab = 'deck', cat = null, who = null, chat = [], busy = false, scope = 'scene';
   const panel = h('aside', { class: 'bs-ask', id: 'bsAsk', 'aria-label': L('Spyrja', 'Ask'), hidden: true });
   document.body.append(panel);
   const keepBtn = q => h('button', { class: 'bs-link', type: 'button', title: L('Geyma í hugmyndum, merkt verkinu', 'Keep in ideas, tagged with the work'), onclick: e => { ctx.keep(q + L(' #spurning', ' #question'), ctx.work()); e.target.textContent = L('Geymt ✓', 'Kept ✓'); e.target.disabled = true; } }, L('Geyma', 'Keep'));
@@ -250,15 +282,20 @@ export function createAsk(ctx) {
   }
   function scene(box) {
     if (needKey()) return fill(box, setup());
-    const sc = ctx.scene();
-    const focus = h('select', { class: 'bs-sel' }, ...(EN ? [['', 'In general'], ['what the characters want', 'What the characters want'], ['what goes unsaid', 'The unsaid'], ['power and who is in charge', 'Who has the power'], ['what changes', 'What changes']] : [['', 'Almennt'], ['hvað persónurnar vilja', 'Það sem persónurnar vilja'], ['það sem er ósagt', 'Það ósagða'], ['valdið og hver ræður', 'Hver ræður'], ['hvað breytist', 'Hvað breytist']]).map(([v, l]) => h('option', { value: v }, l)));
+    const sc = ctx.scene(), act = ctx.act();
     const out = h('div', { class: 'bs-ask__out' });
-    fill(box,
+    const scopes = h('div', { class: 'bs-chips' },
+      h('button', { class: 'bs-chip' + (scope === 'scene' ? ' is-on' : ''), type: 'button', onclick: () => { scope = 'scene'; render(); } }, L('Atriðið', 'The scene')),
+      h('button', { class: 'bs-chip' + (scope === 'act' ? ' is-on' : ''), type: 'button', onclick: () => { scope = 'act'; render(); } }, L('Allur þátturinn', 'The whole act')));
+    const show = qs => fill(out, qs.length ? h('ol', { class: 'bs-qs' }, ...qs.map(q => h('li', {}, h('span', {}, q), keepBtn(q)))) : h('p', { class: 'bs-hint' }, L('Engin spurning kom til baka. Reyndu aftur.', 'No question came back. Try again.')));
+    if (scope === 'act') return fill(box, scopes,
+      h('p', { class: 'bs-hint' }, act ? h('span', {}, L('Gemini les ', 'Gemini reads '), h('b', {}, act.title), L(' í heild og spyr um bygginguna: röðina, hvað knýr hann áfram, hvar þunginn liggur. Ekki um einstakar línur.', ' whole and asks about its structure: the order, what drives it, where the weight lies. Not about single lines.')) : L('Skrifaðu eitthvað fyrst.', 'Write something first.')),
+      h('button', { class: 'bs-btn is-main', type: 'button', disabled: !act, onclick: () => run(out, async () => show(await actQuestions({ play: ctx.play(), act, shape: shapeOf(ctx.text()) }))) }, L('Spyrja um þáttinn', 'Ask about the act')),
+      out);
+    const focus = h('select', { class: 'bs-sel' }, ...(EN ? [['', 'In general'], ['what the characters want', 'What the characters want'], ['what goes unsaid', 'The unsaid'], ['power and who is in charge', 'Who has the power'], ['what changes', 'What changes']] : [['', 'Almennt'], ['hvað persónurnar vilja', 'Það sem persónurnar vilja'], ['það sem er ósagt', 'Það ósagða'], ['valdið og hver ræður', 'Hver ræður'], ['hvað breytist', 'Hvað breytist']]).map(([v, l]) => h('option', { value: v }, l)));
+    fill(box, scopes,
       h('p', { class: 'bs-hint' }, sc ? h('span', {}, L('Atriðið sem þú ert í: ', 'The scene you are in: '), h('b', {}, sc.title || L('Atriði', 'Scene'))) : L('Settu bendilinn í atriði í handritinu.', 'Put the cursor in a scene in the script.')),
-      h('div', { class: 'bs-row' }, focus, h('button', { class: 'bs-btn is-main', type: 'button', disabled: !sc, onclick: () => run(out, async () => {
-        const qs = await sceneQuestions({ play: ctx.play(), cast: ctx.cast(), scene: sc.text, focus: focus.value });
-        fill(out, qs.length ? h('ol', { class: 'bs-qs' }, ...qs.map(q => h('li', {}, h('span', {}, q), keepBtn(q)))) : h('p', { class: 'bs-hint' }, L('Engin spurning kom til baka. Reyndu aftur.', 'No question came back. Try again.')));
-      }) }, L('Spyrja um atriðið', 'Ask about the scene'))),
+      h('div', { class: 'bs-row' }, focus, h('button', { class: 'bs-btn is-main', type: 'button', disabled: !sc, onclick: () => run(out, async () => show(await sceneQuestions({ play: ctx.play(), cast: ctx.cast(), scene: sc.text, focus: focus.value }))) }, L('Spyrja um atriðið', 'Ask about the scene'))),
       out);
   }
   function talk(box) {
