@@ -6,10 +6,10 @@
               links, notes and colours; each picture's colours are read and the board's own palette
               is drawn from all of them.
    Dagbók     the process diary, one page a day, per work (or for nothing in particular). */
-import { $, $$, h, fill, when, dialog, grow, today, dayName, L, EN, LANG } from './ui.js?v=20261209h';
-import { items, uid } from './store.js?v=20261209h';
-import * as M from './media.js?v=20261209h';
-import { drawQuestion, transcribe, hasKey } from './ask.js?v=20261209h';
+import { $, $$, h, fill, when, dialog, grow, today, dayName, L, EN, LANG } from './ui.js?v=20261209i';
+import { items, uid } from './store.js?v=20261209i';
+import * as M from './media.js?v=20261209i';
+import { drawQuestion, transcribe, hasKey } from './ask.js?v=20261209i';
 
 export const ROOMS = EN ? { handrit: 'Script', hugmyndir: 'Ideas', utlit: 'Looks', dagbok: 'Diary' } : { handrit: 'Handrit', hugmyndir: 'Hugmyndir', utlit: L('Útlit', 'Looks'), dagbok: L('Dagbók', 'Diary') };
 // what a board is about is kept in Icelandic (so it is the same on every computer) and shown in her language
@@ -128,7 +128,7 @@ export function createRooms(ctx) {
       pics, audio, t,
       it.audio && !(it.text || '').trim() && hasKey() ? h('button', { class: 'bs-link', type: 'button', onclick: async e => {
         e.target.textContent = L('Skrifa upp…', 'Writing out…');
-        try { const m = await import('./store.js?v=20261209h').then(s => s.media.get(it.audio)); it.text = await transcribe(m.blob); t.value = it.text; t.dispatchEvent(new Event('input')); put(it); }
+        try { const m = await import('./store.js?v=20261209i').then(s => s.media.get(it.audio)); it.text = await transcribe(m.blob); t.value = it.text; t.dispatchEvent(new Event('input')); put(it); }
         catch (err) { alert(err.message); } e.target.remove();
       } }, L('Skrifa upptökuna upp', 'Write out the recording')) : null,
       h('footer', {},

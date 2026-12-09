@@ -1,4 +1,4 @@
-import { L } from './ui.js?v=20261209h';
+import { L } from './ui.js?v=20261209i';
 /* Baksviðs ↔ her Google Drive: the sign-in and the few Drive calls the sync needs.
    Sign-in is Google's own window (Google Identity Services); the site only ever holds a one-hour
    pass, kept in this tab, never stored on the server. The permission asked for is the narrowest
@@ -21,6 +21,8 @@ try { const t = JSON.parse(sessionStorage.getItem('bs.tok') || 'null'); if (t &&
 
 export const configured = () => !!CLIENT_ID;
 export const signedIn = () => !!token && Date.now() < expires - 60e3;
+/** how long the pass has left, in ms (0 when there is none) */
+export const expiresIn = () => token ? Math.max(0, expires - Date.now()) : 0;
 
 function gis() {
   if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();

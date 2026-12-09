@@ -4,17 +4,17 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Búningar (the costume plot: who is on in which scene, what they wear, where the changes are quick).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261209h';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261209h';
-import { createEditor, LABEL } from './editor.js?v=20261209h';
-import * as realDrive from './drive.js?v=20261209h';
+import * as F from './fountain.js?v=20261209i';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261209i';
+import { createEditor, LABEL } from './editor.js?v=20261209i';
+import * as realDrive from './drive.js?v=20261209i';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261209h';
-import { $, $$, h, fill, when, dialog, L, EN, LANG, LOC, setLang } from './ui.js?v=20261209h';
-import { items, media } from './store.js?v=20261209h';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261209h';
-import { createAsk } from './ask.js?v=20261209h';
+import { createSync } from './sync.js?v=20261209i';
+import { $, $$, h, fill, when, dialog, L, EN, LANG, LOC, setLang } from './ui.js?v=20261209i';
+import { items, media } from './store.js?v=20261209i';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261209i';
+import { createAsk } from './ask.js?v=20261209i';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : (Math.round(p * 10) / 10).toLocaleString(LOC) + L(' bls', ' pp');
@@ -99,7 +99,7 @@ async function save() {
     SC._dayCopy = new Date().toDateString();
   }
   const { _before, ...keep } = SC;
-  try { await scripts.put(keep); status(L('Vistað', 'Saved'), 'is-ok'); if (SYNC && drive.signedIn()) SYNC.soon(); }
+  try { await scripts.put(keep); status(L('Vistað', 'Saved'), 'is-ok'); changed(); }
   catch (e) { status(L('Tókst ekki að vista!', 'Could not save!'), 'is-bad'); console.error(e); }
   renderList();
 }
@@ -139,7 +139,7 @@ function renderList() {
         h('button', { class: 'bs-link', type: 'button', onclick: async () => { s.trashed = false; await scripts.put(s); ALL = await scripts.all(); renderList(); } }, L('Sækja', 'Restore')),
         h('button', { class: 'bs-link is-bad', type: 'button', onclick: async () => {
           if (!confirm(L(`Eyða „${s.title}“ fyrir fullt og allt, með öllum vistuðum útgáfum? Það er ekki hægt að afturkalla.`, `Delete “${s.title}” for good, with all its saved versions? This cannot be undone.`))) return;
-          await scripts.destroy(s.id); if (SYNC) { SYNC.forget(s.id); if (drive.signedIn()) SYNC.soon(500); } ALL = await scripts.all(); renderList();
+          await scripts.destroy(s.id); if (SYNC) { SYNC.forget(s.id); changed(500); } ALL = await scripts.all(); renderList();
         } }, L('Eyða alveg', 'Delete forever'))))) : null].filter(Boolean));
 }
 function renderOutline() {
@@ -419,7 +419,7 @@ function moreMenu(btn) {
         : item(L('Tengja Google Drive', 'Connect Google Drive'), connect, L('allt geymt líka í Drive-inu þínu', 'everything kept in your Drive too')),
       localStorage.getItem('bs.driveOn') ? item(L('Aftengja Google Drive', 'Disconnect Google Drive'), () => {
         if (!confirm(L('Aftengja Drive á þessari tölvu? Ekkert er tekið úr Drive og ekkert af þessari tölvu; það hættir bara að samstilla hér þar til þú tengir aftur.', 'Disconnect Drive on this computer? Nothing is taken out of Drive or off this computer; it just stops syncing here until you connect again.'))) return;
-        drive.signOut(); localStorage.removeItem('bs.driveOn'); driveState('off');
+        drive.signOut(); localStorage.removeItem('bs.driveOn'); localStorage.removeItem('bs.pending'); pending = false; driveState('off');
       }) : null,
       h('hr')] : []),
     item(L('Taka afrit af öllu', 'Back up everything'), async () => download('baksvid-afrit-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(await dump()), 'application/json'), L('ein skrá með öllum verkum og útgáfum', 'one file with every work and version')),
@@ -443,28 +443,61 @@ function moreMenu(btn) {
   document.body.append(m);
   addEventListener('pointerdown', out, true);
 }
-/* ── Google Drive: this computer writes, Drive keeps (drive.js, sync.js) ── */
+/* ── Google Drive: this computer writes, Drive keeps (drive.js, sync.js) ──
+   One small round button, the sync sign: green when there is nothing for her to do (spinning while
+   it sends), red with a word beside it when Drive needs her. Google's pass lasts an hour and only a
+   click can get a new one, so:
+     · her next click anywhere renews it, ten minutes before it runs out or any time after;
+     · what she has changed since the last round in Drive is remembered (bs.pending, survives a
+       reload), so the red says "not in Drive yet" until it is;
+     · going to another window or tab sends it, and closing the page with something not yet in
+       Drive asks the browser to stop and check first. */
 let SYNC = null, DSTATE = 'off';
+const driveOn = () => !!localStorage.getItem('bs.driveOn');
+let pending = localStorage.getItem('bs.pending') === '1', pendSeq = 0, roundSeq = -1;
+function changed(ms) {
+  if (!SYNC) return;
+  pendSeq++;
+  if (driveOn() && !pending) { pending = true; localStorage.setItem('bs.pending', '1'); }
+  driveState(DSTATE);
+  // leaving the window (or a phone going to sleep): no waiting for the typing to settle
+  if (drive.signedIn()) SYNC.soon(document.hidden ? 0 : ms);
+}
 function driveState(st, err) {
   DSTATE = st;
   const b = $('#bsDrive'); if (!b) return;
-  const was = !!localStorage.getItem('bs.driveOn');
+  // green only while the pass is good: a pass that ran out since the last round is red at once
+  if ((st === 'off' || st === 'ok') && driveOn() && !drive.signedIn()) st = 'auth';
   const last = SYNC && SYNC.book().last;
+  const at = last ? new Date(last).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
   const T = {
-    off: ['Drive', L('Tengja Google Drive: allt geymt líka í Drive-inu þínu', 'Connect Google Drive: everything kept in your Drive too')],
-    auth: [L('Drive · tengja', 'Drive · connect'), L('Tengingin rennur út eftir klukkutíma. Smelltu til að tengja aftur; á meðan er allt vistað hér.', 'The connection runs out after an hour. Click to connect again; meanwhile everything is saved here.')],
-    busy: ['Drive …', L('Samstilli við Google Drive', 'Syncing with Google Drive')],
-    ok: [L('Í Drive', 'In Drive'), L('Allt komið í Drive', 'Everything is in Drive') + (last ? L(' — síðast kl. ', ' — last at ') + new Date(last).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit', hour12: false }) : '')],
-    error: [L('Drive · villa', 'Drive · error'), L('Tókst ekki að samstilla: ', 'Could not sync: ') + ((err && err.message) || L('óþekkt villa', 'unknown error')) + L('. Allt er samt vistað á þessari tölvu.', '. Everything is still saved on this computer.')],
-  }[st === 'off' && was ? 'auth' : st];
-  b.querySelector('.bs-drive__t').textContent = T[0]; b.title = T[1]; b.dataset.state = st === 'off' && was ? 'auth' : st;
+    off: ['', L('Tengja Google Drive: þá er allt líka geymt í Drive-inu þínu', 'Connect Google Drive: then everything is kept in your Drive too')],
+    auth: [pending ? L('Ekki í Drive enn', 'Not in Drive yet') : L('Tengja Drive', 'Connect Drive'),
+      L('Tengingin við Drive rann út (Google lætur hana gilda í klukkutíma). Smelltu hér, eða hvar sem er á síðunni, og hún tengist aftur. Allt er vistað á þessari tölvu á meðan', 'The connection to Drive ran out (Google lets it last an hour). Click here, or anywhere on the page, and it connects again. Everything is saved on this computer meanwhile')
+      + (pending ? L(', og það sem bíður fer í Drive um leið.', ', and what is waiting goes to Drive straight away.') : '.')],
+    busy: ['', L('Sendi í Google Drive …', 'Sending to Google Drive …')],
+    ok: ['', L('Allt komið í Drive', 'Everything is in Drive') + (at ? L(' — síðast kl. ', ' — last at ') + at : '') + L('. Ekkert sem þú þarft að gera.', '. Nothing for you to do.')],
+    error: [L('Drive: villa', 'Drive: error'), L('Tókst ekki að senda í Drive: ', 'Could not send to Drive: ') + ((err && err.message) || L('óþekkt villa', 'unknown error')) + L('. Allt er vistað á þessari tölvu. Smelltu til að reyna aftur.', '. Everything is saved on this computer. Click to try again.')],
+  }[st];
+  b.querySelector('.bs-drive__t').textContent = T[0]; b.title = T[1]; b.setAttribute('aria-label', T[1]); b.dataset.state = st;
+  document.body.classList.toggle('is-drivebad', st === 'auth' || st === 'error');
 }
-async function connect() {
-  try {
-    await drive.signIn({ again: !!localStorage.getItem('bs.driveOn') });
-    localStorage.setItem('bs.driveOn', '1');
-    await SYNC.now();
-  } catch (e) { if (e && e.name !== 'AuthError') { driveState(drive.signedIn() ? 'error' : 'off', e); console.warn(e); } }
+let connecting = null, quietUntil = 0;
+function connect({ quiet = false } = {}) {
+  if (connecting) return connecting;
+  connecting = (async () => {
+    try {
+      await drive.signIn({ again: driveOn() });
+      localStorage.setItem('bs.driveOn', '1');
+      await SYNC.now();
+    } catch (e) {
+      // a renewal on a passing click that did not go through: the red button says so, and the
+      // passing clicks leave it alone for two minutes (the button itself always tries)
+      if (quiet) { quietUntil = Date.now() + 120e3; driveState(drive.signedIn() ? 'error' : 'auth', e); }
+      else if (e && e.name !== 'AuthError') { driveState(drive.signedIn() ? 'error' : 'off', e); console.warn(e); }
+    } finally { connecting = null; }
+  })();
+  return connecting;
 }
 async function fromDrive(ids) {
   ALL = await scripts.all(); renderList();
@@ -479,24 +512,42 @@ async function fromDrive(ids) {
   if ($('#bsTitle') !== document.activeElement) $('#bsTitle').value = SC.title || '';
   refresh();
 }
+const SYNC_ICON = '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3.5V8h4.5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20.5V16h-4.5"/></svg>';
 function setupDrive() {
   if (!drive.configured()) return;
   SYNC = createSync({
     api: drive, store: { scripts, versions, items, media },
     book: { get: () => { try { return JSON.parse(localStorage.getItem('bs.sync') || 'null'); } catch { return null; } }, set: b => localStorage.setItem('bs.sync', JSON.stringify(b)) },
     onChange: ids => fromDrive(ids),
-    onState: (st, e) => { driveState(st, e); if (st === 'error') console.warn('Drive', e); },
+    onState: (st, e) => {
+      if (st === 'busy') roundSeq = pendSeq;
+      // in Drive: unless she changed something while it was sending (then the next round takes it)
+      if (st === 'ok' && roundSeq === pendSeq) { pending = false; localStorage.removeItem('bs.pending'); }
+      driveState(st, e); if (st === 'error') console.warn('Drive', e);
+    },
   });
   const b = h('button', { class: 'bs-drive mono', id: 'bsDrive', type: 'button', onclick: () => drive.signedIn() ? SYNC.now().catch(() => { }) : connect() },
-    h('i', { 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 9.2 4.5 4.5 0 0 0 7 18z"/></svg>' }), h('span', { class: 'bs-drive__t' }, 'Drive'));
+    h('i', { 'aria-hidden': 'true', html: SYNC_ICON }), h('span', { class: 'bs-drive__t' }));
   $('#bsVersions').before(b);
   driveState('off');
   drive.prepare();
+  // her next click renews the pass (a click is the only thing Google's window may open from)
+  document.addEventListener('click', e => {
+    if (!driveOn() || connecting || e.target.closest('#bsDrive') || Date.now() < quietUntil) return;
+    if (!drive.signedIn() || drive.expiresIn() < 10 * 60e3) connect({ quiet: true });
+  }, true);
   // the rhythm: at the start, when she comes back to the window, and every minute while it is open
-  const tick = () => { if (drive.signedIn() && !document.hidden) SYNC.now().catch(() => { }); else if (localStorage.getItem('bs.driveOn') && !drive.signedIn()) driveState('auth'); };
+  const tick = () => { if (drive.signedIn() && !document.hidden) SYNC.now().catch(() => { }); else if (driveOn() && !drive.signedIn()) driveState('auth'); };
   if (drive.signedIn()) setTimeout(tick, 400);
   addEventListener('focus', tick);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+  // leaving the window: what is waiting goes now, not in a minute
+  document.addEventListener('visibilitychange', async () => {
+    if (!document.hidden) return tick();
+    await save(); if (ROOMSX) ROOMSX.flush();
+    if (pending && drive.signedIn()) SYNC.now().catch(() => { });
+  });
+  // closing the page with something not yet in Drive: the browser asks her first
+  addEventListener('beforeunload', e => { if (pending && driveOn()) { if (drive.signedIn()) SYNC.now().catch(() => { }); e.preventDefault(); e.returnValue = ''; } });
   setInterval(tick, 60e3);
 }
 
@@ -582,8 +633,8 @@ async function boot() {
   ROOMSX = createRooms({
     works: () => ALL.filter(s => !s.trashed).map(s => ({ id: s.id, title: s.id === SC?.id ? SC.title : s.title })),
     current: () => SC && SC.id,
-    changed: () => { if (SYNC && drive.signedIn()) SYNC.soon(); },
-    forget: (id, gone) => { if (SYNC) { SYNC.forgetItem(id, gone); if (drive.signedIn()) SYNC.soon(500); } },
+    changed: () => changed(),
+    forget: (id, gone) => { if (SYNC) { SYNC.forgetItem(id, gone); changed(500); } },
   });
   ASK = createAsk({
     play: () => SC.title || L('Án titils', 'Untitled'),
@@ -615,12 +666,12 @@ async function boot() {
     dialog(L('Velkomin baksviðs', 'Welcome backstage'), EN ? [
       h('p', {}, 'This room is only for you. Nothing on the website links here.'),
       h('p', {}, 'On the left are the rooms: Script, Ideas (from your phone too: text, pictures, voice), Looks (boards for set, costumes and light) and Diary. “Ask” at the top is the dramaturg: it asks questions and never writes anything for you.'),
-      h('p', {}, 'Everything is kept in this browser. Click “Drive” at the top and it is kept in your Google Drive too, waiting for you on your other computers and your phone.'),
+      h('p', {}, 'Everything is kept in this browser. Click the circle of arrows at the top and it is kept in your Google Drive too, waiting for you on your other computers and your phone. Green circle: everything is in Drive. Red: click, and it connects again.'),
       h('p', { class: 'bs-hint' }, 'Press ? at any time to see the shortcuts.'),
     ] : [
       h('p', {}, 'Þetta herbergi er bara fyrir þig. Það er hvergi tengt af vefnum.'),
       h('p', {}, 'Til vinstri eru herbergin: Handrit, Hugmyndir (líka úr símanum: texti, myndir, rödd), Útlit (borð fyrir leikmynd, búninga og ljós) og Dagbók. „Spyrja“ efst er dramatúrginn: hann spyr spurninga og skrifar aldrei neitt fyrir þig.'),
-      h('p', {}, 'Allt er geymt í þessum vafra. Smelltu á „Drive“ efst og þá er allt líka geymt í Google Drive-inu þínu, og bíður þín á hinum tölvunum og í símanum.'),
+      h('p', {}, 'Allt er geymt í þessum vafra. Smelltu á hringinn með örvunum efst og þá er allt líka geymt í Google Drive-inu þínu, og bíður þín á hinum tölvunum og í símanum. Grænn hringur: allt komið í Drive. Rauður: smelltu, og það tengist aftur.'),
       h('p', { class: 'bs-hint' }, L('Ýttu á ? hvenær sem er til að sjá flýtilyklana.', 'Press ? at any time to see the shortcuts.')),
     ], [h('button', { class: 'bs-btn is-main', type: 'button', onclick: e => e.target.closest('dialog').close() }, L('Byrjum', 'Let’s begin'))]);
   }
