@@ -54,6 +54,8 @@ export function classify(lines) {
     if (inBone) { out[i] = 'boneyard'; if (t.includes('*/')) inBone = false; inSpeech = false; continue; }
     if (t.startsWith('/*')) { out[i] = 'boneyard'; inBone = !t.includes('*/', 2); inSpeech = false; continue; }
     if (!t) { out[i] = 'blank'; inSpeech = false; continue; }
+    // a line that is nothing but a [[note]] is a note, whatever mark is in front of it (@ . > # ! = ~), in a speech too
+    if (/^[@.!#=>~]*\s*\[\[(?:(?!\]\])[\s\S])*\]\]\s*<?$/.test(t)) { out[i] = 'note'; continue; }
     if (inSpeech) {
       out[i] = /^\(.*\)$/.test(t) || (t.startsWith('(') && !t.includes(')')) ? 'paren' : t.startsWith('~') ? 'lyric' : 'dialogue';
       continue;
@@ -79,7 +81,7 @@ export function classify(lines) {
 
 /** the name in a character line, without @, extension or dual mark, in capitals */
 export function nameOf(line) {
-  return line.trim().replace(/^@/, '').replace(/\^\s*$/, '').replace(/\(.*?\)/g, '').trim().toLocaleUpperCase('is');
+  return line.replace(/\[\[[\s\S]*?\]\]/g, '').replace(TAG_RE, '').trim().replace(/^@/, '').replace(/\^\s*$/, '').replace(/\(.*?\)/g, '').trim().toLocaleUpperCase('is');
 }
 
 /* ── {props} and {cues} ── */
@@ -248,7 +250,7 @@ export function toHTML(text, meta = {}, opt = {}) {
     if (t === 'note' || t === 'boneyard' || t === 'synopsis') return;   // never on paper, and a speech goes on past them
     if (t === 'character') {
       close(); const dual = /\^\s*$/.test(l), who = nameOf(l);
-      speech = [`<div class="pp-speech${dual ? ' is-dual' : ''}${opt.hl && who === opt.hl ? ' is-hl' : ''}"><p class="pp-char${rev(i)}">${esc(l.replace(/^@/, '').replace(/\^\s*$/, '').trim())}</p>`]; return;
+      speech = [`<div class="pp-speech${dual ? ' is-dual' : ''}${opt.hl && who === opt.hl ? ' is-hl' : ''}"><p class="pp-char${rev(i)}">${il(l.replace(/^@/, '').replace(/\^\s*$/, '').trim())}</p>`]; return;
     }
     if (speech && (t === 'dialogue' || t === 'paren' || t === 'lyric')) {
       speech.push(`<p class="pp-${t === 'dialogue' ? 'line' : t}${rev(i)}">${il(t === 'lyric' ? l.replace(/^\s*~\s*/, '') : l)}</p>`); return;

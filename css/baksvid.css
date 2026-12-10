@@ -950,3 +950,4 @@ body.is-darkpaper .sl-cue--end { background: #7f1d1d; color: #fee2e2; }
 body.is-darkpaper .sl-snd.is-end { color: #fecaca; border-color: #f87171; background: #450a0a; }
 .bs-pick__ends { display: grid; gap: 6px; justify-items: start; }
 .bs-el [data-tag="SQend"] { color: color-mix(in srgb, #f87171 80%, var(--cream)); }
+.bs-el [data-wrap="note"] { color: color-mix(in srgb, #f2c46b 80%, var(--cream)); font-style: italic; }
