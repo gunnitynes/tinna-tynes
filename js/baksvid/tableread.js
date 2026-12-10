@@ -5,11 +5,11 @@
    Not every language has a voice on every computer (macOS has none for Icelandic); then the
    nearest one reads, and says so. Or Google's voices (ask.js speech()): Icelandic, a voice per
    character, the (parenthetical) as the way it is said; they cost a little, each line only once. */
-import * as F from './fountain.js?v=20261210j';
-import { h, fill, L, EN, dateLong } from './ui.js?v=20261210j';
-import { scenesOf } from './production.js?v=20261210j';
-import { speech, VOICES, ttsPrice, ttsSpent, hasKey } from './ask.js?v=20261210j';
-import { createCuePlayer } from './sounds.js?v=20261210j';
+import * as F from './fountain.js?v=20261210k';
+import { h, fill, L, EN, dateLong } from './ui.js?v=20261210k';
+import { scenesOf } from './production.js?v=20261210k';
+import { speech, VOICES, ttsPrice, ttsSpent, hasKey } from './ask.js?v=20261210k';
+import { createCuePlayer } from './sounds.js?v=20261210k';
 
 const ME = '__me', NONE = '__none';
 const mmss = s => { s = Math.round(s); const m = Math.floor(s / 60); return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${m}:${String(s % 60).padStart(2, '0')}`; };
@@ -74,11 +74,14 @@ export async function openTableRead(ctx) {
   const FX = sc.cuefx || {};
   // a cue after the words of its line ("Ég er hérna. {HLJÓÐ 1 ÚT}") comes when the line has been said, not as it starts
   const afterWords = g => { const l = lines[g.line] || ''; return /\S/.test(l.slice(0, g.at).replace(F.TAG_RE, '')) && !/\S/.test(l.slice(g.at).replace(F.TAG_RE, '')); };
-  const CUES = F.tags(lines, types).filter(g => g.kind === 'cue' && g.num && FX[g.dept + g.num]).map(g => ({ line: g.line, key: g.dept + g.num, end: !!g.end, late: afterWords(g) }));
+  // a new scene (or act) ends the sounds of the last one, unless a sound is marked to carry over (fx.carry)
+  const SCENE_ENDS = types.map((t, i) => (t === 'scene' || t === 'act') ? { line: i, scene: true } : null).filter(Boolean);
+  const CUES = [...SCENE_ENDS, ...F.tags(lines, types).filter(g => g.kind === 'cue' && g.num && FX[g.dept + g.num]).map(g => ({ line: g.line, key: g.dept + g.num, end: !!g.end, late: afterWords(g) }))]
+    .sort((a, b) => a.line - b.line || (b.scene ? 1 : 0) - (a.scene ? 1 : 0));
   const CP = createCuePlayer(); CP.prepare(FX);
   const ENDS = new Set(CUES.filter(c => c.end).map(c => c.key));
   let cueAt = 0, seeked = false;
-  const fireCues = (line, said = false) => { while (cueAt < CUES.length && (CUES[cueAt].line < line || (CUES[cueAt].line === line && (said || !CUES[cueAt].late)))) { const c = CUES[cueAt++]; if (c.end) CP.end(c.key, FX[c.key].out ?? 2); else CP.fire(c.key, FX[c.key]); } };
+  const fireCues = (line, said = false) => { while (cueAt < CUES.length && (CUES[cueAt].line < line || (CUES[cueAt].line === line && (said || !CUES[cueAt].late)))) { const c = CUES[cueAt++]; if (c.scene) CP.endScene(FX, ENDS); else if (c.end) CP.end(c.key, FX[c.key].out ?? 2); else CP.fire(c.key, FX[c.key]); } };
   // a jump: not every cue on the way at once, but how things stand there (the last light, the atmospheres still running)
   function seekCues() {
     CP.reset();
@@ -87,6 +90,7 @@ export async function openTableRead(ctx) {
     cueAt = 0;
     while (cueAt < CUES.length && CUES[cueAt].line < line) {
       const c = CUES[cueAt++], f = FX[c.key];
+      if (c.scene) { loops = loops.filter(x => FX[x.key].carry || ENDS.has(x.key)); continue; }
       if (c.end) { loops = loops.filter(x => x.key !== c.key); continue; }
       if (f.color != null || f.level != null) light = c;
       else { if (f.stop) loops = []; if (f.sound && (f.loop || ENDS.has(c.key))) loops.push(c); }   // a sound with its own end further on is still playing

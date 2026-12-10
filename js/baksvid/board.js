@@ -7,10 +7,10 @@
      Tónlist   (music)    plays through, fades out on the next press
    Everything that plays shows in "Í gangi" with its own fader, so she can ride it while they act.
    Kept on the script: sc.board = { pads:[{id, sound, kind, vol, fade, loop}], master, fade } */
-import * as F from './fountain.js?v=20261210j';
-import { h, fill, L } from './ui.js?v=20261210j';
-import { items, media, uid } from './store.js?v=20261210j';
-import { pickSound, bank } from './sounds.js?v=20261210j';
+import * as F from './fountain.js?v=20261210k';
+import { h, fill, L } from './ui.js?v=20261210k';
+import { items, media, uid } from './store.js?v=20261210k';
+import { pickSound, bank } from './sounds.js?v=20261210k';
 
 const KINDS = [
   ['fx', () => L('Brellur', 'Effects'), () => L('Eitt skot: spilast frá byrjun í hvert sinn', 'One shot: plays from the start each time'), { loop: false, fade: 0, vol: .9 }],
@@ -77,6 +77,9 @@ export function createBoard(ctx) {
     return F.tags(lines, ctx.types()).filter(t => t.kind === 'cue' && t.num && (t.dept === 'SQ' || t.dept === 'LX')).map(t => ({ ...t, key: t.dept + t.num, fx: fx[t.dept + t.num] }));
   }
   async function fire(c) {
+    // a cue in a new scene: the sounds of the last scene's cues fade out first (not the pads, and not those marked to carry over)
+    if (S.scene !== undefined && c.scene !== S.scene) { const fx = ctx.sc().cuefx || {}, ends = new Set(cues().filter(x => x.end).map(x => x.key)); for (const [vid] of E.list()) if (vid.startsWith('cue:')) { const k = vid.slice(4), g = fx[k] || {}; if (!g.carry && !ends.has(k)) E.stop(vid, g.out ?? 2); } }
+    S.scene = c.scene;
     const f = c.fx; if (!f) return;
     if (c.end) { E.stop('cue:' + c.key, f.out ?? 2); return; }
     if (c.dept === 'LX') { S.light = { key: c.key, note: c.note, color: f.color || '#ffffff', level: f.level ?? 1 }; paintLight(); return; }
@@ -186,7 +189,7 @@ export function createBoard(ctx) {
             h('span', {}, nx ? h('b', {}, label(nx) + (nx.note ? ' · ' + nx.note : '')) : h('b', {}, list.length ? L('Búið: öll merkin spiluð', 'Done: every cue played') : L('Engin merki í handritinu', 'No cues in the script')),
               h('small', { class: 'mono' }, L('bilslá · ↑↓ velur', 'space bar · ↑↓ chooses')))),
           list.length ? h('div', { class: 'bs-row bs-sb__nav' },
-            h('button', { class: 'bs-link', type: 'button', onclick: () => { S.next = 0; S.light = null; paintLight(); paint(); } }, L('Byrja upp á nýtt', 'Back to the top'))) : null,
+            h('button', { class: 'bs-link', type: 'button', onclick: () => { S.next = 0; S.light = null; S.scene = undefined; paintLight(); paint(); } }, L('Byrja upp á nýtt', 'Back to the top'))) : null,
           list.length ? cueList : h('p', { class: 'bs-empty' }, L('Settu hljóðmerki í handritið (♪ Hljóð neðst til vinstri), þá birtast þau hér í röð.', 'Put sound cues in the script (♪ Sound at the bottom left), and they show here in order.'))),
         h('section', { class: 'bs-sb__right' },
           h('h3', { class: 'mono' }, L('Í gangi', 'Playing')), liveBox,
@@ -216,7 +219,7 @@ export function createBoard(ctx) {
     async render(el) {
       box = el;
       const sc = ctx.sc();
-      if (S.lastWork !== sc.id) { if (S.lastWork) E.stopAll(.3); S.lastWork = sc.id; S.next = 0; S.light = null; }
+      if (S.lastWork !== sc.id) { if (S.lastWork) E.stopAll(.3); S.lastWork = sc.id; S.next = 0; S.light = null; S.scene = undefined; }
       E.setMaster(boardOf(sc).master ?? 1);
       await names(); paint();
       // get the sounds ready so the first press does not wait
