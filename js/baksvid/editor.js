@@ -28,6 +28,8 @@ let REV = null;
 /* sound cues: what each has on it ({ SQ2: 'Rain' | '' }), and what to do when she clicks the chip */
 let SOUNDS = {}, ON_SOUND = null, ON_END = null;
 const redraw = StateEffect.define();
+/* what she has chosen not to see in the script for now: 'SQ' 'LX' 'AV' (cues), 'note' (comments), 'synopsis', 'boneyard'; only hidden, never removed */
+let HIDE = new Set();
 const { EditorView, Decoration, ViewPlugin, WidgetType, keymap, drawSelection, placeholder } = V;
 
 export const LABEL = EN ? { act: 'Act', scene: 'Scene', synopsis: 'Scene synopsis', character: 'Character', dialogue: 'Speech', paren: '(Parenthetical)', direction: 'Stage direction', transition: 'Transition', centered: 'Centred', lyric: 'Lyric', pagebreak: 'Page break', note: 'Note', boneyard: 'Kept', blank: 'Stage direction' } : { act: 'Þáttur', scene: 'Atriði', synopsis: 'Lýsing á atriði', character: 'Persóna', dialogue: 'Replika', paren: '(Innskot)', direction: 'Sviðslýsing', transition: 'Skipting', centered: 'Miðjað', lyric: 'Söngur', pagebreak: 'Síðuskil', note: 'Athugasemd', boneyard: 'Geymt', blank: 'Sviðslýsing' };
@@ -84,22 +86,24 @@ function build(view) {
   const st = view.state, types = st.field(typesField);
   const deco = new RangeSetBuilder(), hidden = new RangeSetBuilder();
   const cursorLine = st.doc.lineAt(st.selection.main.head).number;
+  let goneBefore = false, blankBefore = true;
   for (const { from, to } of view.visibleRanges) {
     let pos = from;
     while (pos <= to) {
       const line = st.doc.lineAt(pos), n = line.number, t = types[n - 1] || 'blank';
       const shown = !line.length ? intent(st, n) : t;
-      deco.add(line.from, line.from, Decoration.line({ class: 'sl sl-' + (line.length ? t : 'empty sl-' + shown) + (REV && REV.has(n - 1) ? ' sl-rev' : '') }));
       const pre = prefixOf(line.text, t).length;
       const marks = [];
+      const off = (a, z) => marks.push([a, z, Decoration.replace({})]);
       if (pre) marks.push([line.from, line.from + pre, Decoration.replace({})]);
       if (n === cursorLine && line.length === pre && GHOST[t]) marks.push([line.to, line.to, Decoration.widget({ widget: new Ghost(GHOST[t]), side: 1 })]);
       else if (n === cursorLine && !line.length && shown === 'dialogue') marks.push([line.to, line.to, Decoration.widget({ widget: new Ghost(GHOST.dialogue), side: 1 })]);
       if (t !== 'boneyard' && line.length > pre) {
         const body = line.text;
-        for (const m of body.matchAll(/\[\[[\s\S]*?\]\]/g)) marks.push([line.from + m.index, line.from + m.index + m[0].length, Decoration.mark({ class: 'sl-note' })]);
+        for (const m of body.matchAll(/\[\[[\s\S]*?\]\]/g)) HIDE.has('note') ? off(line.from + m.index, line.from + m.index + m[0].length) : marks.push([line.from + m.index, line.from + m.index + m[0].length, Decoration.mark({ class: 'sl-note' })]);
         if (t !== 'note') for (const m of body.matchAll(TAG_RE)) {
           const g = tagOf(m[1]), a = line.from + m.index, z = a + m[0].length;
+          if (g.kind === 'cue' && HIDE.has(g.dept)) { off(a, z); continue; }
           marks.push([a, z, Decoration.mark({ class: g.kind === 'cue' ? 'sl-cue sl-cue--' + g.dept + (g.end ? ' sl-cue--end' : '') : 'sl-prop' })]);
           if (g.kind === 'cue' && g.dept === 'SQ' && g.num && ON_SOUND) marks.push([z, z, Decoration.widget({ widget: new SndChip('SQ' + g.num, (SOUNDS['SQ' + g.num] || '').replace(/^(þögn|silence)$/, ''), !!g.end), side: 1 })]);
         }
@@ -110,6 +114,20 @@ function build(view) {
           marks.push([a, a + w, Decoration.mark({ class: 'sl-mk' })], [a + w, z - w, Decoration.mark({ class: 'sl-' + k })], [z - w, z, Decoration.mark({ class: 'sl-mk' })]);
         }
       }
+      // a line with nothing left once the hidden things are out (or a hidden kind of line) folds away; not the line she is on
+      let gone = false;
+      if (n !== cursorLine && line.length) {
+        if ((t === 'note' && HIDE.has('note')) || (t === 'synopsis' && HIDE.has('synopsis')) || (t === 'boneyard' && HIDE.has('boneyard'))) gone = true;
+        else if (HIDE.size && marks.some(x => !x[2].spec.class && x[2].spec.widget === undefined && x[1] > x[0] && x[0] > line.from + pre - 1)) {
+          let rest = line.text.slice(pre);
+          for (const [a, z, d] of [...marks].sort((x, y) => y[0] - x[0])) if (!d.spec.class && d.spec.widget === undefined && a >= line.from + pre) rest = rest.slice(0, a - line.from - pre) + rest.slice(z - line.from - pre);
+          gone = !rest.trim();
+        }
+      }
+      // and the empty line after it, when there is an empty line before it too (no double gap)
+      const fold = gone || (!line.length && goneBefore && blankBefore && n !== cursorLine);
+      deco.add(line.from, line.from, Decoration.line({ class: 'sl sl-' + (line.length ? t : 'empty sl-' + shown) + (REV && REV.has(n - 1) ? ' sl-rev' : '') + (fold ? ' sl-gone' : '') }));
+      if (fold) goneBefore = true; else { blankBefore = !line.length; goneBefore = false; }
       marks.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
       let last = -1;
       for (const [a, z, d] of marks) {
@@ -308,6 +326,8 @@ export function createEditor({ parent, doc = '', names = () => [], onChange = ()
     },
     typewriter: on => { twOn = on; view.dispatch({ effects: tw.reconfigure(typewriterExt(on)) }); },
     types: () => view.state.field(typesField),
+    /** show or hide kinds of marks in the script (nothing is removed from it) */
+    hide: kinds => { HIDE = new Set(kinds || []); view.dispatch({ effects: redraw.of(null) }); },
     wrap: (a, z) => { wrap(view, a, z); view.focus(); },
     tag: kind => { const k = tag(view, kind); view.focus(); return k; },
     /** sound cues: their labels, and what a click on the ♪ chip does */

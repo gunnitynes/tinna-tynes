@@ -770,6 +770,36 @@ function setRoom(r) {
 }
 
 const NARROW = matchMedia('(max-width: 820px)');
+/* ── Sýna: tick what is seen in the script; only the page changes, never the script, the print or the table read ── */
+const SHOW_KINDS = () => [['SQ', L('Hljóð', 'Sound'), 'sl-cue--SQ'], ['LX', L('Ljós', 'Light'), 'sl-cue--LX'], ['AV', L('Myndir', 'Video'), 'sl-cue--AV'], ['note', L('Athugasemdir', 'Comments'), 'sl-note'], ['synopsis', L('Lýsingar', 'Synopses'), 'is-syn'], ['boneyard', L('Strikað út', 'Crossed out'), 'is-bone']];
+function showLabel() {
+  const n = (prefs.hide || []).length, b = $('#bsShow');
+  b.textContent = n ? L(`Sýna · ${n} falið`, `Show · ${n} hidden`) : L('Sýna', 'Show');
+  b.classList.toggle('is-some', !!n);
+}
+function showMenu(btn) {
+  if ($('.bs-showmenu')) return $('.bs-showmenu').remove();
+  const set = next => { prefs.hide = next; savePrefs(); ED.hide(next); showLabel(); paint(); };
+  const box = h('div', { class: 'bs-showmenu', role: 'dialog', 'aria-label': L('Sýna í handritinu', 'Show in the script') });
+  const paint = () => {
+    const hid = new Set(prefs.hide || []);
+    fill(box, h('p', { class: 'bs-showmenu__t mono' }, L('Sýna í handritinu', 'Show in the script')),
+      ...SHOW_KINDS().map(([k, label, cls]) => h('label', { class: 'bs-showmenu__row' },
+        h('input', { type: 'checkbox', checked: !hid.has(k) || null, onchange: e => set(e.target.checked ? [...hid].filter(x => x !== k) : [...hid, k]) }),
+        h('span', { class: 'bs-showmenu__sw ' + cls }), h('span', {}, label))),
+      h('div', { class: 'bs-showmenu__all' },
+        h('button', { class: 'bs-link', type: 'button', onclick: () => set(SHOW_KINDS().map(x => x[0])) }, L('Bara textinn', 'Text only')),
+        h('button', { class: 'bs-link', type: 'button', onclick: () => set([]) }, L('Allt', 'Everything'))));
+  };
+  paint();
+  document.body.append(box);
+  const r = btn.getBoundingClientRect();
+  box.style.left = Math.max(8, Math.min(innerWidth - box.offsetWidth - 8, r.left + r.width / 2 - box.offsetWidth / 2)) + 'px';
+  box.style.bottom = (innerHeight - r.top + 8) + 'px';
+  btn.setAttribute('aria-expanded', 'true');
+  const close = e => { if (e.type === 'keydown' ? e.key === 'Escape' : !box.contains(e.target) && e.target !== btn) { box.remove(); btn.setAttribute('aria-expanded', 'false'); removeEventListener('pointerdown', close, true); removeEventListener('keydown', close, true); } };
+  addEventListener('pointerdown', close, true); addEventListener('keydown', close, true);
+}
 function applyPrefs() {
   document.body.dataset.font = prefs.font;
   document.body.classList.toggle('is-darkpaper', !!prefs.dark);
@@ -818,6 +848,9 @@ async function boot() {
   $$('.bs-el [data-tag]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); elMenu(false); if (b.dataset.tag === 'SQend') endHere(); else ED.tag(b.dataset.tag); }));
   $$('.bs-el [data-wrap]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); elMenu(false); ED.wrap('[[', ']]'); }));
   $('#bsType').addEventListener('click', () => elMenu(!$('.bs-el').classList.contains('is-open')));
+  ED.hide(prefs.hide || []);
+  showLabel();
+  $('#bsShow').addEventListener('click', e => showMenu(e.currentTarget));
   document.addEventListener('pointerdown', e => { if (!e.target.closest('.bs-el, #bsType')) elMenu(false); });
   addEventListener('keydown', e => { if (e.key === 'Escape') elMenu(false); });
   $('#bsFile').addEventListener('change', async e => {

@@ -1026,3 +1026,20 @@ body.is-darkpaper .sl-snd.is-end { color: #fecaca; border-color: #f87171; backgr
 .bs-room__empty h1.bs-h-help { justify-content: center; margin-bottom: 24px; }
 .bs-tabs .bs-tabs__help .bs-help { border: 1px solid var(--rule); padding: 0; margin: 0; font-size: 12px; }
 .bs-tabs .bs-tabs__help .bs-help:hover, .bs-tabs .bs-tabs__help .bs-help[aria-expanded="true"] { border-color: var(--cream); }
+
+/* ── Sýna: what is seen in the script ── */
+.bs-paper .cm-line.sl-gone { height: 0; min-height: 0; padding: 0 !important; margin: 0 !important; overflow: hidden; font-size: 0; line-height: 0; border: 0; }
+.bs-paper .cm-line.sl-gone::before, .bs-paper .cm-line.sl-gone::after { display: none; }
+.bs-show { background: none; border: 1px solid var(--rule); color: var(--dim); border-radius: 999px; padding: 3px 11px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; cursor: pointer; white-space: nowrap; }
+.bs-show:hover, .bs-show[aria-expanded="true"] { color: var(--cream); border-color: var(--cream); }
+.bs-show.is-some { color: var(--cream); border-color: color-mix(in srgb, var(--accent) 70%, transparent); }
+.bs-showmenu { position: fixed; z-index: 900; background: var(--ink-2); color: var(--cream); border: 1px solid var(--rule); border-radius: 12px; padding: 12px 14px; box-shadow: 0 20px 60px rgba(0,0,0,.55); width: 220px; display: grid; gap: 2px; }
+.bs-showmenu__t { margin: 0 0 6px; font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: var(--dim); }
+.bs-showmenu__row { display: flex; align-items: center; gap: 9px; padding: 5px 2px; cursor: pointer; font-size: 14px; border-radius: 6px; }
+.bs-showmenu__row:hover { background: color-mix(in srgb, var(--cream) 6%, transparent); }
+.bs-showmenu__row input { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; }
+.bs-showmenu__sw { width: 14px; height: 10px; border-radius: 3px; flex: none; background: #dbeafe; padding: 0 !important; }
+.bs-showmenu__sw.sl-note { background: #fde68a; } .bs-showmenu__sw.is-syn { background: none; border: 1px dashed var(--dim); } .bs-showmenu__sw.is-bone { background: none; border-top: 2px solid var(--dim); height: 0; border-radius: 0; }
+.bs-showmenu__all { display: flex; gap: 14px; padding: 8px 2px 2px; border-top: 1px solid var(--rule); margin-top: 6px; }
+.bs-showmenu__n { margin: 6px 2px 0; font-size: 11px; color: var(--dim); line-height: 1.35; }
+.bs-showmenu__sw.sl-cue--SQ { background: #86efac; } .bs-showmenu__sw.sl-cue--LX { background: #93c5fd; } .bs-showmenu__sw.sl-cue--AV { background: #d8b4fe; }
