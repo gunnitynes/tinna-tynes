@@ -4,23 +4,24 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261210m';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261210m';
-import { createEditor, LABEL } from './editor.js?v=20261210m';
-import * as realDrive from './drive.js?v=20261210m';
+import * as F from './fountain.js?v=20261210n';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261210n';
+import { createEditor, LABEL } from './editor.js?v=20261210n';
+import * as realDrive from './drive.js?v=20261210n';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261210m';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong } from './ui.js?v=20261210m';
-import { items, media } from './store.js?v=20261210m';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261210m';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261210m';
-import { renderTranslation } from './translation.js?v=20261210m';
-import { openTableRead } from './tableread.js?v=20261210m';
-import { gate, locked, lockAgain } from './gate.js?v=20261210m';
-import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261210m';
-import { createBoard } from './board.js?v=20261210m';
-import { createStage, renderMap, sidesHTML, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS } from './production.js?v=20261210m';
+import { createSync } from './sync.js?v=20261210n';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong } from './ui.js?v=20261210n';
+import { items, media } from './store.js?v=20261210n';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261210n';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261210n';
+import { renderTranslation } from './translation.js?v=20261210n';
+import { openTableRead } from './tableread.js?v=20261210n';
+import { gate, locked, lockAgain } from './gate.js?v=20261210n';
+import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261210n';
+import { createBoard } from './board.js?v=20261210n';
+import { programmeDlg, packageDlg } from './pages.js?v=20261210n';
+import { createStage, renderMap, sidesHTML, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS } from './production.js?v=20261210n';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : (Math.round(p * 10) / 10).toLocaleString(LOC) + L(' bls', ' pp');
@@ -330,7 +331,8 @@ async function soundForCue(key, fresh = false, end = false) {
   touch(); await cueLabels();
   if (prefs.view === 'script') ED.view.focus(); else refresh();
 }
-function renderMapView() { renderMap($('#bsMap'), { sc: () => SC, types: () => ED.types(), goto: goScript }); }
+const MAPS = {};
+function renderMapView() { renderMap($('#bsMap'), { sc: () => SC, types: () => ED.types(), goto: goScript, state: MAPS }); }
 
 /* ── revisions: what changed since a version she picks, starred in the margin and on paper ── */
 let REVBASE = null, REVSET = null, revTimer = null;
@@ -594,6 +596,7 @@ function moreMenu(btn) {
     item(L('Prenta / vista sem PDF', 'Print / save as PDF'), () => printScript(), '⌘P'),
     item(L('Prenta með ljósa- og hljóðmerkjum', 'Print with light and sound cues'), () => printScript({ cues: true }), L('eintak sýningarstjórans', 'the stage manager’s copy')),
     item(L('Hlutverk handa leikara…', 'Sides for an actor…'), sidesDlg, L('bara þeirra atriði', 'only their scenes')),
+    item(L('Leikskrá…', 'Programme…'), () => programmeDlg(SC, { types: ED.types(), touch, print: (html, t) => printHTML(html, t) }), L('persónur, leikendur, aðstandendur, hljóðin', 'characters, cast, team, the sounds')),
     item(L('Atriðið sem drög fyrir vefinn…', 'This scene as a draft for the website…'), sceneToPost, L('bíður í /admin, ekkert birtist', 'waits in /admin, nothing is published')),
     h('hr'),
     item(L('Samlestur: lesið upphátt', 'Table read: read aloud'), () => { show('script'); openTableRead({ sc: () => SC, types: () => ED.types(), touch, goto: l => ED.goto(l), cursor: () => lineNow }); }, L('rödd fyrir hverja persónu, og tíminn', 'a voice per character, and the time')),
@@ -849,6 +852,12 @@ async function boot() {
     current: () => SC && SC.id,
     changed: () => { changed(); if (ROOMSX && ROOMSX.room === 'umsoknir') ROOMSX.dueSoon().then(d => { const b = $('.bs-rooms [data-room="umsoknir"]'); b.dataset.due = d.length ? String(d.length) : ''; }); },
     forget: (id, gone) => { if (SYNC) { SYNC.forgetItem(id, gone); changed(500); } },
+    /** the application package for a submission: built from the work it is for */
+    pack: async (sub, saveSub) => {
+      const sc = sub.work === SC?.id ? SC : await scripts.get(sub.work);
+      if (!sc) return alert(L('Veldu fyrst verkið sem umsóknin er fyrir.', 'First choose the work the submission is for.'));
+      packageDlg(sub, sc, { saveSub, print: (html, t) => printHTML(html, t), save: s => { if (s === SC) touch(); else { s.updated = Date.now(); scripts.put(s).then(() => changed()); } } });
+    },
   });
   ASK = createAsk({
     play: () => SC.title || L('Án titils', 'Untitled'),

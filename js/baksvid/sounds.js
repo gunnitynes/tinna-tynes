@@ -10,10 +10,10 @@
    A kept sound is an item { kind:'sound', title, media:[id] (none for a BBC link), src:'openverse'|'own'|'bbc',
    by, license, licenseUrl, page, credit, tags, note, work, secs, nc } — it syncs to Drive like the rest.
    The cue player below plays them for the table read: a sound on {HLJÓÐ 2: …}, a tint on {LJÓS 4: …}. */
-import { h, fill, L, EN, LANG, dialog, grow } from './ui.js?v=20261210m';
-import { items, media, uid } from './store.js?v=20261210m';
-import * as M from './media.js?v=20261210m';
-import { hasKey, soundWords } from './ask.js?v=20261210m';
+import { h, fill, L, EN, LANG, dialog, grow } from './ui.js?v=20261210n';
+import { items, media, uid } from './store.js?v=20261210n';
+import * as M from './media.js?v=20261210n';
+import { hasKey, soundWords } from './ask.js?v=20261210n';
 
 /* shelves to start from: Icelandic names, English searches (the libraries are in English) */
 export const SHELVES = [
@@ -297,14 +297,21 @@ export function createCuePlayer() {
       }
       if (!ac) ac = new AudioContext();
       if (ac.state === 'suspended' && !held) await ac.resume();
+      if (f.dip != null) {
+        // a level cue: what is playing (or one cue's sound) goes down to a share of its own level, or back up at 100%
+        const t = ac.currentTime, d = Math.max(.05, f.fade ?? 2);
+        for (const v of playing) if (!f.dipOf || v.key === f.dipOf) { v.g.gain.cancelScheduledValues(t); v.g.gain.setValueAtTime(v.g.gain.value, t); v.g.gain.linearRampToValueAtTime(v.vol * f.dip, t + d); }
+        if (!f.sound) return;
+      }
       if (f.stop) stopAll(f.fade || .6);
       if (!f.sound) return;
       const b = await buffer(f.sound); if (!b) return;
-      const s = ac.createBufferSource(), g = ac.createGain();
-      s.buffer = b; s.loop = !!f.loop; s.connect(g).connect(ac.destination);
+      const s = ac.createBufferSource(), g = ac.createGain(), p = ac.createStereoPanner();
+      p.pan.value = Math.max(-1, Math.min(1, f.pan || 0));
+      s.buffer = b; s.loop = !!f.loop; s.connect(g).connect(p).connect(ac.destination);
       const t = ac.currentTime, vol = f.vol ?? .8;
       g.gain.setValueAtTime(f.fade ? 0 : vol, t); if (f.fade) g.gain.linearRampToValueAtTime(vol, t + f.fade);
-      const v = { s, g, key }; playing.add(v); s.onended = () => playing.delete(v);
+      const v = { s, g, key, vol }; playing.add(v); s.onended = () => playing.delete(v);
       s.start();
     },
     /** a new scene: every sound fades out (each over its own end time), except those marked to carry over and those with their own ■ end further on */

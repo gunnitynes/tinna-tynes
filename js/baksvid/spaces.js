@@ -8,9 +8,10 @@
    Æfingar   rehearsals: who plays whom, the days and who is free, and which scenes can be rehearsed on each day
              (everyone in them is free). A call sheet per day, with the time each person is needed.
              Kept on the script: sc.reh = { cast:{NAME:'actor'}, factor, days:[{id,date,from,to,place,note,free:{person:'n'|'m'},scenes:[key]}] } */
-import * as F from './fountain.js?v=20261210m';
-import { h, fill, L, EN, dateLong } from './ui.js?v=20261210m';
-import { uid } from './store.js?v=20261210m';
+import * as F from './fountain.js?v=20261210n';
+import { h, fill, L, EN, dateLong } from './ui.js?v=20261210n';
+import { uid } from './store.js?v=20261210n';
+import { renderNotes } from './notes.js?v=20261210n';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const COLORS = ['#ff5a36', '#5aa9ff', '#f2c46b', '#9be3a8', '#c98bff', '#ff8fc4', '#61d6d0', '#e8e2d6'];
@@ -263,6 +264,11 @@ export function daySchedule(d, day) {
 
 export function renderRehearsals(box, ctx, d, state) {
   const reh = rehOf(d.sc), save = () => ctx.touch(), redraw = () => renderRehearsals(box, ctx, d, state);
+  if (state.notesDay) {
+    const day = reh.days.find(x => x.id === state.notesDay);
+    if (day) return renderNotes(box, { ...ctx, back: () => { state.notesDay = null; redraw(); } }, d, day, n => personOf(reh, n), state.nt = state.nt || {});
+    state.notesDay = null;
+  }
   if (!d.scenes.length) return fill(box, h('p', { class: 'bs-empty' }, L('Æfingarnar fylgja atriðunum. Skrifaðu fyrsta atriðið fyrst.', 'Rehearsals follow the scenes. Write the first scene first.')));
   const people = [...new Set(d.names.map(n => personOf(reh, n)))];
   const actors = [...new Set(Object.values(reh.cast).map(x => (x || '').trim()).filter(Boolean))];
@@ -284,6 +290,8 @@ export function renderRehearsals(box, ctx, d, state) {
         h('input', { type: 'time', value: day.to || '14:00', onchange: e => { day.to = e.target.value; save(); redraw(); } }),
         h('input', { class: 'bs-reh__place', type: 'text', value: day.place || '', placeholder: L('hvar', 'where'), onchange: e => { day.place = e.target.value; save(); } }),
         h('button', { class: 'bs-btn', type: 'button', disabled: !(day.scenes || []).length || null, onclick: () => ctx.print(callHTML(d, day), L('Æfing ', 'Rehearsal ') + (day.date || '')) }, L('Prenta boðun', 'Print call sheet')),
+        h('button', { class: 'bs-btn is-main', type: 'button', title: L('Skrifa glósur á línur meðan æft er; hver leikari fær sínar á blaði', 'Write notes on lines while you rehearse; each actor gets their own on paper'), onclick: () => { state.notesDay = day.id; state.nt = {}; redraw(); } },
+          L('Glósur', 'Notes'), (() => { const n = (reh.notes || []).filter(x => x.day === day.id).length; return n ? h('small', { class: 'mono' }, ' ' + n) : null; })()),
         h('button', { class: 'bs-x', type: 'button', 'aria-label': L('Eyða deginum', 'Delete the day'), onclick: () => { if (!confirm(L('Eyða þessum æfingadegi?', 'Delete this rehearsal day?'))) return; reh.days = reh.days.filter(x => x !== day); save(); redraw(); } }, '✕')),
       h('div', { class: 'bs-reh__free' }, h('span', { class: 'mono' }, L('Hver getur komið', 'Who can come')),
         ...people.map(p => { const v = (day.free || {})[p]; return h('button', { class: 'bs-chip bs-reh__p' + (v === 'n' ? ' is-out' : v === 'm' ? ' is-maybe' : ' is-on'), type: 'button', title: L('Smelltu: laus → ekki laus → óvíst', 'Click: free → not free → unsure'), onclick: () => cycle(p) }, (v === 'n' ? '✕ ' : v === 'm' ? '? ' : '✓ ') + p); })),

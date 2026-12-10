@@ -8,10 +8,10 @@
    And the pages for others: an actor's sides, the cue sheet, the props list.
    Everything is read from the script itself; only what she adds (a costume, a note, a drawing) is kept,
    on the script (sc.plot, sc.props, sc.plans). */
-import * as F from './fountain.js?v=20261210m';
-import { h, fill, L, EN, LANG, LOC, dateLong } from './ui.js?v=20261210m';
-import { pickSound, bank, srcOf } from './sounds.js?v=20261210m';
-import { renderSpaces, renderRehearsals } from './spaces.js?v=20261210m';
+import * as F from './fountain.js?v=20261210n';
+import { h, fill, L, EN, LANG, LOC, dateLong } from './ui.js?v=20261210n';
+import { pickSound, bank, srcOf } from './sounds.js?v=20261210n';
+import { renderSpaces, renderRehearsals } from './spaces.js?v=20261210n';
 
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const nameRe = nm => new RegExp('(^|[^\\p{L}])' + reEsc(nm) + '([^\\p{L}]|$)', 'iu');
@@ -211,7 +211,22 @@ export function createStage(ctx) {
     const chk = (k, label, title) => h('label', { class: 'bs-fx__chk', title }, h('input', { type: 'checkbox', checked: !!(f && f[k]) || null, onchange: e => { set({ [k]: e.target.checked }); } }), h('span', {}, label));
     if (!f) return h('span', { class: 'bs-fx__row' },
       h('button', { class: 'bs-link', type: 'button', onclick: choose }, L('+ hljóð', '+ sound')),
-      h('button', { class: 'bs-link', type: 'button', title: L('Merkið þaggar það sem hljómar (án nýs hljóðs)', 'The cue silences what is playing (no new sound)'), onclick: () => { set({ stop: true, fade: 2 }); redraw(); } }, L('þögn', 'silence')));
+      h('button', { class: 'bs-link', type: 'button', title: L('Merkið þaggar það sem hljómar (án nýs hljóðs)', 'The cue silences what is playing (no new sound)'), onclick: () => { set({ stop: true, fade: 2 }); redraw(); } }, L('þögn', 'silence')),
+      h('button', { class: 'bs-link', type: 'button', title: L('Merkið lækkar það sem hljómar, t.d. tónlist undir línu, og annað merki hækkar það aftur', 'The cue turns down what is playing, e.g. music under a line, and another cue brings it back up'), onclick: () => { set({ dip: .3, fade: 2 }); redraw(); } }, L('lækka', 'lower')));
+    // a level cue: down to a share of its own level (or back up at 100%), for everything or one cue's sound
+    const dipRow = f.dip != null ? (() => {
+      const pc = h('span', { class: 'mono' }, Math.round(f.dip * 100) + '%');
+      const others = Object.entries(sc.cuefx).filter(([k, x]) => k !== key && k.startsWith('SQ') && x && x.sound).map(([k]) => k).sort((a, b) => parseFloat(a.slice(2)) - parseFloat(b.slice(2)));
+      return h('span', { class: 'bs-fx__row' },
+        h('span', { class: 'bs-dimtxt' }, L('styrkur', 'level')),
+        h('select', { class: 'bs-sel', title: L('Hvað lækkar', 'What goes down'), onchange: e => set({ dipOf: e.target.value || undefined }) },
+          h('option', { value: '' }, L('allt sem hljómar', 'everything playing')), ...others.map(k => h('option', { value: k, selected: f.dipOf === k || null }, L('HLJÓÐ ', 'SQ ') + k.slice(2)))),
+        h('input', { type: 'range', min: 0, max: 1, step: .05, value: f.dip, title: L('Niður í (100% = aftur upp)', 'Down to (100% = back up)'), oninput: e => { set({ dip: +e.target.value }); pc.textContent = Math.round(e.target.value * 100) + '%'; } }), pc,
+        h('button', { class: 'bs-link', type: 'button', onclick: () => { set({ dip: 1 }); redraw(); } }, L('aftur upp', 'back up')),
+        h('label', { class: 'bs-fx__chk', title: L('Sekúndur', 'Seconds') }, h('input', { type: 'number', min: 0, max: 20, step: .5, value: f.fade ?? 2, onchange: e => set({ fade: +e.target.value }) }), h('span', {}, 's')),
+        h('button', { class: 'bs-x', type: 'button', 'aria-label': L('Taka af', 'Take off'), onclick: () => { if (!f.sound && !f.stop) return clear(); delete f.dip; delete f.dipOf; ctx.touch(); redraw(); } }, '✕'));
+    })() : null;
+    if (f.dip != null && !f.sound && !f.stop) return h('span', { class: 'bs-fx__col' }, dipRow);
     return h('span', { class: 'bs-fx__col' },
       h('span', { class: 'bs-fx__row' },
         f.sound ? h('button', { class: 'bs-snd__play', type: 'button', 'aria-label': L('Hlusta', 'Listen'), onclick: async e => { const it = (await bank()).find(x => x.id === f.sound); if (!it) return; const a = new Audio(await srcOf(it)); a.volume = f.vol ?? .8; a.play(); e.currentTarget.onclick = () => a.pause(); } }, '▶') : null,
@@ -220,9 +235,16 @@ export function createStage(ctx) {
       h('span', { class: 'bs-fx__row' },
         f.sound ? h('input', { type: 'range', min: 0, max: 1, step: .05, value: f.vol ?? .8, title: L('Styrkur', 'Volume'), oninput: e => set({ vol: +e.target.value }) }) : null,
         f.sound ? chk('loop', L('endurtekið', 'loop'), L('Hljóðið hljómar þar til annað merki þaggar það', 'The sound plays until another cue silences it')) : null,
-        chk('stop', L('þaggar fyrri', 'silences earlier'), L('Það sem hljómar fyrir dofnar út þegar merkið kemur', 'What is already playing fades out when the cue comes')),
+        f.sound ? chk('stop', L('víxlast við það sem hljómar', 'crossfades with what is playing'), L('Það sem hljómar fyrir dofnar út á meðan þetta kemur inn, á sekúndunum hér til hægri', 'What is already playing fades out while this comes in, over the seconds on the right'))
+          : chk('stop', L('þaggar fyrri', 'silences earlier'), L('Það sem hljómar fyrir dofnar út þegar merkið kemur', 'What is already playing fades out when the cue comes')),
         f.sound ? chk('carry', L('heldur áfram í næsta atriði', 'carries into the next scene'), L('Hljóð endar annars sjálfkrafa þegar nýtt atriði byrjar', 'Otherwise a sound ends by itself when a new scene starts')) : null,
-        h('label', { class: 'bs-fx__chk', title: L('Sekúndur sem hljóðið er að koma inn (og fyrri að fara)', 'Seconds the sound takes to come in (and the earlier one to go)') }, h('input', { type: 'number', min: 0, max: 20, step: .5, value: f.fade || 0, onchange: e => set({ fade: +e.target.value }) }), h('span', {}, 's'))));
+        h('label', { class: 'bs-fx__chk', title: L('Sekúndur sem hljóðið er að koma inn (og fyrri að fara)', 'Seconds the sound takes to come in (and the earlier one to go)') }, h('input', { type: 'number', min: 0, max: 20, step: .5, value: f.fade || 0, onchange: e => set({ fade: +e.target.value }) }), h('span', {}, 's'))),
+      f.sound ? h('span', { class: 'bs-fx__row' },
+        h('span', { class: 'bs-dimtxt' }, L('vinstri', 'left')),
+        h('input', { type: 'range', class: 'bs-fx__pan', min: -1, max: 1, step: .1, value: f.pan || 0, title: L('Hvaðan hljóðið kemur (miðja = báðir hátalarar); tvísmelltu fyrir miðju', 'Where the sound comes from (middle = both speakers); double-click for the middle'), oninput: e => set({ pan: +e.target.value || undefined }), ondblclick: e => { e.target.value = 0; set({ pan: undefined }); } }),
+        h('span', { class: 'bs-dimtxt' }, L('hægri', 'right')),
+        f.dip == null ? h('button', { class: 'bs-link', type: 'button', title: L('Lætur merkið líka lækka það sem hljómar fyrir', 'Make the cue also turn down what was playing'), onclick: () => { set({ dip: .3 }); redraw(); } }, L('+ lækka hitt', '+ lower the rest')) : null) : null,
+      dipRow);
   }
 
   /* ── Rými and Æfingar (spaces.js) ── */
@@ -341,8 +363,14 @@ export function renderMap(box, ctx) {
   const parts = F.outline(lines, types);
   const scenes = scenesOf(lines, types), names = namesOf(lines, types, sc);
   if (!scenes.length) return fill(box, h('p', { class: 'bs-empty' }, L('Kortið verður til úr atriðunum. Það birtist um leið og verkið hefur atriði.', 'The map is made from the scenes. It appears as soon as the play has scenes.')));
-  const m = scenes.map(p => F.measure(lines.slice(p.line, p.end), types.slice(p.line, p.end)));
+  const est = scenes.map(p => F.measure(lines.slice(p.line, p.end), types.slice(p.line, p.end)));
+  // the rhythm: a table read's own times, where there is one, beside the estimate
+  const read = (sc.reads || []).find(r => Object.keys(r.scenes || {}).length);
+  const timed = scenes.map(p => read && read.scenes[p.key] != null ? read.scenes[p.key] / 60 : null);
+  const useTimed = !!(read && ctx.state && ctx.state.timed);
+  const m = est.map((x, i) => useTimed && timed[i] != null ? { ...x, minutes: timed[i] } : x);
   const total = m.reduce((a, x) => a + x.minutes, 0) || 1;
+  const mmss = x => { const s = Math.round(x * 60); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   const on = presence(lines, types, names, scenes);
   const mins = x => x < 1 ? '<1' : Math.round(x);
   const talk = x => x.words ? x.spoken / x.words : 0;
@@ -354,6 +382,41 @@ export function renderMap(box, ctx) {
     h('div', { class: 'bs-map__cells' }, ...acts.map((a, k) => { const idx = scenes.map((_, i) => i).filter(i => actOf(i) === k); const w = idx.reduce((s, i) => s + Math.max(m[i].minutes, .4), 0); return w ? h('div', { class: 'bs-map__act', style: `flex:${w} 1 0` }, a.title) : null; }))) : null;
   const strip = h('div', { class: 'bs-map__row' }, h('span', { class: 'bs-map__lab mono' }, L('Atriði', 'Scenes')),
     h('div', { class: 'bs-map__cells' }, ...scenes.map((p, i) => h('button', { type: 'button', class: 'bs-map__scene', style: `${flex(i)};--talk:${talk(m[i]).toFixed(2)}`, title: `${i + 1}. ${p.title} — ~${mins(m[i].minutes)} ${L('mín', 'min')}, ${Math.round(talk(m[i]) * 100)}% ${L('tal', 'talk')}`, onclick: () => ctx.goto(p.line + 1) }, h('span', { class: 'mono' }, String(i + 1))))));
+  // where in its scene a line falls, 0..100
+  const sceneOf = line => scenes.findIndex(p => line >= p.line && line < p.end);
+  const at = (i, line) => Math.max(0, Math.min(100, (line - scenes[i].line) / Math.max(1, scenes[i].end - scenes[i].line) * 100));
+  const tags = F.tags(lines, types).filter(t => t.kind === 'cue' && t.num && (t.dept === 'SQ' || t.dept === 'LX'));
+  const fx = sc.cuefx || {};
+  const tick = (t, i) => h('i', { class: 'bs-map__tick is-' + t.dept.toLowerCase() + (t.end ? ' is-end' : ''), style: `left:${at(i, t.line).toFixed(1)}%`, title: (t.dept === 'SQ' ? L('HLJÓÐ ', 'SQ ') : L('LJÓS ', 'LX ')) + t.num + (t.end ? L(' ÚT', ' OUT') : '') + (t.note ? ' · ' + t.note : '') });
+  const lane = (dept, label) => h('div', { class: 'bs-map__row' }, h('span', { class: 'bs-map__lab mono' }, label),
+    h('div', { class: 'bs-map__cells' }, ...scenes.map((p, i) => h('div', { class: 'bs-map__lane', style: flex(i) }, ...tags.filter(t => t.dept === dept && sceneOf(t.line) === i).map(t => tick(t, i))))));
+  // how long each sound is heard: to its ■ end, or the end of its scene (further if it carries over), or its own length
+  const sndLane = h('div', { class: 'bs-map__row' }, h('span', { class: 'bs-map__lab mono' }, L('Hljómar', 'Playing')), h('div', { class: 'bs-map__cells' }));
+  function drawSound(secs = {}) {
+    const spans = scenes.map(() => []);
+    tags.filter(t => t.dept === 'SQ' && !t.end && fx['SQ' + t.num] && fx['SQ' + t.num].sound).forEach(t => {
+      const f = fx['SQ' + t.num], i0 = sceneOf(t.line); if (i0 < 0) return;
+      const endTag = tags.find(e => e.dept === 'SQ' && e.end && e.num === t.num && e.line > t.line);
+      const len = secs[f.sound];
+      let line = endTag ? endTag.line : null;
+      if (line == null && !f.loop && len) {
+        // a sound that just plays once: its own length, against the scene's minutes
+        const frac = len / 60 / Math.max(.05, m[i0].minutes);
+        line = scenes[i0].line + Math.min(1, at(i0, t.line) / 100 + frac) * (scenes[i0].end - scenes[i0].line);
+      }
+      if (line == null) line = f.carry ? lines.length : scenes[i0].end;
+      if (!endTag && !f.carry) line = Math.min(line, scenes[i0].end);
+      scenes.forEach((p, i) => { if (p.end <= t.line || p.line >= line) return; spans[i].push({ a: i === i0 ? at(i, t.line) : 0, z: line >= p.end ? 100 : at(i, line), name: t.note || ('SQ' + t.num), dip: f.dip != null && f.dip < 1 }); });
+    });
+    fill(sndLane.lastChild, ...scenes.map((p, i) => h('div', { class: 'bs-map__lane bs-map__lane--snd' + (spans[i].length ? '' : ' is-quiet'), style: flex(i), title: spans[i].length ? '' : L('Ekkert hljóð í þessu atriði', 'No sound in this scene') },
+      ...spans[i].map((s, k) => h('i', { class: 'bs-map__span', style: `left:${s.a.toFixed(1)}%;width:${Math.max(1.5, s.z - s.a).toFixed(1)}%;top:${(k % 3) * 5 + 2}px`, title: s.name })))));
+  }
+  drawSound();
+  bank().then(all => drawSound(Object.fromEntries(all.filter(x => x.secs).map(x => [x.id, x.secs]))));
+  // the table read against the estimate
+  const pace = read ? h('div', { class: 'bs-map__row' }, h('span', { class: 'bs-map__lab mono' }, L('Samlestur', 'Table read')),
+    h('div', { class: 'bs-map__cells' }, ...scenes.map((p, i) => { const r = timed[i] != null ? timed[i] / Math.max(.05, est[i].minutes) : null;
+      return h('span', { class: 'bs-map__pace mono' + (r == null ? ' is-none' : r > 1.3 ? ' is-slow' : r < .7 ? ' is-fast' : ''), style: flex(i), title: r == null ? L('Ekki lesið', 'Not read') : L(`Lesið: ${mmss(timed[i])} · áætlað: ${mmss(est[i].minutes)}`, `Read: ${mmss(timed[i])} · estimated: ${mmss(est[i].minutes)}`) }, r == null ? '·' : mmss(timed[i])); }))) : null;
   const rows = names.map((nm, ni) => h('div', { class: 'bs-map__row' }, h('span', { class: 'bs-map__lab' }, nm),
     h('div', { class: 'bs-map__cells' }, ...scenes.map((p, i) => h('i', { class: 'bs-map__on is-' + (on[ni][i] || 'off'), style: flex(i), title: on[ni][i] === 's' ? L('talar', 'speaks') : on[ni][i] === 'n' ? L('nefnd í sviðslýsingu', 'named in a direction') : '' })))));
   // who never shares the stage with whom
@@ -363,8 +426,11 @@ export function renderMap(box, ctx) {
   const longest = m.map((x, i) => i).sort((a, b) => m[b].minutes - m[a].minutes)[0];
   const talkiest = m.map((x, i) => i).filter(i => m[i].words > 30).sort((a, b) => talk(m[b]) - talk(m[a]));
   fill(box, h('div', { class: 'bs-map' },
-    h('div', { class: 'bs-cards__head' }, h('p', { class: 'bs-hint' }, L(`Allt kvöldið í einni línu: ${total < 1 ? 'innan við mínúta' : 'um ' + Math.round(total) + ' mínútur'}. Breidd atriðis = lengd þess. Litur: blátt er tal, hlýtt er það sem gerist án orða. Í línum persónanna: fyllt = talar, strikað = nefnd í sviðslýsingu.`, `The whole evening in one line: ${total < 1 ? 'under a minute' : 'about ' + Math.round(total) + ' minutes'}. A scene's width = its length. Colour: blue is talk, warm is what happens without words. In the character rows: filled = speaks, striped = named in a direction.`))),
-    h('div', { class: 'bs-map__grid' }, actRow, strip, ...rows),
+    h('div', { class: 'bs-cards__head' }, h('p', { class: 'bs-hint' }, L(`Allt kvöldið í einni línu: ${total < 1 ? 'innan við mínúta' : 'um ' + Math.round(total) + ' mínútur'}. Breidd atriðis = lengd þess. Litur: blátt er tal, hlýtt er það sem gerist án orða. Undir: tíminn í samlestri (appelsínugult = hægara en áætlað, blátt = hraðara), ljósa- og hljóðmerkin, og hvenær hljóð hljómar (rákótt = ekkert hljóð). Í línum persónanna: fyllt = talar, strikað = nefnd í sviðslýsingu.`, `The whole evening in one line: ${total < 1 ? 'under a minute' : 'about ' + Math.round(total) + ' minutes'}. A scene's width = its length. Colour: blue is talk, warm is what happens without words. Below: the table-read time (orange = slower than estimated, blue = faster), the light and sound cues, and when a sound is heard (hatched = no sound). In the character rows: filled = speaks, striped = named in a direction.`))),
+    read ? h('div', { class: 'bs-row bs-map__mode' }, h('span', { class: 'bs-dimtxt' }, L('Breidd atriðis:', 'Scene width:')),
+      ...[[false, L('áætluð lengd', 'estimated length')], [true, L('tími í samlestri ', 'table-read time ') + dateLong(new Date(read.at))]].map(([v, l]) =>
+        h('button', { class: 'bs-chip' + (useTimed === v ? ' is-on' : ''), type: 'button', onclick: () => { ctx.state = ctx.state || {}; ctx.state.timed = v; renderMap(box, ctx); } }, l))) : null,
+    h('div', { class: 'bs-map__grid' }, actRow, strip, pace, lane('LX', L('Ljós', 'Light')), lane('SQ', L('Hljóðmerki', 'Sound cues')), sndLane, ...rows),
     h('div', { class: 'bs-map__facts' },
       h('section', {}, h('h3', { class: 'mono' }, L('Tími á sviðinu', 'Time on stage')),
         h('ol', {}, ...share.map(x => h('li', {}, h('b', {}, x.nm), h('span', { class: 'bs-map__bar' }, h('i', { style: `width:${Math.round(x.min / total * 100)}%` })), h('small', { class: 'mono' }, Math.round(x.min / total * 100) + '%'))))),
@@ -373,6 +439,8 @@ export function renderMap(box, ctx) {
       h('section', {}, h('h3', { class: 'mono' }, L('Atriðin', 'The scenes')),
         h('p', {}, L('Lengst: ', 'Longest: '), h('button', { class: 'bs-link', type: 'button', onclick: () => ctx.goto(scenes[longest].line + 1) }, `${longest + 1}. ${scenes[longest].title}`), ` (~${mins(m[longest].minutes)} ${L('mín', 'min')})`),
         talkiest.length ? h('p', {}, L('Mest tal: ', 'Most talk: '), h('button', { class: 'bs-link', type: 'button', onclick: () => ctx.goto(scenes[talkiest[0]].line + 1) }, `${talkiest[0] + 1}. ${scenes[talkiest[0]].title}`)) : null,
+        read && timed.some((t, i) => t != null && t / Math.max(.05, est[i].minutes) > 1.3) ? (() => { const i = timed.map((t, k) => t == null ? 0 : t / Math.max(.05, est[k].minutes)).reduce((b, r, k, a) => r > a[b] ? k : b, 0);
+          return h('p', {}, L('Hægara en áætlað: ', 'Slower than estimated: '), h('button', { class: 'bs-link', type: 'button', onclick: () => ctx.goto(scenes[i].line + 1) }, `${i + 1}. ${scenes[i].title}`), ` (${mmss(timed[i])} / ~${mmss(est[i].minutes)})`); })() : null,
         talkiest.length > 1 ? h('p', {}, L('Mest án orða: ', 'Most without words: '), h('button', { class: 'bs-link', type: 'button', onclick: () => ctx.goto(scenes[talkiest.at(-1)].line + 1) }, `${talkiest.at(-1) + 1}. ${scenes[talkiest.at(-1)].title}`)) : null))));
 }
 

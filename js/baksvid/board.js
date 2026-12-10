@@ -7,14 +7,14 @@
      Tónlist   (music)    plays through, fades out on the next press
    Everything that plays shows in "Í gangi" with its own fader, so she can ride it while they act.
    Kept on the script: sc.board = { pads:[{id, sound, kind, vol, fade, loop}], master, fade } */
-import * as F from './fountain.js?v=20261210m';
-import { h, fill, L } from './ui.js?v=20261210m';
-import { items, media, uid } from './store.js?v=20261210m';
-import { pickSound, bank } from './sounds.js?v=20261210m';
+import * as F from './fountain.js?v=20261210n';
+import { h, fill, L } from './ui.js?v=20261210n';
+import { items, media, uid } from './store.js?v=20261210n';
+import { pickSound, bank } from './sounds.js?v=20261210n';
 
 const KINDS = [
   ['fx', () => L('Brellur', 'Effects'), () => L('Eitt skot: spilast frá byrjun í hvert sinn', 'One shot: plays from the start each time'), { loop: false, fade: 0, vol: .9 }],
-  ['mood', () => L('Stemningar', 'Moods'), () => L('Hljóma áfram (lykkja), koma inn og fara mjúklega', 'Keep going (a loop), come in and go softly'), { loop: true, fade: 3, vol: .7 }],
+  ['mood', () => L('Stemningar', 'Moods'), () => L('Hljóma áfram (lykkja); ný stemning víxlast við þá sem hljómar', 'Keep going (a loop); a new mood crossfades with the one playing'), { loop: true, fade: 3, vol: .7 }],
   ['music', () => L('Tónlist', 'Music'), () => L('Spilast í gegn; annað ýtt dofnar út', 'Plays through; a second press fades it out'), { loop: false, fade: 2, vol: .8 }],
 ];
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'];
@@ -39,22 +39,25 @@ function engine(onchange) {
   }
   return {
     ready, buffer,
-    async play(vid, sound, { vol = .8, loop = false, fade = 0, title = '' } = {}) {
+    async play(vid, sound, { vol = .8, loop = false, fade = 0, title = '', pan = 0 } = {}) {
       ready();
       if (voices.has(vid)) stop(vid, .04);
       const b = await buffer(sound); if (!b) return false;
-      const s = ac.createBufferSource(), g = ac.createGain();
-      s.buffer = b; s.loop = !!loop; s.connect(g).connect(master);
+      const s = ac.createBufferSource(), g = ac.createGain(), pn = ac.createStereoPanner();
+      pn.pan.value = Math.max(-1, Math.min(1, pan || 0));
+      s.buffer = b; s.loop = !!loop; s.connect(g).connect(pn).connect(master);
       const t = ac.currentTime;
       g.gain.setValueAtTime(fade ? 0 : vol, t); if (fade) g.gain.linearRampToValueAtTime(vol, t + fade);
-      const v = { s, g, vol, t0: t, dur: b.duration, loop: !!loop, title };
+      const v = { s, g, vol, dip: 1, t0: t, dur: b.duration, loop: !!loop, title, pan };
       voices.set(vid, v);
       s.onended = () => { if (voices.get(vid) === v) { voices.delete(vid); onchange(); } };
       s.start(); onchange(); return true;
     },
     stop,
     stopAll(fade = 2) { for (const k of [...voices.keys()]) stop(k, fade); },
-    setVol(vid, x) { const v = voices.get(vid); if (!v) return; v.vol = x; v.g.gain.cancelScheduledValues(ac.currentTime); v.g.gain.setTargetAtTime(x, ac.currentTime, .05); },
+    setVol(vid, x) { const v = voices.get(vid); if (!v) return; v.vol = x; v.g.gain.cancelScheduledValues(ac.currentTime); v.g.gain.setTargetAtTime(x * v.dip, ac.currentTime, .05); },
+    /** a level cue: the chosen voices go to a share of their own level over a few seconds (1 = back up) */
+    dip(match, x, fade = 2) { if (!ac) return; const t = ac.currentTime, d = Math.max(.05, fade); for (const [vid, v] of voices) if (match(vid)) { v.dip = x; v.g.gain.cancelScheduledValues(t); v.g.gain.setValueAtTime(v.g.gain.value, t); v.g.gain.linearRampToValueAtTime(v.vol * x, t + d); } onchange(); },
     setMaster(x) { ready(); master.gain.setTargetAtTime(x, ac.currentTime, .05); },
     has: vid => voices.has(vid),
     list: () => [...voices.entries()],
@@ -83,8 +86,9 @@ export function createBoard(ctx) {
     const f = c.fx; if (!f) return;
     if (c.end) { E.stop('cue:' + c.key, f.out ?? 2); return; }
     if (c.dept === 'LX') { S.light = { key: c.key, note: c.note, color: f.color || '#ffffff', level: f.level ?? 1 }; paintLight(); return; }
+    if (f.dip != null) E.dip(vid => !f.dipOf || vid === 'cue:' + f.dipOf, f.dip, f.fade ?? 2);
     if (f.stop) E.stopAll(f.fade || .6);
-    if (f.sound) await E.play('cue:' + c.key, f.sound, { vol: f.vol ?? .8, loop: !!f.loop, fade: f.fade || 0, title: (c.dept === 'SQ' ? L('HLJÓÐ ', 'SQ ') : '') + c.num + (S.names[f.sound] ? ' · ' + S.names[f.sound] : '') });
+    if (f.sound) await E.play('cue:' + c.key, f.sound, { vol: f.vol ?? .8, loop: !!f.loop, fade: f.fade || 0, pan: f.pan || 0, title: (c.dept === 'SQ' ? L('HLJÓÐ ', 'SQ ') : '') + c.num + (S.names[f.sound] ? ' · ' + S.names[f.sound] : '') });
   }
   function go() {
     const list = cues(); if (!list.length) return;
@@ -95,7 +99,9 @@ export function createBoard(ctx) {
   async function hitPad(p) {
     const vid = 'pad:' + p.id;
     if (p.kind !== 'fx' && E.has(vid)) { E.stop(vid, p.fade ?? 2); return; }
-    await E.play(vid, p.sound, { vol: p.vol ?? .8, loop: !!p.loop, fade: p.kind === 'fx' ? 0 : (p.fade ?? 0), title: S.names[p.sound] || '' });
+    // moods crossfade: a new mood comes in while the one before goes out, over the same time
+    if (p.kind === 'mood') { const pads = boardOf(ctx.sc()).pads; for (const [k] of E.list()) { const o = k.startsWith('pad:') && pads.find(x => 'pad:' + x.id === k); if (o && o.kind === 'mood') E.stop(k, Math.max(1, p.fade ?? 2)); } }
+    await E.play(vid, p.sound, { vol: p.vol ?? .8, loop: !!p.loop, fade: p.kind === 'fx' ? 0 : p.kind === 'mood' ? Math.max(1, p.fade ?? 2) : (p.fade ?? 0), pan: p.pan || 0, title: S.names[p.sound] || '' });
   }
   async function addPad(kind) {
     const id = await pickSound(null, { title: L('Hljóð á borðið', 'A sound for the board'), hint: KINDS.find(k => k[0] === kind)[2](), work: ctx.sc().id, allowOff: false });
@@ -142,7 +148,8 @@ export function createBoard(ctx) {
     const nx = list[S.next];
     const label = c => (c.dept === 'SQ' ? L('HLJÓÐ ', 'SQ ') : L('LJÓS ', 'LX ')) + c.num + (c.end ? L(' ÚT', ' OUT') : '');
     const what = c => c.end ? L(`${S.names[(c.fx || {}).sound] || 'hljóðið'} dofnar út · ${(c.fx || {}).out ?? 2} s`, `${S.names[(c.fx || {}).sound] || 'the sound'} fades out · ${(c.fx || {}).out ?? 2} s`) : !c.fx ? L('(ekkert á merkinu)', '(nothing on the cue)') : c.dept === 'LX' ? (c.fx.level === 0 ? L('myrkur', 'blackout') : Math.round((c.fx.level ?? 1) * 100) + '%')
-      : [c.fx.sound ? (S.names[c.fx.sound] || '?') : '', c.fx.stop ? L('þaggar', 'silences') : '', c.fx.loop ? '⟲' : ''].filter(Boolean).join(' · ');
+      : [c.fx.dip != null ? (c.fx.dip >= 1 ? L('aftur upp', 'back up') : L('lækkar í ', 'down to ') + Math.round(c.fx.dip * 100) + '%') + (c.fx.dipOf ? ' (' + c.fx.dipOf.replace('SQ', L('HLJÓÐ ', 'SQ ')) + ')' : '') : '',
+        c.fx.sound ? (S.names[c.fx.sound] || '?') : '', c.fx.stop ? (c.fx.sound ? L('víxlast', 'crossfades') : L('þaggar', 'silences')) : '', c.fx.loop ? '⟲' : '', c.fx.pan ? (c.fx.pan < 0 ? L('◂ vinstri', '◂ left') : L('hægri ▸', 'right ▸')) : ''].filter(Boolean).join(' · ');
     // big: the words in the script the cue comes on; small, under it: what plays (each name once)
     const said = o => (o.who ? o.who + ': ' : '') + '„…' + o.words + '“';
     const sentence = c => c.on && !c.on.after ? said(c.on) : c.text ? c.text : c.on ? L('eftir ', 'after ') + said(c.on) : (c.sceneTitle || '—');
@@ -162,6 +169,7 @@ export function createBoard(ctx) {
       const edit = h('div', { class: 'bs-sb__edit', hidden: true },
         h('label', { class: 'bs-fx__chk' }, h('input', { type: 'checkbox', checked: p.loop || null, onchange: e => { p.loop = e.target.checked; ctx.touch(); } }), h('span', {}, L('lykkja', 'loop'))),
         p.kind !== 'fx' ? h('label', { class: 'bs-fx__chk', title: L('Sekúndur inn og út', 'Seconds in and out') }, h('input', { type: 'number', min: 0, max: 20, step: .5, value: p.fade ?? 0, onchange: e => { p.fade = +e.target.value; ctx.touch(); } }), h('span', {}, 's')) : null,
+        h('label', { class: 'bs-fx__chk', title: L('Vinstri — hægri (tvísmelltu fyrir miðju)', 'Left — right (double-click for the middle)') }, h('span', {}, L('V', 'L')), h('input', { type: 'range', class: 'bs-fx__pan', min: -1, max: 1, step: .1, value: p.pan || 0, oninput: e => { p.pan = +e.target.value || undefined; ctx.touch(); }, ondblclick: e => { e.target.value = 0; p.pan = undefined; ctx.touch(); } }), h('span', {}, L('H', 'R'))),
         h('select', { class: 'bs-sel', title: L('Gerð', 'Kind'), onchange: e => { p.kind = e.target.value; ctx.touch(); paint(); } }, ...KINDS.map(([k, n]) => h('option', { value: k, selected: k === p.kind }, n()))),
         h('button', { class: 'bs-link', type: 'button', onclick: async () => { const id = await pickSound(p.sound, { title: L('Annað hljóð', 'Another sound'), work: sc.id, allowOff: false }); if (id) { p.sound = id; ctx.touch(); await names(); paint(); } } }, L('skipta um hljóð', 'change sound')),
         h('button', { class: 'bs-link is-bad', type: 'button', onclick: () => { E.stop('pad:' + p.id, .3); b.pads = b.pads.filter(x => x !== p); ctx.touch(); paint(); } }, L('taka af borðinu', 'remove')));

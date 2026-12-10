@@ -6,10 +6,10 @@
               links, notes and colours; each picture's colours are read and the board's own palette
               is drawn from all of them.
    Dagbók     the process diary, one page a day, per work (or for nothing in particular). */
-import { $, $$, h, fill, when, dialog, grow, today, dayName, dateLong, L, EN, LANG } from './ui.js?v=20261210m';
-import { items, media, uid } from './store.js?v=20261210m';
-import * as M from './media.js?v=20261210m';
-import { drawQuestion, transcribe, hasKey, pictureQuestions } from './ask.js?v=20261210m';
+import { $, $$, h, fill, when, dialog, grow, today, dayName, dateLong, L, EN, LANG } from './ui.js?v=20261210n';
+import { items, media, uid } from './store.js?v=20261210n';
+import * as M from './media.js?v=20261210n';
+import { drawQuestion, transcribe, hasKey, pictureQuestions } from './ask.js?v=20261210n';
 
 export const ROOMS = EN ? { handrit: 'Script', hugmyndir: 'Ideas', utlit: 'Looks', hljod: 'Sounds', dagbok: 'Diary', umsoknir: 'Submissions' } : { handrit: 'Handrit', hugmyndir: 'Hugmyndir', utlit: 'Útlit', hljod: 'Hljóð', dagbok: 'Dagbók', umsoknir: 'Umsóknir' };
 // what a board is about is kept in Icelandic (so it is the same on every computer) and shown in her language
@@ -139,7 +139,7 @@ export function createRooms(ctx) {
       pics, audio, t,
       it.audio && !(it.text || '').trim() && hasKey() ? h('button', { class: 'bs-link', type: 'button', onclick: async e => {
         e.target.textContent = L('Skrifa upp…', 'Writing out…');
-        try { const m = await import('./store.js?v=20261210m').then(s => s.media.get(it.audio)); it.text = await transcribe(m.blob); t.value = it.text; t.dispatchEvent(new Event('input')); put(it); }
+        try { const m = await import('./store.js?v=20261210n').then(s => s.media.get(it.audio)); it.text = await transcribe(m.blob); t.value = it.text; t.dispatchEvent(new Event('input')); put(it); }
         catch (err) { alert(err.message); } e.target.remove();
       } }, L('Skrifa upptökuna upp', 'Write out the recording')) : null,
       h('footer', {},
@@ -428,6 +428,7 @@ export function createRooms(ctx) {
             ['Já', 'Nei', 'Biðlisti'].includes(x.status) ? TL(x.status) + (x.amount ? ' · ' + x.amount : '') : null].filter(Boolean).join(' '))),
         h('div', { class: 'bs-sub__acts' },
           notSent(x) && x.deadline ? h('button', { class: 'bs-link', type: 'button', title: L('Sækir dagatalsskrá með áminningu viku og degi fyrir', 'Downloads a calendar file with a reminder a week and a day before'), onclick: () => { const u = URL.createObjectURL(new Blob([ics(x)], { type: 'text/calendar' })); const a = h('a', { href: u, download: (x.to || 'umsokn').replace(/[\\/:*?"<>|]+/g, '') + '.ics' }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); } }, L('Í dagatalið', 'To my calendar')) : null,
+          x.work ? h('button', { class: 'bs-link', type: 'button', title: L('Lýsing, staðreyndir, persónur, sýnishorn og um þig, í einni útprentun', 'Description, facts, characters, sample scenes and about you, in one printout'), onclick: () => ctx.pack(x, () => put(x, { quiet: true })) }, L('Umsóknarpakki', 'Application package')) : null,
           notSent(x) ? h('button', { class: 'bs-link', type: 'button', onclick: () => { x.status = 'Send'; x.sent = x.sent || today(); put(x); renderRoom(); } }, L('Merkja sem sent', 'Mark as sent')) : null,
           x.status === 'Send' ? h('span', { class: 'bs-sub__ans' }, L('Svar: ', 'Answer: '), ...['Já', 'Biðlisti', 'Nei'].map(v => h('button', { class: 'bs-link', type: 'button', onclick: () => { x.status = v; x.answered = today(); put(x); renderRoom(); } }, TL(v)))) : null,
           x.link ? h('a', { class: 'bs-link', href: x.link, target: '_blank', rel: 'noopener noreferrer' }, L('Opna', 'Open')) : null));
