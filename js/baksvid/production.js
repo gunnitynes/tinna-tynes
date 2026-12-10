@@ -8,8 +8,8 @@
    And the pages for others: an actor's sides, the cue sheet, the props list.
    Everything is read from the script itself; only what she adds (a costume, a note, a drawing) is kept,
    on the script (sc.plot, sc.props, sc.plans). */
-import * as F from './fountain.js?v=20261210c';
-import { h, fill, L, EN, LANG, LOC, dateLong } from './ui.js?v=20261210c';
+import * as F from './fountain.js?v=20261210d';
+import { h, fill, L, EN, LANG, LOC, dateLong } from './ui.js?v=20261210d';
 
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const nameRe = nm => new RegExp('(^|[^\\p{L}])' + reEsc(nm) + '([^\\p{L}]|$)', 'iu');
@@ -344,7 +344,7 @@ export function sidesHTML(sc, types, who, mode) {
     return `<section class="pp-play">${out.join('\n').replace(/(<h3 class="pp-scene pp-scene--small">[^]*?<\/h3>\n)(?=<h3|$)/g, '')}</section>`;
   }
   const keep = scenes.filter(p => p.speakers.includes(who) || lines.slice(p.line, p.end).some((l, k) => types[p.line + k] === 'direction' && re.test(l))).map(p => [p.line, p.end]);
-  return head(title, L('Atriðin sem hún/hann er í', 'The scenes they are in')) + F.toHTML(sc.text, {}, { keep, hl: who, pageOf: i => F.pageAt(lines, i, types), pageLabel: L('bls. ', 'p. ') });
+  return head(title, L('Atriðin sem þau eru í', 'The scenes they are in')) + F.toHTML(sc.text, {}, { keep, hl: who, pageOf: i => F.pageAt(lines, i, types), pageLabel: L('bls. ', 'p. ') });
 }
 export function cueSheetHTML(sc, types, dept) {
   const lines = sc.text.split('\n'), scenes = scenesOf(lines, types);
