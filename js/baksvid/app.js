@@ -4,24 +4,25 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261210zb';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261210zb';
-import { createEditor, LABEL } from './editor.js?v=20261210zb';
-import * as realDrive from './drive.js?v=20261210zb';
+import * as F from './fountain.js?v=20261210zl';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261210zl';
+import { createEditor, LABEL } from './editor.js?v=20261210zl';
+import * as realDrive from './drive.js?v=20261210zl';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261210zb';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help } from './ui.js?v=20261210zb';
-import { items, media } from './store.js?v=20261210zb';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261210zb';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261210zb';
-import { renderTranslation } from './translation.js?v=20261210zb';
-import { openTableRead } from './tableread.js?v=20261210zb';
-import { gate, locked, lockAgain } from './gate.js?v=20261210zb';
-import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261210zb';
-import { createBoard } from './board.js?v=20261210zb';
-import { programmeDlg, packageDlg } from './pages.js?v=20261210zb';
-import { createStage, renderMap, sidesHTML, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS } from './production.js?v=20261210zb';
+import { createSync } from './sync.js?v=20261210zl';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help } from './ui.js?v=20261210zl';
+import { items, media } from './store.js?v=20261210zl';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261210zl';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261210zl';
+import { renderTranslation } from './translation.js?v=20261210zl';
+import { openTableRead } from './tableread.js?v=20261210zl';
+import { gate, locked, lockAgain } from './gate.js?v=20261210zl';
+import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261210zl';
+import { createBoard } from './board.js?v=20261210zl';
+import { programmeDlg, packageDlg } from './pages.js?v=20261210zl';
+import { runTour } from './tour.js?v=20261210zl';
+import { createStage, renderMap, sidesHTML, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS } from './production.js?v=20261210zl';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : (Math.round(p * 10) / 10).toLocaleString(LOC) + L(' bls', ' pp');
@@ -90,7 +91,7 @@ And Tab changes what kind of line it is. Try it.
 `;
 
 /* ── saving ── */
-function status(t, cls) { const s = $('#bsSaved'); s.textContent = t; s.className = 'bs-saved ' + (cls || ''); }
+function status(t, cls) { const s = $('#bsSaved'); s.textContent = t; s.title = t; s.className = 'bs-saved ' + (cls || ''); }
 function touch() {
   dirty = true; status(L('Vista…', 'Saving…'), 'is-busy');
   clearTimeout(saveTimer);
@@ -629,6 +630,7 @@ function moreMenu(btn) {
     }),
     item(L('Hætta í dag…', 'Stop for today…'), stopDay, L('hvar þú hættir, og ein spurning heim', 'where you stopped, and one question home')),
     item(L('Flýtilyklar og hjálp', 'Shortcuts and help'), helpDlg, '?'),
+    item(L('Yfirferð um Baksviðs', 'A walk through Baksviðs'), () => tour(), L('stutta kynningin aftur', 'the short tour again')),
     h('hr'),
     item(EN ? 'Íslenska' : 'English', async () => { await save(); setLang(EN ? 'is' : 'en'); }, EN ? 'skipta yfir á íslensku' : 'show Baksviðs in English'),
     locked() ? item(L('Læsa Baksviðs', 'Lock Baksviðs'), async () => { await save(); lockAgain(); }, L('lykilorðið næst þegar opnað er', 'the password next time it opens')) : null);
@@ -801,6 +803,41 @@ function showMenu(btn) {
   const close = e => { if (e.type === 'keydown' ? e.key === 'Escape' : !box.contains(e.target) && e.target !== btn) { box.remove(); btn.setAttribute('aria-expanded', 'false'); removeEventListener('pointerdown', close, true); removeEventListener('keydown', close, true); } };
   addEventListener('pointerdown', close, true); addEventListener('keydown', close, true);
 }
+/* ── the welcome tour: one thing at a time, pointing at the real buttons ── */
+function tour() {
+  const side = on => { if (NARROW.matches) drawer(on); else if (on && !prefs.side) { prefs.side = true; applyPrefs(); } };
+  const atScript = () => { side(false); setRoom('handrit'); show('script'); };
+  atScript(); // first, so the tour sees which buttons this screen shows
+  runTour([
+    { at: null, title: L('Velkomin baksviðs', 'Welcome backstage'), before: atScript,
+      text: [L('Þetta herbergi er bara fyrir þig. Það er hvergi tengt af vefnum og enginn annar sér það.', 'This room is only for you. Nothing on the website links here, and no one else sees it.'),
+        L('Hér er stutt yfirferð, eitt atriði í einu. Það tekur um mínútu, og þú getur sleppt henni hvenær sem er.', 'Here is a short walk-through, one thing at a time. It takes about a minute, and you can skip it at any point.')] },
+    { at: '.bs-rooms', title: L('Herbergin', 'The rooms'), before: () => { setRoom('handrit'); side(true); },
+      text: L('Handrit, Hugmyndir (líka úr símanum: texti, myndir, rödd), Útlit (borð fyrir leikmynd, búninga og ljós), Hljóð, Dagbók og Umsóknir.', 'Script, Ideas (from your phone too: text, pictures, voice), Looks (boards for set, costumes and light), Sounds, Diary and Submissions.') },
+    { at: '#bsWorks', title: L('Verkin þín', 'Your works'), before: () => side(true),
+      text: L('Hvert verk á sinn stað hér. Fyrir neðan er uppbygging verksins: smelltu á atriði til að fara þangað.', 'Each work has its place here. Below is the outline of the play: click a scene to go there.') },
+    { at: '.bs-paper', title: L('Síðan', 'The page'), before: atScript,
+      text: [L('Hér skrifarðu. Enter fer í næstu línu og Tab skiptir um gerð hennar: persóna, replika, sviðslýsing, atriði.', 'This is where you write. Enter goes to the next line and Tab changes its kind: character, speech, direction, scene.'),
+        L('Allt er vistað jafnóðum.', 'Everything is saved as you go.')] },
+    { at: '#bsType', title: L('Gerð línunnar', 'Kind of line'), before: atScript,
+      text: L('Hér velurðu líka gerðina, og setur inn athugasemd [[sem aldrei prentast]], leikmun, ljósamerki og ♪ hljóð sem samlesturinn spilar.', 'Here you choose the kind too, and put in a comment [[that never prints]], a prop, a light cue and a ♪ sound the table read plays.') },
+    { at: '#bsShow', title: L('Sýna', 'Show'), before: atScript,
+      text: L('Felur merki og athugasemdir af síðunni þegar þú vilt bara textinn. Ekkert hverfur úr handritinu.', 'Hides cues and comments from the page when you just want the text. Nothing leaves the script.') },
+    { at: '.bs-views', title: L('Sama verkið, aðrar hliðar', 'The same play, other sides'), before: atScript,
+      text: L('Spjöld (atriðin til að raða), Persónur, Kort (allt kvöldið í einni línu), Sviðið (búningar, leikmunir, ljós og hljóð, grunnmyndir, æfingar), Þýðing og Hljóðborð fyrir æfingar.', 'Cards (the scenes to arrange), Characters, Map (the whole evening in one line), Stage (costumes, props, light and sound, ground plans, rehearsals), Translation, and the Soundboard for rehearsals.') },
+    { at: '#bsAskBtn', title: L('Spyrja', 'Ask'), before: atScript,
+      text: L('Dramatúrginn. Hann spyr spurninga um verkið, svo þú hugsir lengra, og skrifar aldrei neitt fyrir þig.', 'The dramaturg. It asks questions about the play, so you think further, and never writes anything for you.') },
+    { at: '#bsDrive', title: L('Google Drive', 'Google Drive'), before: atScript,
+      text: L('Allt er geymt í þessum vafra. Tengdu Drive-ið þitt og þá er það líka geymt þar og bíður þín á hinum tölvunum og í símanum.', 'Everything is kept in this browser. Connect your Drive and it is kept there too, waiting for you on your other computers and your phone.') },
+    { at: '#bsVersions', title: L('Útgáfur', 'Versions'), before: atScript,
+      text: L('Geymdu handritið eins og það er núna, áður en þú breytir miklu. Þú getur alltaf borið saman eða sótt eldri útgáfu.', 'Keep the script as it is now, before a big change. You can always compare or bring back an older version.') },
+    { at: '#bsMore', title: L('Meira', 'More'), before: atScript,
+      text: L('Prenta og vista sem PDF, samlestur upphátt, hlutverk handa leikurum, leikskrá, og þessi yfirferð aftur.', 'Print and save as PDF, a table read aloud, sides for actors, a programme, and this walk-through again.') },
+    { at: null, title: L('Eitt enn: ?', 'One more thing: ?'), before: atScript,
+      text: [L('Litla ? á hverri síðu segir hvað hún gerir. Ýttu á ? á lyklaborðinu til að sjá flýtilyklana.', 'The little ? on each page says what it does. Press ? on the keyboard to see the shortcuts.'),
+        L('Gangi þér vel.', 'Have a good time writing.')] },
+  ], { done: () => { prefs.toured = true; prefs.toldStore = true; savePrefs(); if (NARROW.matches) drawer(false); ED.view.focus(); } });
+}
 function applyPrefs() {
   document.body.dataset.font = prefs.font;
   document.body.classList.toggle('is-darkpaper', !!prefs.dark);
@@ -933,20 +970,8 @@ async function boot() {
   persist();
   // the site's keeper of copies, so this room opens and works without a connection too
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('../sw.js').catch(() => { });
-  if (!prefs.toldStore) {
-    prefs.toldStore = true; savePrefs();
-    dialog(L('Velkomin baksviðs', 'Welcome backstage'), EN ? [
-      h('p', {}, 'This room is only for you. Nothing on the website links here.'),
-      h('p', {}, 'On the left are the rooms: Script, Ideas (from your phone too: text, pictures, voice), Looks (boards for set, costumes and light) and Diary. “Ask” at the top is the dramaturg: it asks questions and never writes anything for you.'),
-      h('p', {}, 'Everything is kept in this browser. Click the circle of arrows at the top and it is kept in your Google Drive too, waiting for you on your other computers and your phone. Green circle: everything is in Drive. Red: click, and it connects again.'),
-      h('p', { class: 'bs-hint' }, 'Press ? at any time to see the shortcuts.'),
-    ] : [
-      h('p', {}, 'Þetta herbergi er bara fyrir þig. Það er hvergi tengt af vefnum.'),
-      h('p', {}, 'Til vinstri eru herbergin: Handrit, Hugmyndir (líka úr símanum: texti, myndir, rödd), Útlit (borð fyrir leikmynd, búninga og ljós) og Dagbók. „Spyrja“ efst er dramatúrginn: hann spyr spurninga og skrifar aldrei neitt fyrir þig.'),
-      h('p', {}, 'Allt er geymt í þessum vafra. Smelltu á hringinn með örvunum efst og þá er allt líka geymt í Google Drive-inu þínu, og bíður þín á hinum tölvunum og í símanum. Grænn hringur: allt komið í Drive. Rauður: smelltu, og það tengist aftur.'),
-      h('p', { class: 'bs-hint' }, L('Ýttu á ? hvenær sem er til að sjá flýtilyklana.', 'Press ? at any time to see the shortcuts.')),
-    ], [h('button', { class: 'bs-btn is-main', type: 'button', onclick: e => e.target.closest('dialog').close() }, L('Byrjum', 'Let’s begin'))]);
-  }
   document.body.classList.add('is-ready');
+  // the first time: the welcome tour (it can be taken again from the ⋯ menu)
+  if (!prefs.toured) setTimeout(() => tour(), 700);
 }
 boot().catch(e => { console.error(e); ($('#bsBoot') || $('#bsEditor')).textContent = L('Tókst ekki að opna: ', 'Could not open: ') + (e && e.message || e); });

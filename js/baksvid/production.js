@@ -8,10 +8,10 @@
    And the pages for others: an actor's sides, the cue sheet, the props list.
    Everything is read from the script itself; only what she adds (a costume, a note, a drawing) is kept,
    on the script (sc.plot, sc.props, sc.plans). */
-import * as F from './fountain.js?v=20261210zb';
-import { h, fill, L, EN, LANG, LOC, dateLong, help } from './ui.js?v=20261210zb';
-import { pickSound, bank, srcOf } from './sounds.js?v=20261210zb';
-import { renderSpaces, renderRehearsals } from './spaces.js?v=20261210zb';
+import * as F from './fountain.js?v=20261210zl';
+import { h, fill, L, EN, LANG, LOC, dateLong, help } from './ui.js?v=20261210zl';
+import { pickSound, bank, srcOf } from './sounds.js?v=20261210zl';
+import { renderSpaces, renderRehearsals } from './spaces.js?v=20261210zl';
 
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const nameRe = nm => new RegExp('(^|[^\\p{L}])' + reEsc(nm) + '([^\\p{L}]|$)', 'iu');
@@ -443,7 +443,7 @@ export function renderMap(box, ctx) {
       h('section', {}, h('h3', { class: 'mono' }, L('Tími á sviðinu', 'Time on stage')),
         h('ol', {}, ...share.map(x => h('li', {}, h('b', {}, x.nm), h('span', { class: 'bs-map__bar' }, h('i', { style: `width:${Math.round(x.min / total * 100)}%` })), h('small', { class: 'mono' }, Math.round(x.min / total * 100) + '%'))))),
       h('section', {}, h('h3', { class: 'mono' }, L('Saman á sviðinu', 'On stage together')),
-        together.length ? h('ul', { class: 'bs-pairs' }, ...together.slice(0, 30).map(([a, b, n]) => h('li', { title: L(`${n} ${n === 1 ? 'atriði' : 'atriði'} saman`, `${n} scene${n === 1 ? '' : 's'} together`) }, a + ' · ' + b, h('small', { class: 'mono' }, ' ' + n)))) : h('p', { class: 'bs-hint' }, L('Enginn er á sviðinu með öðrum enn.', 'No one is on stage with anyone yet.'))),
+        together.length ? h('ul', { class: 'bs-pairs' }, ...together.slice(0, 30).map(([a, b, n]) => h('li', { title: L(`${n} ${n === 1 ? 'atriði' : 'atriði'} saman`, `${n} scene${n === 1 ? '' : 's'} together`) }, h('span', { class: 'bs-pairs__n' }, a + ' · ' + b), h('small', { class: 'mono' }, ' ' + n)))) : h('p', { class: 'bs-hint' }, L('Enginn er á sviðinu með öðrum enn.', 'No one is on stage with anyone yet.'))),
       h('section', {}, h('h3', { class: 'mono' }, L('Atriðin', 'The scenes')),
         h('p', {}, L('Lengst: ', 'Longest: '), h('button', { class: 'bs-link', type: 'button', onclick: () => ctx.goto(scenes[longest].line + 1) }, `${longest + 1}. ${scenes[longest].title}`), ` (~${mins(m[longest].minutes)} ${L('mín', 'min')})`),
         talkiest.length ? h('p', {}, L('Mest tal: ', 'Most talk: '), h('button', { class: 'bs-link', type: 'button', onclick: () => ctx.goto(scenes[talkiest[0]].line + 1) }, `${talkiest[0] + 1}. ${scenes[talkiest[0]].title}`)) : null,
