@@ -18,8 +18,8 @@ const [S, V, C, A, Q] = await Promise.all([
   import(CM + '@codemirror/autocomplete@6.20.4' + D),
   import(CM + '@codemirror/search@6.7.3' + D),
 ]);
-import { classify, prefixOf, nameOf, bare, TAG_RE, tagOf } from './fountain.js?v=20261210x';
-import { EN, LANG } from './ui.js?v=20261210x';
+import { classify, prefixOf, nameOf, bare, TAG_RE, tagOf } from './fountain.js?v=20261210z';
+import { EN, LANG } from './ui.js?v=20261210z';
 
 const { EditorState, StateField, StateEffect, RangeSetBuilder, Prec, EditorSelection, Compartment, Annotation } = S;
 const fromDrive = Annotation.define();
@@ -111,6 +111,8 @@ function build(view) {
           if (same) {
             marks.push([a, a + same[1].length, Decoration.mark({ class: 'sl-cue sl-cue--SQ sl-cue--a' })], [a + same[1].length, z - 1, Decoration.replace({})], [z - 1, z, Decoration.mark({ class: 'sl-cue sl-cue--SQ sl-cue--z' })]);
           } else marks.push([a, z, Decoration.mark({ class: g.kind === 'cue' ? 'sl-cue sl-cue--' + g.dept + (g.end ? ' sl-cue--end' : '') : 'sl-prop' })]);
+          // an empty cue she is writing in: a faint word saying what goes there
+          if (g.kind === 'cue' && !g.end && g.num && !g.note && /:\s*\}$/.test(m[0])) { const c = st.selection.main.head; if (c > a && c < z) marks.push([z - 1, z - 1, Decoration.widget({ widget: new Ghost(EN ? 'description…' : 'lýsing…'), side: -1 })]); }
           if (g.kind === 'cue' && g.dept === 'SQ' && g.num && ON_SOUND) marks.push([z, z, Decoration.widget({ widget: new SndChip('SQ' + g.num, (SOUNDS['SQ' + g.num] || '').replace(/^(þögn|silence)$/, ''), !!g.end), side: 1 })]);
         }
         for (const m of body.matchAll(/(\*\*\*|\*\*|\*|_)(?=\S)(.+?)(?<=\S)\1/g)) {
@@ -137,7 +139,7 @@ function build(view) {
       marks.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
       let last = -1;
       for (const [a, z, d] of marks) {
-        if (a < last) continue;  // overlapping marks (a note inside emphasis): the first one wins
+        if (a < last && !(a === z && d.spec.widget)) continue;  // overlapping marks (a note inside emphasis): the first one wins; a point widget may sit inside a mark
         deco.add(a, z, d);
         if (d.spec.widget === undefined && !d.spec.class && a < z) hidden.add(a, z, Decoration.replace({}));
         if (a < z) last = z; else last = Math.max(last, a);
