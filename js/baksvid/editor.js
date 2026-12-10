@@ -18,8 +18,8 @@ const [S, V, C, A, Q] = await Promise.all([
   import(CM + '@codemirror/autocomplete@6.20.4' + D),
   import(CM + '@codemirror/search@6.7.3' + D),
 ]);
-import { classify, prefixOf, nameOf, bare, TAG_RE, tagOf } from './fountain.js?v=20261210v';
-import { EN, LANG } from './ui.js?v=20261210v';
+import { classify, prefixOf, nameOf, bare, TAG_RE, tagOf } from './fountain.js?v=20261210x';
+import { EN, LANG } from './ui.js?v=20261210x';
 
 const { EditorState, StateField, StateEffect, RangeSetBuilder, Prec, EditorSelection, Compartment, Annotation } = S;
 const fromDrive = Annotation.define();
@@ -30,6 +30,7 @@ let SOUNDS = {}, ON_SOUND = null, ON_END = null;
 const redraw = StateEffect.define();
 /* what she has chosen not to see in the script for now: 'SQ' 'LX' 'AV' (cues), 'note' (comments), 'synopsis', 'boneyard'; only hidden, never removed */
 let HIDE = new Set();
+const plain = t => String(t || '').toLocaleLowerCase('is').normalize('NFC').replace(/\.(wav|mp3|flac|ogg|aiff?)$/, '').replace(/[^\p{L}\p{N}]+/gu, '');
 const { EditorView, Decoration, ViewPlugin, WidgetType, keymap, drawSelection, placeholder } = V;
 
 export const LABEL = EN ? { act: 'Act', scene: 'Scene', synopsis: 'Scene synopsis', character: 'Character', dialogue: 'Speech', paren: '(Parenthetical)', direction: 'Stage direction', transition: 'Transition', centered: 'Centred', lyric: 'Lyric', pagebreak: 'Page break', note: 'Note', boneyard: 'Kept', blank: 'Stage direction' } : { act: 'Þáttur', scene: 'Atriði', synopsis: 'Lýsing á atriði', character: 'Persóna', dialogue: 'Replika', paren: '(Innskot)', direction: 'Sviðslýsing', transition: 'Skipting', centered: 'Miðjað', lyric: 'Söngur', pagebreak: 'Síðuskil', note: 'Athugasemd', boneyard: 'Geymt', blank: 'Sviðslýsing' };
@@ -104,7 +105,12 @@ function build(view) {
         if (t !== 'note') for (const m of body.matchAll(TAG_RE)) {
           const g = tagOf(m[1]), a = line.from + m.index, z = a + m[0].length;
           if (g.kind === 'cue' && HIDE.has(g.dept)) { off(a, z); continue; }
-          marks.push([a, z, Decoration.mark({ class: g.kind === 'cue' ? 'sl-cue sl-cue--' + g.dept + (g.end ? ' sl-cue--end' : '') : 'sl-prop' })]);
+          // a sound cue whose words are just the name of its sound: the name shows once, in the ♪ chip ({HLJÓÐ 1} ♪ Rain)
+          const snd = g.kind === 'cue' && g.dept === 'SQ' && g.num && !g.end && (SOUNDS['SQ' + g.num] || '');
+          const same = snd && g.note && plain(g.note) === plain(snd) && m[0].match(/^(\{[^:}]*?)(\s*[:—–-]\s*[^}]*)(\})$/);
+          if (same) {
+            marks.push([a, a + same[1].length, Decoration.mark({ class: 'sl-cue sl-cue--SQ sl-cue--a' })], [a + same[1].length, z - 1, Decoration.replace({})], [z - 1, z, Decoration.mark({ class: 'sl-cue sl-cue--SQ sl-cue--z' })]);
+          } else marks.push([a, z, Decoration.mark({ class: g.kind === 'cue' ? 'sl-cue sl-cue--' + g.dept + (g.end ? ' sl-cue--end' : '') : 'sl-prop' })]);
           if (g.kind === 'cue' && g.dept === 'SQ' && g.num && ON_SOUND) marks.push([z, z, Decoration.widget({ widget: new SndChip('SQ' + g.num, (SOUNDS['SQ' + g.num] || '').replace(/^(þögn|silence)$/, ''), !!g.end), side: 1 })]);
         }
         for (const m of body.matchAll(/(\*\*\*|\*\*|\*|_)(?=\S)(.+?)(?<=\S)\1/g)) {

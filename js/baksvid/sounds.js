@@ -10,10 +10,10 @@
    A kept sound is an item { kind:'sound', title, media:[id] (none for a BBC link), src:'openverse'|'own'|'bbc',
    by, license, licenseUrl, page, credit, tags, note, work, secs, nc } — it syncs to Drive like the rest.
    The cue player below plays them for the table read: a sound on {HLJÓÐ 2: …}, a tint on {LJÓS 4: …}. */
-import { h, fill, L, EN, LANG, dialog, grow, help } from './ui.js?v=20261210v';
-import { items, media, uid } from './store.js?v=20261210v';
-import * as M from './media.js?v=20261210v';
-import { hasKey, soundWords } from './ask.js?v=20261210v';
+import { h, fill, L, EN, LANG, dialog, grow, help } from './ui.js?v=20261210x';
+import { items, media, uid } from './store.js?v=20261210x';
+import * as M from './media.js?v=20261210x';
+import { hasKey, soundWords } from './ask.js?v=20261210x';
 
 /* shelves to start from: Icelandic names, English searches (the libraries are in English) */
 export const SHELVES = [
