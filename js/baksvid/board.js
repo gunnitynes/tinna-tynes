@@ -7,10 +7,10 @@
      Tónlist   (music)    plays through, fades out on the next press
    Everything that plays shows in "Í gangi" with its own fader, so she can ride it while they act.
    Kept on the script: sc.board = { pads:[{id, sound, kind, vol, fade, loop}], master, fade } */
-import * as F from './fountain.js?v=20261210l';
-import { h, fill, L } from './ui.js?v=20261210l';
-import { items, media, uid } from './store.js?v=20261210l';
-import { pickSound, bank } from './sounds.js?v=20261210l';
+import * as F from './fountain.js?v=20261210m';
+import { h, fill, L } from './ui.js?v=20261210m';
+import { items, media, uid } from './store.js?v=20261210m';
+import { pickSound, bank } from './sounds.js?v=20261210m';
 
 const KINDS = [
   ['fx', () => L('Brellur', 'Effects'), () => L('Eitt skot: spilast frá byrjun í hvert sinn', 'One shot: plays from the start each time'), { loop: false, fade: 0, vol: .9 }],
@@ -143,12 +143,15 @@ export function createBoard(ctx) {
     const label = c => (c.dept === 'SQ' ? L('HLJÓÐ ', 'SQ ') : L('LJÓS ', 'LX ')) + c.num + (c.end ? L(' ÚT', ' OUT') : '');
     const what = c => c.end ? L(`${S.names[(c.fx || {}).sound] || 'hljóðið'} dofnar út · ${(c.fx || {}).out ?? 2} s`, `${S.names[(c.fx || {}).sound] || 'the sound'} fades out · ${(c.fx || {}).out ?? 2} s`) : !c.fx ? L('(ekkert á merkinu)', '(nothing on the cue)') : c.dept === 'LX' ? (c.fx.level === 0 ? L('myrkur', 'blackout') : Math.round((c.fx.level ?? 1) * 100) + '%')
       : [c.fx.sound ? (S.names[c.fx.sound] || '?') : '', c.fx.stop ? L('þaggar', 'silences') : '', c.fx.loop ? '⟲' : ''].filter(Boolean).join(' · ');
+    // big: the words in the script the cue comes on; small, under it: what plays (each name once)
+    const said = o => (o.who ? o.who + ': ' : '') + '„…' + o.words + '“';
+    const sentence = c => c.on && !c.on.after ? said(c.on) : c.text ? c.text : c.on ? L('eftir ', 'after ') + said(c.on) : (c.sceneTitle || '—');
+    const meta = c => { const w = what(c), n = (c.note || '').trim(); return n && !w.toLocaleLowerCase('is').includes(n.toLocaleLowerCase('is')) ? n + ' · ' + w : w; };
     const cueList = h('ol', { class: 'bs-sb__cues' }, ...list.map((c, i) => h('li', { class: 'bs-sb__cue' + (i === S.next ? ' is-next' : '') + (i < S.next ? ' is-done' : '') + (c.fx ? '' : ' is-empty'), 'data-key': c.key },
       h('button', { class: 'bs-sb__set', type: 'button', title: L('Næsta merki verður þetta', 'Make this the next cue'), onclick: () => { S.next = i; paint(); } },
         h('span', { class: 'sl-cue sl-cue--' + c.dept }, label(c)),
         c.dept === 'LX' && c.fx ? h('span', { class: 'bs-sb__dot', style: `background:color-mix(in srgb, ${c.fx.color || '#fff'} ${Math.round((c.fx.level ?? 1) * 100)}%, #000)` }) : null,
-        h('span', { class: 'bs-sb__what' }, h('b', {}, c.note || ''), h('small', {}, what(c))),
-        h('small', { class: 'bs-sb__on' }, c.on ? (c.on.who ? c.on.who + ': ' : '') + '„…' + c.on.words + '“' : c.sceneTitle || '')),
+        h('span', { class: 'bs-sb__what' }, h('b', {}, sentence(c)), h('small', {}, meta(c)))),
       c.fx ? h('button', { class: 'bs-snd__play', type: 'button', title: L('Spila þetta merki núna', 'Play this cue now'), onclick: () => { fire(c); S.next = i + 1; paint(); } }, '▶')
         : c.dept === 'SQ' ? h('button', { class: 'bs-link', type: 'button', onclick: async () => { await ctx.pickCue(c.key); await names(); paint(); } }, L('+ hljóð', '+ sound')) : h('span'))));
 

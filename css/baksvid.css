@@ -904,9 +904,9 @@ body.is-darkpaper .sl-snd { color: #86efac; border-color: #22c55e; } body.is-dar
 .bs-sb__set .sl-cue { grid-row: span 2; }
 .bs-sb__dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--rule); grid-row: span 2; }
 .bs-sb__set:not(:has(.bs-sb__dot)) { grid-template-columns: auto 1fr; }
-.bs-sb__what { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
-.bs-sb__what b { font: 500 13px var(--sans); }
-.bs-sb__what small { color: var(--dim); font-size: 11.5px; }
+.bs-sb__what { display: grid; gap: 2px; min-width: 0; }
+.bs-sb__what b { font: 500 15px/1.3 var(--sans); }
+.bs-sb__what small { color: var(--dim); font-size: 11px; }
 .bs-sb__on { grid-column: -2; color: var(--dim); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bs-sb__right { display: grid; gap: 16px; }
 .bs-sb__right h3 { margin: 0; }
