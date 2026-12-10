@@ -9,8 +9,8 @@
 <meta name="theme-color" content="#0c0a09">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="preload" href="../fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="modulepreload" href="../js/baksvid/app.js?v=20261210g">
-<link rel="stylesheet" href="../css/baksvid.css?v=20261210g">
+<link rel="modulepreload" href="../js/baksvid/app.js?v=20261210h">
+<link rel="stylesheet" href="../css/baksvid.css?v=20261210h">
 </head>
 <body class="bs" data-view="script">
 
@@ -27,6 +27,7 @@
     <button type="button" data-v="map" aria-pressed="false" data-en="Map">Kort</button>
     <button type="button" data-v="plot" aria-pressed="false" data-en="Stage">Sviðið</button>
     <button type="button" data-v="tr" aria-pressed="false" data-en="Translation">Þýðing</button>
+    <button type="button" data-v="board" aria-pressed="false" data-en="Soundboard">Hljóðborð</button>
   </nav>
   <button type="button" class="bs-btn bs-btn--ask" id="bsAskBtn" title="Dramatúrginn: spurningar um verkið, aldrei svör" data-en-title="The dramaturg: questions about the play, never answers" data-en="Ask">Spyrja</button>
   <button type="button" class="bs-btn" id="bsVersions" data-en="Versions">Útgáfur</button>
@@ -63,6 +64,7 @@
   <div class="bs-board bs-board--wide" id="bsMap" hidden></div>
   <div class="bs-board bs-board--wide" id="bsPlot" hidden></div>
   <div class="bs-board bs-board--wide" id="bsTr" hidden></div>
+  <div class="bs-board bs-board--wide" id="bsSB" hidden></div>
   <div class="bs-room" id="bsRoom" hidden></div>
 </main>
 
@@ -80,7 +82,7 @@
     <span class="bs-el__sep" aria-hidden="true"></span>
     <button type="button" data-tag="prop" title="Leikmunur: {bolli} (⌘⇧O)" data-en-title="Prop: {cup} (⌘⇧O)" data-en="{Prop}">{Leikmunur}</button>
     <button type="button" data-tag="LX" title="Ljósamerki (⌘⇧L)" data-en-title="Light cue (⌘⇧L)" data-en="LX">Ljós</button>
-    <button type="button" data-tag="SQ" title="Hljóðmerki (⌘⇧K)" data-en-title="Sound cue (⌘⇧K)" data-en="SQ">Hljóð</button>
+    <button type="button" data-tag="SQ" title="Hljóðmerki: setur inn merki og þú velur hljóðið sem samlesturinn spilar (⌘⇧K)" data-en-title="Sound cue: puts in a cue and you choose the sound the table read plays (⌘⇧K)" data-en="♪ Sound">♪ Hljóð</button>
   </div>
   <span class="bs-stats mono" id="bsStats"></span>
 </footer>
@@ -88,6 +90,6 @@
 <div id="bsPrint" class="bs-print" aria-hidden="true"></div>
 <input type="file" id="bsFile" accept=".fountain,.txt,.spmd,text/plain" hidden>
 <input type="file" id="bsBackup" accept=".json,application/json" hidden>
-<script type="module" src="../js/baksvid/app.js?v=20261210g"></script>
+<script type="module" src="../js/baksvid/app.js?v=20261210h"></script>
 </body>
 </html>

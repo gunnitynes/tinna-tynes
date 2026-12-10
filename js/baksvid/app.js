@@ -4,22 +4,23 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261210g';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261210g';
-import { createEditor, LABEL } from './editor.js?v=20261210g';
-import * as realDrive from './drive.js?v=20261210g';
+import * as F from './fountain.js?v=20261210h';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261210h';
+import { createEditor, LABEL } from './editor.js?v=20261210h';
+import * as realDrive from './drive.js?v=20261210h';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261210g';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong } from './ui.js?v=20261210g';
-import { items, media } from './store.js?v=20261210g';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261210g';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261210g';
-import { renderTranslation } from './translation.js?v=20261210g';
-import { openTableRead } from './tableread.js?v=20261210g';
-import { gate, locked, lockAgain } from './gate.js?v=20261210g';
-import { createSoundRoom } from './sounds.js?v=20261210g';
-import { createStage, renderMap, sidesHTML, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS } from './production.js?v=20261210g';
+import { createSync } from './sync.js?v=20261210h';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong } from './ui.js?v=20261210h';
+import { items, media } from './store.js?v=20261210h';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261210h';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261210h';
+import { renderTranslation } from './translation.js?v=20261210h';
+import { openTableRead } from './tableread.js?v=20261210h';
+import { gate, locked, lockAgain } from './gate.js?v=20261210h';
+import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261210h';
+import { createBoard } from './board.js?v=20261210h';
+import { createStage, renderMap, sidesHTML, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS } from './production.js?v=20261210h';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : (Math.round(p * 10) / 10).toLocaleString(LOC) + L(' bls', ' pp');
@@ -128,6 +129,8 @@ async function open(id) {
   $('#bsTitle').value = SC.title || '';
   status(L('Vistað', 'Saved'), 'is-ok');
   REVBASE = null; applyRev(true);
+  if (BOARD) BOARD.switched();
+  cueLabels();
   refresh();
   renderList();
   if (prefs.view === 'script') ED.view.focus();
@@ -177,6 +180,7 @@ function refresh() {
   if (prefs.view === 'plot') renderPlot();
   if (prefs.view === 'map') renderMapView();
   if (prefs.view === 'tr') renderTr();
+  if (prefs.view === 'board') renderSB();
   if (SC && SC.rev) applyRev();
   if (ASK) ASK.refresh();
 }
@@ -275,6 +279,31 @@ function renderTr() {
   if ($('#bsTr').contains(document.activeElement) && document.activeElement.matches('textarea, input')) return;
   renderTranslation($('#bsTr'), { sc: () => SC, types: () => ED.types(), touch, goto: goScript, print: (html, t) => printHTML(html, t), download });
 }
+/* ── sounds on cues: the ♪ chip in the script, and the soundboard (board.js) ── */
+let BOARD = null;
+function renderSB() {
+  if (!BOARD) BOARD = createBoard({ sc: () => SC, types: () => ED.types(), touch, pickCue: k => soundForCue(k), live: on => $('.bs-views [data-v="board"]').classList.toggle('is-live', on) });
+  BOARD.render($('#bsSB'));
+}
+async function cueLabels() {
+  if (!SC || !ED) return;
+  const names = Object.fromEntries((await bank()).map(x => [x.id, x.title]));
+  const lab = {};
+  for (const [k, f] of Object.entries(SC.cuefx || {})) if (k.startsWith('SQ')) lab[k] = f.sound ? (names[f.sound] || '?') : f.stop ? L('þögn', 'silence') : '';
+  ED.sounds(lab, soundForCue);
+}
+/** choose the sound on a sound cue; fresh = the cue was just written */
+async function soundForCue(key, fresh = false) {
+  SC.cuefx = SC.cuefx || {};
+  const f = SC.cuefx[key], n = key.slice(2);
+  const id = await pickSound(f && f.sound, { title: L(`Hljóð á HLJÓÐ ${n}`, `A sound for SQ ${n}`), work: SC.id,
+    hint: fresh ? L('Þetta hljóð spilar samlesturinn og hljóðborðið á merkinu. Viltu velja seinna? Lokaðu bara, og smelltu svo á ♪ við merkið.', 'The table read and the soundboard play this sound on the cue. Want to choose later? Just close, then click the ♪ by the cue.') : '' });
+  if (id === undefined) { if (prefs.view === 'script') ED.view.focus(); return; }
+  if (id === null) { if (f) { delete f.sound; if (!f.stop) delete SC.cuefx[key]; } }
+  else { SC.cuefx[key] = { vol: .8, ...(f || {}), sound: id }; const it = await items.get(id); if (it && it.title) ED.noteCue(key, it.title); }
+  touch(); await cueLabels();
+  if (prefs.view === 'script') ED.view.focus(); else refresh();
+}
 function renderMapView() { renderMap($('#bsMap'), { sc: () => SC, types: () => ED.types(), goto: goScript }); }
 
 /* ── revisions: what changed since a version she picks, starred in the margin and on paper ── */
@@ -293,19 +322,22 @@ const revName = r => r ? REV_COLOURS[r.colour % REV_COLOURS.length][EN ? 1 : 0] 
 function show(v) {
   prefs.view = v; savePrefs();
   $$('.bs-views [data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
+  { const on = $(`.bs-views [data-v="${v}"]`); if (on) on.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }
   $('#bsPaper').hidden = v !== 'script';
   $('#bsCards').hidden = v !== 'cards';
   $('#bsCast').hidden = v !== 'cast';
   $('#bsPlot').hidden = v !== 'plot';
   $('#bsMap').hidden = v !== 'map';
   $('#bsTr').hidden = v !== 'tr';
+  $('#bsSB').hidden = v !== 'board';
   document.body.dataset.view = v;
+  if (v === 'board') renderSB();
   if (v === 'cards') renderCards();
   if (v === 'cast') renderCast();
   if (v === 'plot') renderPlot();
   if (v === 'map') renderMapView();
   if (v === 'tr') renderTr();
-  if (v === 'script') requestAnimationFrame(() => ED.view.focus());
+  if (v === 'script') { cueLabels(); requestAnimationFrame(() => ED.view.focus()); }
 }
 
 /* ── dialogs ── */
@@ -744,9 +776,13 @@ async function boot() {
   NARROW.addEventListener('change', applyPrefs);
   $('#bsFocus').addEventListener('click', () => { document.body.classList.toggle('is-focus'); if (document.body.classList.contains('is-focus')) ED.view.focus(); });
   $$('.bs-views [data-v]').forEach(b => b.addEventListener('click', () => show(b.dataset.v)));
-  $$('.bs-el [data-t]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); ED.setType(b.dataset.t); }));
-  $$('.bs-el [data-tag]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); ED.tag(b.dataset.tag); }));
-  $('#bsType').addEventListener('click', () => $('.bs-el').classList.toggle('is-open'));
+  // the kind-of-line menu closes as soon as she has chosen (and on a click elsewhere, or Esc)
+  const elMenu = on => $('.bs-el').classList.toggle('is-open', on);
+  $$('.bs-el [data-t]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); ED.setType(b.dataset.t); elMenu(false); }));
+  $$('.bs-el [data-tag]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); elMenu(false); ED.tag(b.dataset.tag); }));
+  $('#bsType').addEventListener('click', () => elMenu(!$('.bs-el').classList.contains('is-open')));
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('.bs-el, #bsType')) elMenu(false); });
+  addEventListener('keydown', e => { if (e.key === 'Escape') elMenu(false); });
   $('#bsFile').addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
     const { text, meta } = F.fromFountain(await f.text());

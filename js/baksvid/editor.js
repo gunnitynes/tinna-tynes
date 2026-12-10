@@ -18,13 +18,15 @@ const [S, V, C, A, Q] = await Promise.all([
   import(CM + '@codemirror/autocomplete@6.20.4' + D),
   import(CM + '@codemirror/search@6.7.3' + D),
 ]);
-import { classify, prefixOf, nameOf, bare, TAG_RE, tagOf } from './fountain.js?v=20261210g';
-import { EN, LANG } from './ui.js?v=20261210g';
+import { classify, prefixOf, nameOf, bare, TAG_RE, tagOf } from './fountain.js?v=20261210h';
+import { EN, LANG } from './ui.js?v=20261210h';
 
 const { EditorState, StateField, StateEffect, RangeSetBuilder, Prec, EditorSelection, Compartment, Annotation } = S;
 const fromDrive = Annotation.define();
 // lines changed since the revision she marks against (0-based), and the nudge that redraws them
 let REV = null;
+/* sound cues: what each has on it ({ SQ2: 'Rain' | '' }), and what to do when she clicks the chip */
+let SOUNDS = {}, ON_SOUND = null;
 const redraw = StateEffect.define();
 const { EditorView, Decoration, ViewPlugin, WidgetType, keymap, drawSelection, placeholder } = V;
 
@@ -59,6 +61,21 @@ class Ghost extends WidgetType {
   toDOM() { const s = document.createElement('span'); s.className = 'sl-ghost'; s.textContent = this.text; s.setAttribute('aria-hidden', 'true'); return s; }
   ignoreEvent() { return true; }
 }
+/* the ♪ chip after a sound cue: the sound on it, or an invitation to choose one (only on screen, never printed) */
+class SndChip extends WidgetType {
+  constructor(key, label) { super(); this.key = key; this.label = label; }
+  eq(o) { return o.key === this.key && o.label === this.label; }
+  toDOM() {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'sl-snd' + (this.label ? ' has-snd' : '');
+    b.textContent = '♪ ' + (this.label || (EN ? 'choose a sound' : 'velja hljóð'));
+    b.title = EN ? 'The sound the table read and the soundboard play on this cue' : 'Hljóðið sem samlesturinn og hljóðborðið spila á þessu merki';
+    b.addEventListener('mousedown', e => e.preventDefault());
+    b.addEventListener('click', e => { e.preventDefault(); ON_SOUND && ON_SOUND(this.key); });
+    return b;
+  }
+  ignoreEvent() { return true; }
+}
 const GHOST = EN ? { character: 'NAME', dialogue: 'the line…', scene: 'PLACE — TIME', act: 'Act', transition: 'TRANSITION', synopsis: 'what happens in the scene?' } : { character: 'NAFN', dialogue: 'replikan…', scene: 'STAÐUR — TÍMI', act: 'Þáttur', transition: 'SKIPTING', synopsis: 'hvað gerist í atriðinu?' };
 
 function build(view) {
@@ -79,7 +96,11 @@ function build(view) {
       if (t !== 'boneyard' && line.length > pre) {
         const body = line.text;
         for (const m of body.matchAll(/\[\[[\s\S]*?\]\]/g)) marks.push([line.from + m.index, line.from + m.index + m[0].length, Decoration.mark({ class: 'sl-note' })]);
-        if (t !== 'note') for (const m of body.matchAll(TAG_RE)) { const g = tagOf(m[1]); marks.push([line.from + m.index, line.from + m.index + m[0].length, Decoration.mark({ class: g.kind === 'cue' ? 'sl-cue sl-cue--' + g.dept : 'sl-prop' })]); }
+        if (t !== 'note') for (const m of body.matchAll(TAG_RE)) {
+          const g = tagOf(m[1]), a = line.from + m.index, z = a + m[0].length;
+          marks.push([a, z, Decoration.mark({ class: g.kind === 'cue' ? 'sl-cue sl-cue--' + g.dept : 'sl-prop' })]);
+          if (g.kind === 'cue' && g.dept === 'SQ' && g.num && ON_SOUND) marks.push([z, z, Decoration.widget({ widget: new SndChip('SQ' + g.num, SOUNDS['SQ' + g.num] || ''), side: 1 })]);
+        }
         for (const m of body.matchAll(/(\*\*\*|\*\*|\*|_)(?=\S)(.+?)(?<=\S)\1/g)) {
           if (m.index < pre) continue;
           const k = m[1] === '_' ? 'u' : m[1].length === 3 ? 'bi' : m[1].length === 2 ? 'b' : 'i';
@@ -219,7 +240,9 @@ function tag(view, kind) {
   const before = r.from > 0 && !/\s/.test(st.sliceDoc(r.from - 1, r.from)) ? ' ' : '';
   const ins = `${before}{${word} ${max + 1}: }`;
   view.dispatch({ changes: { from: r.from, to: r.to, insert: ins }, selection: EditorSelection.cursor(r.from + ins.length - 1), userEvent: 'input' });
-  return true;
+  // a new sound cue asks for its sound straight away (she can close the window and choose later)
+  if (kind === 'SQ' && ON_SOUND) setTimeout(() => ON_SOUND('SQ' + (max + 1), true));
+  return kind + (max + 1);
 }
 
 /* ── the editor ── */
@@ -283,7 +306,20 @@ export function createEditor({ parent, doc = '', names = () => [], onChange = ()
     typewriter: on => { twOn = on; view.dispatch({ effects: tw.reconfigure(typewriterExt(on)) }); },
     types: () => view.state.field(typesField),
     wrap: (a, z) => { wrap(view, a, z); view.focus(); },
-    tag: kind => { tag(view, kind); view.focus(); },
+    tag: kind => { const k = tag(view, kind); view.focus(); return k; },
+    /** sound cues: their labels, and what a click on the ♪ chip does */
+    sounds: (labels, onSound) => { SOUNDS = labels || {}; if (onSound) ON_SOUND = onSound; view.dispatch({ effects: redraw.of(null) }); },
+    /** write what a cue is into an empty {HLJÓÐ 3: } (the sound's name), so the script says it too */
+    noteCue: (key, note) => {
+      const doc = view.state.doc.toString();
+      for (const m of doc.matchAll(TAG_RE)) {
+        const g = tagOf(m[1]);
+        if (g.kind !== 'cue' || g.dept + g.num !== key || g.note) continue;
+        const inner = m[1].replace(/\s*$/, '') + ' ' + note;
+        view.dispatch({ changes: { from: m.index + 1, to: m.index + 1 + m[1].length, insert: inner.replace(/:\s+/, ': ') }, userEvent: 'input' });
+        return;
+      }
+    },
     /** the lines to mark as changed since a revision (a Set of 0-based line numbers, or null) */
     revision: set => { REV = set; view.dispatch({ effects: redraw.of(null) }); },
   };

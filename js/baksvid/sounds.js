@@ -10,10 +10,10 @@
    A kept sound is an item { kind:'sound', title, media:[id] (none for a BBC link), src:'openverse'|'own'|'bbc',
    by, license, licenseUrl, page, credit, tags, note, work, secs, nc } — it syncs to Drive like the rest.
    The cue player below plays them for the table read: a sound on {HLJÓÐ 2: …}, a tint on {LJÓS 4: …}. */
-import { h, fill, L, EN, LANG, dialog, grow } from './ui.js?v=20261210g';
-import { items, media, uid } from './store.js?v=20261210g';
-import * as M from './media.js?v=20261210g';
-import { hasKey, soundWords } from './ask.js?v=20261210g';
+import { h, fill, L, EN, LANG, dialog, grow } from './ui.js?v=20261210h';
+import { items, media, uid } from './store.js?v=20261210h';
+import * as M from './media.js?v=20261210h';
+import { hasKey, soundWords } from './ask.js?v=20261210h';
 
 /* shelves to start from: Icelandic names, English searches (the libraries are in English) */
 export const SHELVES = [
@@ -59,6 +59,24 @@ export const stopListening = () => { if (preview) { preview.pause(); preview = n
 /** a sound item's own address to play (the stored file), or '' for a link-only sound */
 export const srcOf = async it => (it.media && it.media[0]) ? M.url(it.media[0]) : '';
 
+/** keep a found sound: the file is fetched and stored, so it plays offline and syncs → the item */
+export async function keepFound(r, work) {
+  const res = await fetch(r.url); if (!res.ok) throw new Error(res.status);
+  const blob = await res.blob();
+  const m = { id: uid(), type: blob.type || 'audio/mpeg', blob, name: (r.title || 'hljod').slice(0, 60) + '.mp3', created: Date.now() };
+  await media.put(m);
+  const it = { id: uid(), kind: 'sound', src: 'openverse', oid: r.oid, title: r.title, by: r.by, license: r.license, licenseUrl: r.licenseUrl, page: r.page, credit: r.credit,
+    tags: r.tags, secs: r.secs, nc: NC(r.license), media: [m.id], note: '', work: work || null, created: Date.now(), updated: Date.now() };
+  await items.put(it); return it;
+}
+/** her own file or recording → the item */
+export async function addOwnSound(blob, name, work) {
+  const m = await M.addAudio(blob, name);
+  const secs = await new Promise(ok => { const a = new Audio(URL.createObjectURL(blob)); a.onloadedmetadata = () => ok(isFinite(a.duration) ? a.duration : 0); a.onerror = () => ok(0); });
+  const it = { id: uid(), kind: 'sound', src: 'own', title: name.replace(/\.[^.]+$/, ''), by: L('ég', 'me'), license: 'own', media: [m.id], secs, note: '', tags: [], work: work || null, created: Date.now(), updated: Date.now() };
+  await items.put(it); return it;
+}
+
 /** ctx: { works(), current(), changed(), usage(id) → ['HLJÓÐ 2 · Verk', …] } */
 export function createSoundRoom(ctx) {
   const S = { q: '', wide: false, res: null, page: 1, busy: false, err: '', f: 'all', words: '' };
@@ -71,21 +89,14 @@ export function createSoundRoom(ctx) {
   async function keep(r, btn) {
     btn.disabled = true; btn.textContent = L('Sæki …', 'Fetching …');
     try {
-      const res = await fetch(r.url); if (!res.ok) throw new Error(res.status);
-      const blob = await res.blob();
-      const m = { id: uid(), type: blob.type || 'audio/mpeg', blob, name: (r.title || 'hljod').slice(0, 60) + '.mp3', created: Date.now() };
-      await media.put(m);
-      await put({ id: uid(), kind: 'sound', src: 'openverse', oid: r.oid, title: r.title, by: r.by, license: r.license, licenseUrl: r.licenseUrl, page: r.page, credit: r.credit,
-        tags: r.tags, secs: r.secs, nc: NC(r.license), media: [m.id], note: '', work: ctx.current() || null, created: Date.now() });
+      await put(await keepFound(r, ctx.current()));
       // the whole room again (the results stay as they were, now marked), keeping her place on the page
       const desk = document.querySelector('.bs-desk'), y = desk ? desk.scrollTop : 0;
       render(); if (desk) desk.scrollTop = y;
     } catch (e) { btn.disabled = false; btn.textContent = L('Geyma', 'Keep'); alert(L('Náði ekki í hljóðið: ', 'Could not fetch the sound: ') + e.message); }
   }
   async function addOwn(blob, name) {
-    const m = await M.addAudio(blob, name);
-    const secs = await new Promise(ok => { const a = new Audio(URL.createObjectURL(blob)); a.onloadedmetadata = () => ok(isFinite(a.duration) ? a.duration : 0); a.onerror = () => ok(0); });
-    await put({ id: uid(), kind: 'sound', src: 'own', title: name.replace(/\.[^.]+$/, ''), by: L('ég', 'me'), license: 'own', media: [m.id], secs, note: '', tags: [], work: ctx.current() || null, created: Date.now() });
+    await put(await addOwnSound(blob, name, ctx.current()));
   }
   function bbcDlg() {
     const t = h('input', { type: 'text', placeholder: L('t.d. Rigning á bárujárn', 'e.g. Rain on a tin roof') }), u = h('input', { type: 'url', placeholder: 'https://sound-effects.bbcrewind.co.uk/…' });
@@ -147,7 +158,10 @@ export function createSoundRoom(ctx) {
       catch { alert(L('Fékk ekki aðgang að hljóðnemanum.', 'Could not get the microphone.')); }
     } }, L('Taka upp', 'Record'));
     fill(box, h('div', { class: 'bs-sounds' },
-      h('p', { class: 'bs-hint' }, L('Hljóð og andrúmsloft til að hugsa með, og prufur handa hljóðhönnuði. Það sem þú geymir fer í bankann og má setja á hljóðmerki í handritinu, svo samlesturinn spilar það.', 'Sounds and atmospheres to think with, and demos for a sound designer. What you keep goes in the bank and can be put on sound cues in the script, so the table read plays it.')),
+      h('p', { class: 'bs-hint' }, L('Hljóð og andrúmsloft til að hugsa með, og prufur handa hljóðhönnuði. Það sem þú geymir fer í bankann.', 'Sounds and atmospheres to think with, and demos for a sound designer. What you keep goes in the bank.')),
+      h('div', { class: 'bs-snd__how' },
+        h('p', {}, h('b', {}, L('Hljóð í handritið: ', 'A sound in the script: ')), L('settu bendilinn þar sem hljóðið á að koma, ýttu á ♪ Hljóð neðst til vinstri (eða ⌘⇧K) og veldu hljóð. Þá spilar samlesturinn það.', 'put the cursor where the sound comes, press ♪ Sound at the bottom left (or ⌘⇧K) and choose a sound. Then the table read plays it.')),
+        h('p', {}, h('b', {}, L('Á æfingu: ', 'In rehearsal: ')), L('Hljóðborðið (efst, við hlið Þýðingar) spilar merkin eitt af öðru og stemningar, brellur og tónlist þegar þú vilt.', 'the Soundboard (at the top, next to Translation) plays the cues one by one, and moods, effects and music when you want.'))),
       h('div', { class: 'bs-snd__search' }, q,
         h('button', { class: 'bs-btn', type: 'button', onclick: () => q.value.trim() && run(q.value.trim()) }, L('Leita', 'Search')),
         h('label', { class: 'bs-snd__wide', title: L('Líka hljóð sem má ekki nota í sýningu (merkt rautt): fyrir skissur og prufur', 'Also sounds that may not be used in a show (marked red): for sketches and demos') },
@@ -196,18 +210,45 @@ export function createSoundRoom(ctx) {
 /** all kept sounds (for choosing one for a cue) */
 export const bank = async () => (await items.all('sound')).filter(x => !x.trashed);
 
-/** choose a sound from the bank for a cue → the item id, null to take it off, undefined if nothing changed */
-export function pickSound(current) {
+/** choose a sound for a cue or a pad → the item id, null to take it off, undefined if nothing changed.
+    The bank first; below it she can search the library or upload a file without leaving the script. */
+export function pickSound(current, { title = L('Veldu hljóð', 'Choose a sound'), hint = '', work = null, allowOff = true } = {}) {
   return new Promise(async done => {
-    const all = await bank(); let chosen;
-    const list = h('ol', { class: 'bs-snd__list' }, ...all.filter(x => x.media && x.media.length).map(it => h('li', { class: 'bs-snd' + (it.id === current ? ' is-on' : '') },
-      h('button', { class: 'bs-snd__play', type: 'button', onclick: async e => listen(e.currentTarget, await srcOf(it)) }, '▶'),
-      h('div', { class: 'bs-snd__txt' }, h('b', {}, it.title), h('small', {}, [it.by, mmss(it.secs), it.note].filter(Boolean).join(' · '))),
-      h('button', { class: 'bs-btn', type: 'button', onclick: () => { chosen = it.id; d.close(); } }, L('Velja', 'Choose')))));
-    const d = dialog(L('Hljóð á merkið', 'A sound for the cue'), [
-      all.length ? list : h('p', { class: 'bs-empty' }, L('Bankinn er tómur. Opnaðu herbergið Hljóð til vinstri, leitaðu og geymdu hljóð.', 'The bank is empty. Open the Sounds room on the left, search and keep sounds.'))],
-      current ? [h('button', { class: 'bs-btn', type: 'button', onclick: () => { chosen = null; d.close(); } }, L('Taka hljóðið af', 'Take the sound off'))] : [], 'bs-snddlg');
-    d.addEventListener('close', () => { stopListening(); done(chosen); });
+    const all = (await bank()).filter(x => x.media && x.media.length); let chosen, settled = false;
+    const finish = v => { if (settled) return; settled = true; stopListening(); done(v); };
+    const pick = id => { chosen = id; finish(id); d.close(); };
+    const row = (it, act) => h('li', { class: 'bs-snd' + (it.id === current ? ' is-on' : '') },
+      h('button', { class: 'bs-snd__play', type: 'button', 'aria-label': L('Hlusta', 'Listen'), onclick: async e => listen(e.currentTarget, it.url || await srcOf(it)) }, '▶'),
+      h('div', { class: 'bs-snd__txt' }, h('b', {}, it.title || '—'), h('small', {}, [it.by, mmss(it.secs), it.note].filter(Boolean).join(' · '))), act);
+    const mine = all.length ? h('ol', { class: 'bs-snd__list' }, ...all.map(it => row(it, h('button', { class: 'bs-btn', type: 'button', onclick: () => pick(it.id) }, L('Velja', 'Choose')))))
+      : h('p', { class: 'bs-empty' }, L('Bankinn er tómur enn. Leitaðu hér fyrir neðan, eða hladdu upp þínu eigin hljóði.', 'The bank is empty so far. Search below, or upload your own sound.'));
+    const out = h('div', { class: 'bs-pick__res' });
+    const q = h('input', { type: 'search', class: 'bs-snd__q', placeholder: L('Finna nýtt hljóð, t.d. „rigning á glugga“', 'Find a new sound, e.g. “rain on a window”'), onkeydown: e => { if (e.key === 'Enter') find(q.value.trim()); } });
+    async function find(text) {
+      if (!text) return q.focus();
+      fill(out, h('p', { class: 'bs-ask__wait mono' }, L('Leita …', 'Searching …')));
+      try {
+        let words = text;
+        if (hasKey() && /[^\x00-\x7f]/.test(text) && !SHELVES.some(s => s[2] === text)) { try { words = await soundWords(text); } catch { } }
+        const r = await search(words);
+        fill(out, r.results.length ? h('ol', { class: 'bs-snd__list' }, ...r.results.slice(0, 12).map(x => row(x, h('button', { class: 'bs-btn', type: 'button', onclick: async e => {
+          const b = e.currentTarget; b.disabled = true; b.textContent = L('Sæki …', 'Fetching …');
+          try { const it = await keepFound(x, work); pick(it.id); } catch (err) { b.disabled = false; b.textContent = L('Nota', 'Use'); alert(L('Náði ekki í hljóðið: ', 'Could not fetch the sound: ') + err.message); }
+        } }, L('Nota', 'Use'))))) : h('p', { class: 'bs-empty' }, L('Ekkert fannst. Prófaðu önnur orð.', 'Nothing found. Try other words.')));
+      } catch (e) { fill(out, h('p', { class: 'bs-ask__err' }, e.message)); }
+    }
+    const file = h('input', { type: 'file', accept: 'audio/*', hidden: true, onchange: async () => { const f = file.files[0]; if (!f) return; const it = await addOwnSound(f, f.name, work); pick(it.id); } });
+    const d = dialog(title, [
+      hint ? h('p', { class: 'bs-hint' }, hint) : null,
+      h('h3', { class: 'bs-pick__h mono' }, L('Úr bankanum þínum', 'From your bank')), mine,
+      h('h3', { class: 'bs-pick__h mono' }, L('Eða nýtt', 'Or a new one')),
+      h('div', { class: 'bs-snd__search' }, q, h('button', { class: 'bs-btn', type: 'button', onclick: () => find(q.value.trim()) }, L('Leita', 'Search')),
+        h('button', { class: 'bs-btn', type: 'button', onclick: () => file.click() }, L('Hlaða upp skrá', 'Upload a file')), file),
+      h('div', { class: 'bs-chips bs-pick__shelves' }, ...SHELVES.slice(0, 16).map(([is, en, w]) => h('button', { class: 'bs-chip', type: 'button', onclick: () => { q.value = EN ? en : is; find(w); } }, EN ? en : is))),
+      out],
+      current && allowOff ? [h('button', { class: 'bs-btn', type: 'button', onclick: () => pick(null) }, L('Taka hljóðið af', 'Take the sound off'))] : [], 'bs-snddlg');
+    if (!all.length) q.focus();
+    d.addEventListener('close', () => finish(chosen));
   });
 }
 
