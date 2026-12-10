@@ -182,6 +182,21 @@ function build(root, o) {
     items.push({ m: light, light: true });
 
     // ---- words in the air ---------------------------------------------------
+    // how much two words cover each other on the screen, summed over the stretch where both show:
+    // a is the nearer word, b the next; seen from the camera with a from 420 down to 100 units away
+    let prevWord = null;
+    const overlap = (a, b) => {
+      let sum = 0;
+      for (const da of [420, 340, 260, 190, 130, 90]) {
+        const db = da + (b.d - a.d);
+        if (db > 860) continue;                     // the next word is still in the dark
+        const air = .05;                            // a little air between them (about 3% of the screen)
+        const ox = Math.min(a.x1 / da, b.x1 / db) - Math.max(a.x0 / da, b.x0 / db) + air;
+        const oy = Math.min(a.y1 / da, b.y1 / db) - Math.max(a.y0 / da, b.y0 / db) + air;
+        if (ox > 0 && oy > 0) sum += ox * oy;
+      }
+      return sum;
+    };
     for (const s of spots) {
       if (!s.t) continue;
       const fs = 220, pad = fs * .25;
@@ -202,7 +217,20 @@ function build(root, o) {
       }
       const m = new THREE.Mesh(plane(ww, h), mat(tex(cv)));
       const off = pad * h / cv.height;
-      m.position.set(s.align === 'left' ? s.x + ww / 2 - off : s.align === 'right' ? s.x - ww / 2 + off : 0, s.y, -s.d);
+      const cx = s.align === 'left' ? s.x + ww / 2 - off : s.align === 'right' ? s.x - ww / 2 + off : 0;
+      if (s.word) {
+        // a word must never sit behind the one before it: look at the two as the camera does while
+        // the first one passes, and if they would cover each other move this one to a free height
+        const box = y => ({ x0: cx - ww / 2 + off, x1: cx + ww / 2 - off, y0: y - h * .34, y1: y + h * .34, d: s.d });
+        const tries = [s.y, -s.y, .4 * A, -.4 * A, .28 * A, -.28 * A, .14 * A, -.14 * A, 0];
+        if (prevWord) {
+          let best = s.y, least = Infinity;
+          for (const y of tries) { const o = overlap(prevWord, box(y)); if (o < least) { least = o; best = y; } if (o === 0) break; }
+          s.y = best;
+        }
+        prevWord = box(s.y);
+      }
+      m.position.set(cx, s.y, -s.d);
       path.add(m);
       const it = { m, d: s.d, word: !!s.word, far: s.first ? [1350, 950] : [880, 470] };   // where a word starts to surface, and over how long
       if (!s.word) {

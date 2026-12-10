@@ -3,7 +3,7 @@
    opens it, nothing is sent anywhere. Her work itself is never on the site: it lives in her browser
    and her Drive, so this door is about who can open the room on a computer, not about a server.
    Once open it stays open for this tab, or on this computer if she ticks "remember". */
-import { h, L } from './ui.js?v=20261210b';
+import { h, L } from './ui.js?v=20261210c';
 
 const CHECK = 'baksvid:ok';
 const b64u8 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));

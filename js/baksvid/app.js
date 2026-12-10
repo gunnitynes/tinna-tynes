@@ -4,21 +4,21 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261210b';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261210b';
-import { createEditor, LABEL } from './editor.js?v=20261210b';
-import * as realDrive from './drive.js?v=20261210b';
+import * as F from './fountain.js?v=20261210c';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261210c';
+import { createEditor, LABEL } from './editor.js?v=20261210c';
+import * as realDrive from './drive.js?v=20261210c';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261210b';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong } from './ui.js?v=20261210b';
-import { items, media } from './store.js?v=20261210b';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261210b';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261210b';
-import { renderTranslation } from './translation.js?v=20261210b';
-import { openTableRead } from './tableread.js?v=20261210b';
-import { gate, locked, lockAgain } from './gate.js?v=20261210b';
-import { createStage, renderMap, sidesHTML, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS } from './production.js?v=20261210b';
+import { createSync } from './sync.js?v=20261210c';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong } from './ui.js?v=20261210c';
+import { items, media } from './store.js?v=20261210c';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261210c';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261210c';
+import { renderTranslation } from './translation.js?v=20261210c';
+import { openTableRead } from './tableread.js?v=20261210c';
+import { gate, locked, lockAgain } from './gate.js?v=20261210c';
+import { createStage, renderMap, sidesHTML, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS } from './production.js?v=20261210c';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : (Math.round(p * 10) / 10).toLocaleString(LOC) + L(' bls', ' pp');
@@ -727,6 +727,8 @@ async function boot() {
   $('#bsTitle').addEventListener('input', e => { if (!SC) return; SC.title = e.target.value; SC.meta = { ...(SC.meta || {}), title: e.target.value }; touch(); });
   $('#bsNew').addEventListener('click', () => newScript());
   $('#bsMore').addEventListener('click', e => moreMenu(e.currentTarget));
+  $('#bsLang').addEventListener('click', async () => { await save(); setLang(EN ? 'is' : 'en'); });
+  if (EN) $('#bsLang').setAttribute('lang', 'is');
   $('#bsVersions').addEventListener('click', versionsDlg);
   $('#bsSide').addEventListener('click', () => { if (NARROW.matches) return drawer(!document.body.classList.contains('is-sideopen')); prefs.side = !prefs.side; savePrefs(); applyPrefs(); });
   $('.bs-side').addEventListener('click', e => { if (NARROW.matches && e.target.closest('.bs-work, .bs-ol, #bsNew, .bs-filter, .bs-tag')) drawer(false); });
