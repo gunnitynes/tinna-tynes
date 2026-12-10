@@ -942,3 +942,11 @@ body.is-darkpaper .sl-snd { color: #86efac; border-color: #22c55e; } body.is-dar
 .bs-views button { white-space: nowrap; flex: none; }
 @media (max-width: 1180px) { .bs-views button { padding: 5px 9px; font-size: 12px; } }
 @media (max-width: 900px) { .bs-sb__live li { grid-template-columns: minmax(0, 1fr) 80px auto auto; } }
+/* where a sound ends: {HLJÓÐ 2 ÚT} and its ■ chip */
+.sl-cue--end { background: #fee2e2; color: #7f1d1d; }
+body.is-darkpaper .sl-cue--end { background: #7f1d1d; color: #fee2e2; }
+.sl-snd.is-end { border-color: #dc2626; color: #991b1b; background: #fef2f2; border-style: solid; }
+.sl-snd.is-end:hover { background: #fee2e2; }
+body.is-darkpaper .sl-snd.is-end { color: #fecaca; border-color: #f87171; background: #450a0a; }
+.bs-pick__ends { display: grid; gap: 6px; justify-items: start; }
+.bs-el [data-tag="SQend"] { color: color-mix(in srgb, #f87171 80%, var(--cream)); }

@@ -75,10 +75,17 @@ export function nameOf(line) {
 export const TAG_RE = /\{([^{}\n]+)\}/g;
 const DEPT = { LX: 'LX', LQ: 'LX', 'LJÓS': 'LX', LJOS: 'LX', SQ: 'SQ', SND: 'SQ', 'HLJÓÐ': 'SQ', HLJOD: 'SQ', AV: 'AV', VIDEO: 'AV', MYND: 'AV' };
 const CUE_RE = /^(LX|LQ|LJÓS|LJOS|SQ|SND|HLJÓÐ|HLJOD|AV|VIDEO|MYND)(?=[\s\d:.—–-]|$)\s*([\d]+(?:[.,]\d+)?[a-zA-Z]?)?\s*[:—–-]?\s*(.*)$/iu;
+export const END_RE = /^(út|ut|out|endar|ends|end|stopp|stop|off)[.!]?$/iu;
+export const endWord = en => en ? 'OUT' : 'ÚT';
 /** what is inside a {…}: a cue (dept, number, what happens) or a prop */
 export function tagOf(inner) {
   const t = String(inner).trim(), m = t.match(CUE_RE);
-  if (m) return { kind: 'cue', dept: DEPT[m[1].toLocaleUpperCase('is')] || 'LX', num: (m[2] || '').replace(',', '.'), note: m[3].trim() };
+  if (m) {
+    const dept = DEPT[m[1].toLocaleUpperCase('is')] || 'LX', num = (m[2] || '').replace(',', '.'), note = m[3].trim();
+    // {HLJÓÐ 2 ÚT} / {SQ 2 OUT}: where sound cue 2 ends (it fades out there)
+    if (dept === 'SQ' && num && END_RE.test(note)) return { kind: 'cue', dept, num, note: '', end: true };
+    return { kind: 'cue', dept, num, note };
+  }
   // {bolla|bolli}: the word as it stands in the sentence | the thing's own name, for the list
   const [w, n] = t.split('|');
   return { kind: 'prop', name: (n || w).trim(), word: w.trim() };

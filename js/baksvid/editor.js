@@ -18,15 +18,15 @@ const [S, V, C, A, Q] = await Promise.all([
   import(CM + '@codemirror/autocomplete@6.20.4' + D),
   import(CM + '@codemirror/search@6.7.3' + D),
 ]);
-import { classify, prefixOf, nameOf, bare, TAG_RE, tagOf } from './fountain.js?v=20261210h';
-import { EN, LANG } from './ui.js?v=20261210h';
+import { classify, prefixOf, nameOf, bare, TAG_RE, tagOf } from './fountain.js?v=20261210i';
+import { EN, LANG } from './ui.js?v=20261210i';
 
 const { EditorState, StateField, StateEffect, RangeSetBuilder, Prec, EditorSelection, Compartment, Annotation } = S;
 const fromDrive = Annotation.define();
 // lines changed since the revision she marks against (0-based), and the nudge that redraws them
 let REV = null;
 /* sound cues: what each has on it ({ SQ2: 'Rain' | '' }), and what to do when she clicks the chip */
-let SOUNDS = {}, ON_SOUND = null;
+let SOUNDS = {}, ON_SOUND = null, ON_END = null;
 const redraw = StateEffect.define();
 const { EditorView, Decoration, ViewPlugin, WidgetType, keymap, drawSelection, placeholder } = V;
 
@@ -63,15 +63,17 @@ class Ghost extends WidgetType {
 }
 /* the ♪ chip after a sound cue: the sound on it, or an invitation to choose one (only on screen, never printed) */
 class SndChip extends WidgetType {
-  constructor(key, label) { super(); this.key = key; this.label = label; }
-  eq(o) { return o.key === this.key && o.label === this.label; }
+  constructor(key, label, end = false) { super(); this.key = key; this.label = label; this.end = end; }
+  eq(o) { return o.key === this.key && o.label === this.label && o.end === this.end; }
   toDOM() {
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'sl-snd' + (this.label ? ' has-snd' : '');
-    b.textContent = '♪ ' + (this.label || (EN ? 'choose a sound' : 'velja hljóð'));
-    b.title = EN ? 'The sound the table read and the soundboard play on this cue' : 'Hljóðið sem samlesturinn og hljóðborðið spila á þessu merki';
+    b.type = 'button'; b.className = 'sl-snd' + (this.label ? ' has-snd' : '') + (this.end ? ' is-end' : '');
+    b.textContent = this.end ? '■ ' + (this.label ? (EN ? this.label + ' ends' : this.label + ' endar') : (EN ? 'ends' : 'endar'))
+      : '♪ ' + (this.label || (EN ? 'choose a sound' : 'velja hljóð'));
+    b.title = this.end ? (EN ? 'The sound fades out here, in the table read and on the soundboard. Click to set the fade.' : 'Hljóðið dofnar út hér, í samlestri og á hljóðborðinu. Smelltu til að stilla.')
+      : (EN ? 'The sound the table read and the soundboard play on this cue' : 'Hljóðið sem samlesturinn og hljóðborðið spila á þessu merki');
     b.addEventListener('mousedown', e => e.preventDefault());
-    b.addEventListener('click', e => { e.preventDefault(); ON_SOUND && ON_SOUND(this.key); });
+    b.addEventListener('click', e => { e.preventDefault(); ON_SOUND && ON_SOUND(this.key, false, this.end); });
     return b;
   }
   ignoreEvent() { return true; }
@@ -98,8 +100,8 @@ function build(view) {
         for (const m of body.matchAll(/\[\[[\s\S]*?\]\]/g)) marks.push([line.from + m.index, line.from + m.index + m[0].length, Decoration.mark({ class: 'sl-note' })]);
         if (t !== 'note') for (const m of body.matchAll(TAG_RE)) {
           const g = tagOf(m[1]), a = line.from + m.index, z = a + m[0].length;
-          marks.push([a, z, Decoration.mark({ class: g.kind === 'cue' ? 'sl-cue sl-cue--' + g.dept : 'sl-prop' })]);
-          if (g.kind === 'cue' && g.dept === 'SQ' && g.num && ON_SOUND) marks.push([z, z, Decoration.widget({ widget: new SndChip('SQ' + g.num, SOUNDS['SQ' + g.num] || ''), side: 1 })]);
+          marks.push([a, z, Decoration.mark({ class: g.kind === 'cue' ? 'sl-cue sl-cue--' + g.dept + (g.end ? ' sl-cue--end' : '') : 'sl-prop' })]);
+          if (g.kind === 'cue' && g.dept === 'SQ' && g.num && ON_SOUND) marks.push([z, z, Decoration.widget({ widget: new SndChip('SQ' + g.num, (SOUNDS['SQ' + g.num] || '').replace(/^(þögn|silence)$/, ''), !!g.end), side: 1 })]);
         }
         for (const m of body.matchAll(/(\*\*\*|\*\*|\*|_)(?=\S)(.+?)(?<=\S)\1/g)) {
           if (m.index < pre) continue;
@@ -235,7 +237,7 @@ function tag(view, kind) {
     return true;
   }
   let max = 0;
-  for (const m of st.doc.toString().matchAll(TAG_RE)) { const g = tagOf(m[1]); if (g.kind === 'cue' && g.dept === kind) max = Math.max(max, Math.floor(parseFloat(g.num) || 0)); }
+  for (const m of st.doc.toString().matchAll(TAG_RE)) { const g = tagOf(m[1]); if (g.kind === 'cue' && g.dept === kind && !g.end) max = Math.max(max, Math.floor(parseFloat(g.num) || 0)); }
   const word = { LX: EN ? 'LX' : 'LJÓS', SQ: EN ? 'SQ' : 'HLJÓÐ', AV: EN ? 'AV' : 'MYND' }[kind];
   const before = r.from > 0 && !/\s/.test(st.sliceDoc(r.from - 1, r.from)) ? ' ' : '';
   const ins = `${before}{${word} ${max + 1}: }`;
@@ -267,6 +269,7 @@ export function createEditor({ parent, doc = '', names = () => [], onChange = ()
     { key: 'Mod-i', run: v => wrap(v, '*') }, { key: 'Mod-b', run: v => wrap(v, '**') }, { key: 'Mod-u', run: v => wrap(v, '_') },
     { key: "Mod-'", run: v => wrap(v, '[[', ']]') },
     { key: 'Mod-Shift-o', run: v => tag(v, 'prop') }, { key: 'Mod-Shift-l', run: v => tag(v, 'LX') }, { key: 'Mod-Shift-k', run: v => tag(v, 'SQ') },
+    { key: 'Mod-Shift-j', run: () => { if (ON_END) ON_END(); return true; } },
   ];
   const extensions = [
         typesField, look, keepMarks,
@@ -308,13 +311,39 @@ export function createEditor({ parent, doc = '', names = () => [], onChange = ()
     wrap: (a, z) => { wrap(view, a, z); view.focus(); },
     tag: kind => { const k = tag(view, kind); view.focus(); return k; },
     /** sound cues: their labels, and what a click on the ♪ chip does */
-    sounds: (labels, onSound) => { SOUNDS = labels || {}; if (onSound) ON_SOUND = onSound; view.dispatch({ effects: redraw.of(null) }); },
+    sounds: (labels, onSound, onEnd) => { SOUNDS = labels || {}; if (onSound) ON_SOUND = onSound; if (onEnd) ON_END = onEnd; view.dispatch({ effects: redraw.of(null) }); },
+    /** the sound cues before the cursor that have not ended yet there (newest first) */
+    openSounds: () => {
+      const st = view.state, at = st.selection.main.from, open = [];
+      for (const m of st.doc.toString().matchAll(TAG_RE)) {
+        if (m.index >= at) break;
+        const g = tagOf(m[1]); if (g.kind !== 'cue' || g.dept !== 'SQ' || !g.num) continue;
+        const k = 'SQ' + g.num, i = open.indexOf(k);
+        if (i >= 0) open.splice(i, 1);
+        if (!g.end) open.push(k);
+      }
+      return open.reverse();
+    },
+    /** put {HLJÓÐ 2 ÚT} at the cursor */
+    endSound: key => {
+      const st = view.state, r = st.selection.main;
+      const before = r.from > 0 && !/\s/.test(st.sliceDoc(r.from - 1, r.from)) ? ' ' : '';
+      const ins = `${before}{${EN ? 'SQ' : 'HLJÓÐ'} ${key.slice(2)} ${EN ? 'OUT' : 'ÚT'}}`;
+      view.dispatch({ changes: { from: r.from, to: r.to, insert: ins }, selection: EditorSelection.cursor(r.from + ins.length), userEvent: 'input' });
+      view.focus();
+    },
+    /** take {HLJÓÐ 2 ÚT} out again */
+    dropEnd: key => {
+      const doc = view.state.doc.toString(), changes = [];
+      for (const m of doc.matchAll(TAG_RE)) { const g = tagOf(m[1]); if (g.end && 'SQ' + g.num === key) { const sp = m.index > 0 && doc[m.index - 1] === ' ' ? 1 : 0; changes.push({ from: m.index - sp, to: m.index + m[0].length }); } }
+      if (changes.length) view.dispatch({ changes, userEvent: 'delete' });
+    },
     /** write what a cue is into an empty {HLJÓÐ 3: } (the sound's name), so the script says it too */
     noteCue: (key, note) => {
       const doc = view.state.doc.toString();
       for (const m of doc.matchAll(TAG_RE)) {
         const g = tagOf(m[1]);
-        if (g.kind !== 'cue' || g.dept + g.num !== key || g.note) continue;
+        if (g.kind !== 'cue' || g.end || g.dept + g.num !== key || g.note) continue;
         const inner = m[1].replace(/\s*$/, '') + ' ' + note;
         view.dispatch({ changes: { from: m.index + 1, to: m.index + 1 + m[1].length, insert: inner.replace(/:\s+/, ': ') }, userEvent: 'input' });
         return;

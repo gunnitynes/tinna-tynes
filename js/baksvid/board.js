@@ -7,10 +7,10 @@
      Tónlist   (music)    plays through, fades out on the next press
    Everything that plays shows in "Í gangi" with its own fader, so she can ride it while they act.
    Kept on the script: sc.board = { pads:[{id, sound, kind, vol, fade, loop}], master, fade } */
-import * as F from './fountain.js?v=20261210h';
-import { h, fill, L } from './ui.js?v=20261210h';
-import { items, media, uid } from './store.js?v=20261210h';
-import { pickSound, bank } from './sounds.js?v=20261210h';
+import * as F from './fountain.js?v=20261210i';
+import { h, fill, L } from './ui.js?v=20261210i';
+import { items, media, uid } from './store.js?v=20261210i';
+import { pickSound, bank } from './sounds.js?v=20261210i';
 
 const KINDS = [
   ['fx', () => L('Brellur', 'Effects'), () => L('Eitt skot: spilast frá byrjun í hvert sinn', 'One shot: plays from the start each time'), { loop: false, fade: 0, vol: .9 }],
@@ -78,6 +78,7 @@ export function createBoard(ctx) {
   }
   async function fire(c) {
     const f = c.fx; if (!f) return;
+    if (c.end) { E.stop('cue:' + c.key, f.out ?? 2); return; }
     if (c.dept === 'LX') { S.light = { key: c.key, note: c.note, color: f.color || '#ffffff', level: f.level ?? 1 }; paintLight(); return; }
     if (f.stop) E.stopAll(f.fade || .6);
     if (f.sound) await E.play('cue:' + c.key, f.sound, { vol: f.vol ?? .8, loop: !!f.loop, fade: f.fade || 0, title: (c.dept === 'SQ' ? L('HLJÓÐ ', 'SQ ') : '') + c.num + (S.names[f.sound] ? ' · ' + S.names[f.sound] : '') });
@@ -136,8 +137,8 @@ export function createBoard(ctx) {
     const sc = ctx.sc(), b = boardOf(sc), list = cues();
     if (S.next > list.length) S.next = list.length;
     const nx = list[S.next];
-    const label = c => (c.dept === 'SQ' ? L('HLJÓÐ ', 'SQ ') : L('LJÓS ', 'LX ')) + c.num;
-    const what = c => !c.fx ? L('(ekkert á merkinu)', '(nothing on the cue)') : c.dept === 'LX' ? (c.fx.level === 0 ? L('myrkur', 'blackout') : Math.round((c.fx.level ?? 1) * 100) + '%')
+    const label = c => (c.dept === 'SQ' ? L('HLJÓÐ ', 'SQ ') : L('LJÓS ', 'LX ')) + c.num + (c.end ? L(' ÚT', ' OUT') : '');
+    const what = c => c.end ? L(`${S.names[(c.fx || {}).sound] || 'hljóðið'} dofnar út · ${(c.fx || {}).out ?? 2} s`, `${S.names[(c.fx || {}).sound] || 'the sound'} fades out · ${(c.fx || {}).out ?? 2} s`) : !c.fx ? L('(ekkert á merkinu)', '(nothing on the cue)') : c.dept === 'LX' ? (c.fx.level === 0 ? L('myrkur', 'blackout') : Math.round((c.fx.level ?? 1) * 100) + '%')
       : [c.fx.sound ? (S.names[c.fx.sound] || '?') : '', c.fx.stop ? L('þaggar', 'silences') : '', c.fx.loop ? '⟲' : ''].filter(Boolean).join(' · ');
     const cueList = h('ol', { class: 'bs-sb__cues' }, ...list.map((c, i) => h('li', { class: 'bs-sb__cue' + (i === S.next ? ' is-next' : '') + (i < S.next ? ' is-done' : '') + (c.fx ? '' : ' is-empty'), 'data-key': c.key },
       h('button', { class: 'bs-sb__set', type: 'button', title: L('Næsta merki verður þetta', 'Make this the next cue'), onclick: () => { S.next = i; paint(); } },

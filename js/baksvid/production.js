@@ -8,10 +8,10 @@
    And the pages for others: an actor's sides, the cue sheet, the props list.
    Everything is read from the script itself; only what she adds (a costume, a note, a drawing) is kept,
    on the script (sc.plot, sc.props, sc.plans). */
-import * as F from './fountain.js?v=20261210h';
-import { h, fill, L, EN, LANG, LOC, dateLong } from './ui.js?v=20261210h';
-import { pickSound, bank, srcOf } from './sounds.js?v=20261210h';
-import { renderSpaces, renderRehearsals } from './spaces.js?v=20261210h';
+import * as F from './fountain.js?v=20261210i';
+import { h, fill, L, EN, LANG, LOC, dateLong } from './ui.js?v=20261210i';
+import { pickSound, bank, srcOf } from './sounds.js?v=20261210i';
+import { renderSpaces, renderRehearsals } from './spaces.js?v=20261210i';
 
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const nameRe = nm => new RegExp('(^|[^\\p{L}])' + reEsc(nm) + '([^\\p{L}]|$)', 'iu');
@@ -46,6 +46,7 @@ export function cueList(lines, types) {
   for (const c of all) {
     const n = parseFloat(c.num);
     c.warn = [];
+    if (c.end) { if (!seen[c.dept + c.num]) c.warn.push(L(`ekkert ${deptWord(c.dept)} ${c.num} á undan`, `no ${deptWord(c.dept)} ${c.num} before it`)); continue; }
     if (!c.num) c.warn.push(L('ekkert númer', 'no number'));
     else {
       const k = c.dept + c.num;
@@ -63,6 +64,7 @@ export function renumbered(text, moved = {}) {
   return text.split('\n').map(l => l.replace(F.TAG_RE, (m, x) => {
     const g = F.tagOf(x);
     if (g.kind !== 'cue') return m;
+    if (g.end) { const word = (x.trim().match(/^\S+?(?=[\s\d:.—–-]|$)/u) || [deptWord(g.dept)])[0]; const nw = (moved[g.dept + g.num] || (g.dept + g.num)).slice(g.dept.length); return `{${word} ${nw} ${x.trim().split(/\s+/).pop()}}`; }
     count[g.dept] = (count[g.dept] || 0) + 1;
     if (g.num && !(g.dept + g.num in moved)) moved[g.dept + g.num] = g.dept + count[g.dept];   // old number → new (for the sounds and colours on the cues)
     const word = (x.trim().match(/^\S+?(?=[\s\d:.—–-]|$)/u) || [deptWord(g.dept)])[0];
@@ -174,11 +176,11 @@ export function createStage(ctx) {
       list.length ? h('div', { class: 'bs-tablewrap' }, h('table', { class: 'bs-table bs-cues' },
         h('thead', {}, h('tr', {}, ...[L('Merki', 'Cue'), L('Bls', 'Pg'), L('Atriði', 'Scene'), L('Kemur á', 'Comes on'), L('Hvað gerist', 'What happens'), L('Í samlestri', 'In the table read')].map(x => h('th', {}, x)))),
         h('tbody', {}, ...list.map(c => { const si = sceneOfLine(scenes, c.line); return h('tr', { class: c.warn.length ? 'is-warn' : '', title: c.warn.join(' · ') },
-          h('th', {}, h('button', { class: 'sl-cue sl-cue--' + c.dept, type: 'button', onclick: () => ctx.goto(c.line + 1) }, deptWord(c.dept) + ' ' + (c.num || '?'))),
+          h('th', {}, h('button', { class: 'sl-cue sl-cue--' + c.dept, type: 'button', onclick: () => ctx.goto(c.line + 1) }, deptWord(c.dept) + ' ' + (c.num || '?') + (c.end ? ' ' + L('ÚT', 'OUT') : ''))),
           h('td', { class: 'mono' }, String(pageOf(c.line))),
           h('td', {}, si >= 0 ? (si + 1) + ' · ' + (scenes[si].title || '') : '—'),
           h('td', { class: 'bs-on' }, c.on ? [h('b', {}, c.on.who || ''), ' ', (c.on.after ? L('eftir: ', 'after: ') : '') + '„…' + c.on.words + '“'] : L('í byrjun atriðis', 'top of the scene')),
-          h('td', {}, c.note || h('span', { class: 'bs-dimtxt' }, c.text.slice(0, 70)), c.warn.length ? h('small', { class: 'bs-warntxt' }, ' ' + c.warn.join(' · ')) : null),
+          h('td', {}, c.end ? h('span', { class: 'bs-dimtxt' }, L('hljóðið dofnar út', 'the sound fades out')) : c.note || h('span', { class: 'bs-dimtxt' }, c.text.slice(0, 70)), c.warn.length ? h('small', { class: 'bs-warntxt' }, ' ' + c.warn.join(' · ')) : null),
           h('td', { class: 'bs-fx' }, fxCell(sc, c, () => render(box.parentNode)))); })))) : h('p', { class: 'bs-empty' }, L('Engin merki enn.', 'No cues yet.')));
   }
 
@@ -189,6 +191,8 @@ export function createStage(ctx) {
     const key = c.dept + c.num;
     sc.cuefx = sc.cuefx || {};
     const f = sc.cuefx[key];
+    if (c.end) return h('span', { class: 'bs-fx__row' }, h('span', { class: 'bs-dimtxt' }, L('dofnar út á', 'fades out over')),
+      h('label', { class: 'bs-fx__chk' }, h('input', { type: 'number', min: 0, max: 30, step: .5, value: f && f.out != null ? f.out : 2, onchange: e => { sc.cuefx[key] = { ...(sc.cuefx[key] || {}), out: +e.target.value }; ctx.touch(); } }), h('span', {}, 's')));
     const set = (patch) => { sc.cuefx[key] = { ...(sc.cuefx[key] || {}), ...patch }; ctx.touch(); };
     const clear = () => { delete sc.cuefx[key]; ctx.touch(); redraw(); };
     if (c.dept === 'LX') {
@@ -399,7 +403,7 @@ export function cueSheetHTML(sc, types, dept) {
   const lines = sc.text.split('\n'), scenes = scenesOf(lines, types);
   const list = cueList(lines, types).filter(c => !dept || c.dept === dept);
   const sub = (dept ? DEPTS[dept]() : L('Ljós, hljóð og mynd', 'Light, sound and video')) + ' · ' + dateLong();
-  return head((sc.title || '') + ' — ' + L('merkjalisti', 'cue sheet'), sub) + `<table class="pp-sheet"><thead><tr><th>${L('Merki', 'Cue')}</th><th>${L('Bls', 'Pg')}</th><th>${L('Atriði', 'Scene')}</th><th>${L('Kemur á', 'Comes on')}</th><th>${L('Hvað gerist', 'What happens')}</th></tr></thead><tbody>${list.map(c => { const si = sceneOfLine(scenes, c.line); return `<tr><td class="pp-sheet__q">${esc(deptWord(c.dept) + ' ' + (c.num || '?'))}</td><td>${F.pageAt(lines, c.line, types)}</td><td>${si >= 0 ? si + 1 : ''}</td><td>${c.on ? `<b>${esc(c.on.who || '')}</b> ${c.on.after ? L('eftir: ', 'after: ') : ''}„…${esc(c.on.words)}“` : L('í byrjun atriðis', 'top of the scene')}</td><td>${esc(c.note || c.text)}</td></tr>`; }).join('')}</tbody></table>`;
+  return head((sc.title || '') + ' — ' + L('merkjalisti', 'cue sheet'), sub) + `<table class="pp-sheet"><thead><tr><th>${L('Merki', 'Cue')}</th><th>${L('Bls', 'Pg')}</th><th>${L('Atriði', 'Scene')}</th><th>${L('Kemur á', 'Comes on')}</th><th>${L('Hvað gerist', 'What happens')}</th></tr></thead><tbody>${list.map(c => { const si = sceneOfLine(scenes, c.line); return `<tr><td class="pp-sheet__q">${esc(deptWord(c.dept) + ' ' + (c.num || '?') + (c.end ? ' ' + L('ÚT', 'OUT') : ''))}</td><td>${F.pageAt(lines, c.line, types)}</td><td>${si >= 0 ? si + 1 : ''}</td><td>${c.on ? `<b>${esc(c.on.who || '')}</b> ${c.on.after ? L('eftir: ', 'after: ') : ''}„…${esc(c.on.words)}“` : L('í byrjun atriðis', 'top of the scene')}</td><td>${esc(c.end ? L('hljóðið dofnar út', 'the sound fades out') : (c.note || c.text))}</td></tr>`; }).join('')}</tbody></table>`;
 }
 export function propsHTML(sc, types) {
   const lines = sc.text.split('\n'), scenes = scenesOf(lines, types), names = namesOf(lines, types, sc);

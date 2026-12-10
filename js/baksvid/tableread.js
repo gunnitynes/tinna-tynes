@@ -5,11 +5,11 @@
    Not every language has a voice on every computer (macOS has none for Icelandic); then the
    nearest one reads, and says so. Or Google's voices (ask.js speech()): Icelandic, a voice per
    character, the (parenthetical) as the way it is said; they cost a little, each line only once. */
-import * as F from './fountain.js?v=20261210h';
-import { h, fill, L, EN, dateLong } from './ui.js?v=20261210h';
-import { scenesOf } from './production.js?v=20261210h';
-import { speech, VOICES, ttsPrice, ttsSpent, hasKey } from './ask.js?v=20261210h';
-import { createCuePlayer } from './sounds.js?v=20261210h';
+import * as F from './fountain.js?v=20261210i';
+import { h, fill, L, EN, dateLong } from './ui.js?v=20261210i';
+import { scenesOf } from './production.js?v=20261210i';
+import { speech, VOICES, ttsPrice, ttsSpent, hasKey } from './ask.js?v=20261210i';
+import { createCuePlayer } from './sounds.js?v=20261210i';
 
 const ME = '__me', NONE = '__none';
 const mmss = s => { s = Math.round(s); const m = Math.floor(s / 60); return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${m}:${String(s % 60).padStart(2, '0')}`; };
@@ -72,10 +72,13 @@ export async function openTableRead(ctx) {
   let turns = readingOf(sc.text, types, { directions: R.directions });
   /* the cues: a sound or a light goes when the reading reaches its line (sc.cuefx, set in Sviðið → Ljós & hljóð) */
   const FX = sc.cuefx || {};
-  const CUES = F.tags(lines, types).filter(g => g.kind === 'cue' && g.num && FX[g.dept + g.num]).map(g => ({ line: g.line, key: g.dept + g.num }));
+  // a cue after the words of its line ("Ég er hérna. {HLJÓÐ 1 ÚT}") comes when the line has been said, not as it starts
+  const afterWords = g => { const l = lines[g.line] || ''; return /\S/.test(l.slice(0, g.at).replace(F.TAG_RE, '')) && !/\S/.test(l.slice(g.at).replace(F.TAG_RE, '')); };
+  const CUES = F.tags(lines, types).filter(g => g.kind === 'cue' && g.num && FX[g.dept + g.num]).map(g => ({ line: g.line, key: g.dept + g.num, end: !!g.end, late: afterWords(g) }));
   const CP = createCuePlayer(); CP.prepare(FX);
+  const ENDS = new Set(CUES.filter(c => c.end).map(c => c.key));
   let cueAt = 0, seeked = false;
-  const fireCues = line => { while (cueAt < CUES.length && CUES[cueAt].line <= line) { const c = CUES[cueAt++]; CP.fire(c.key, FX[c.key]); } };
+  const fireCues = (line, said = false) => { while (cueAt < CUES.length && (CUES[cueAt].line < line || (CUES[cueAt].line === line && (said || !CUES[cueAt].late)))) { const c = CUES[cueAt++]; if (c.end) CP.end(c.key, FX[c.key].out ?? 2); else CP.fire(c.key, FX[c.key]); } };
   // a jump: not every cue on the way at once, but how things stand there (the last light, the atmospheres still running)
   function seekCues() {
     CP.reset();
@@ -84,8 +87,9 @@ export async function openTableRead(ctx) {
     cueAt = 0;
     while (cueAt < CUES.length && CUES[cueAt].line < line) {
       const c = CUES[cueAt++], f = FX[c.key];
+      if (c.end) { loops = loops.filter(x => x.key !== c.key); continue; }
       if (f.color != null || f.level != null) light = c;
-      else { if (f.stop) loops = []; if (f.sound && f.loop) loops.push(c); }
+      else { if (f.stop) loops = []; if (f.sound && (f.loop || ENDS.has(c.key))) loops.push(c); }   // a sound with its own end further on is still playing
     }
     if (light) CP.fire(light.key, { ...FX[light.key], fade: 0 });
     for (const c of loops) CP.fire(c.key, { ...FX[c.key], stop: false });
@@ -138,7 +142,7 @@ export async function openTableRead(ctx) {
     let k = 0;
     const one = () => {
       if (my !== token || !playing) return;
-      if (k >= parts.length) { at++; return setTimeout(() => { if (my === token && playing) say(); }, t.who ? 280 : 420); }
+      if (k >= parts.length) { fireCues(t.line, true); at++; return setTimeout(() => { if (my === token && playing) say(); }, t.who ? 280 : 420); }
       const u = new SpeechSynthesisUtterance(parts[k++]);
       const voice = voiceOf(v ? v.name : '');
       if (voice) { u.voice = voice; u.lang = voice.lang; }
@@ -177,7 +181,7 @@ export async function openTableRead(ctx) {
     let k = 0;
     const one = () => {
       if (my !== token || !playing) return;
-      if (k >= parts.length) { at++; return setTimeout(() => { if (my === token && playing) say(); }, t.who ? 200 : 350); }
+      if (k >= parts.length) { fireCues(t.line, true); at++; return setTimeout(() => { if (my === token && playing) say(); }, t.who ? 200 : 350); }
       const url = URL.createObjectURL(parts[k++].blob);
       audio = new Audio(url); audio.playbackRate = R.rate; audio.preservesPitch = true; audio.volume = .85;
       audio.onended = () => { URL.revokeObjectURL(url); one(); };

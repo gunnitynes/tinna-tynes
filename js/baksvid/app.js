@@ -4,23 +4,23 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261210h';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261210h';
-import { createEditor, LABEL } from './editor.js?v=20261210h';
-import * as realDrive from './drive.js?v=20261210h';
+import * as F from './fountain.js?v=20261210i';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261210i';
+import { createEditor, LABEL } from './editor.js?v=20261210i';
+import * as realDrive from './drive.js?v=20261210i';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261210h';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong } from './ui.js?v=20261210h';
-import { items, media } from './store.js?v=20261210h';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261210h';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261210h';
-import { renderTranslation } from './translation.js?v=20261210h';
-import { openTableRead } from './tableread.js?v=20261210h';
-import { gate, locked, lockAgain } from './gate.js?v=20261210h';
-import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261210h';
-import { createBoard } from './board.js?v=20261210h';
-import { createStage, renderMap, sidesHTML, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS } from './production.js?v=20261210h';
+import { createSync } from './sync.js?v=20261210i';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong } from './ui.js?v=20261210i';
+import { items, media } from './store.js?v=20261210i';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261210i';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261210i';
+import { renderTranslation } from './translation.js?v=20261210i';
+import { openTableRead } from './tableread.js?v=20261210i';
+import { gate, locked, lockAgain } from './gate.js?v=20261210i';
+import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261210i';
+import { createBoard } from './board.js?v=20261210i';
+import { createStage, renderMap, sidesHTML, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS } from './production.js?v=20261210i';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : (Math.round(p * 10) / 10).toLocaleString(LOC) + L(' bls', ' pp');
@@ -290,10 +290,36 @@ async function cueLabels() {
   const names = Object.fromEntries((await bank()).map(x => [x.id, x.title]));
   const lab = {};
   for (const [k, f] of Object.entries(SC.cuefx || {})) if (k.startsWith('SQ')) lab[k] = f.sound ? (names[f.sound] || '?') : f.stop ? L('þögn', 'silence') : '';
-  ED.sounds(lab, soundForCue);
+  ED.sounds(lab, soundForCue, endHere);
 }
-/** choose the sound on a sound cue; fresh = the cue was just written */
-async function soundForCue(key, fresh = false) {
+/** where a sound ends: {HLJÓÐ 2 ÚT} at the cursor, for the sound still playing there (she picks which, if several) */
+async function endHere() {
+  const open = ED.openSounds();
+  const names = Object.fromEntries((await bank()).map(x => [x.id, x.title]));
+  const label = k => L('HLJÓÐ ', 'SQ ') + k.slice(2) + (SC.cuefx?.[k]?.sound ? ' · ' + (names[SC.cuefx[k].sound] || '') : '');
+  if (!open.length) return alert(L('Ekkert hljóðmerki er á undan hér, svo það er ekkert sem getur endað. Settu fyrst inn ♪ Hljóð ofar í handritinu.', 'There is no sound cue before this point, so nothing can end here. First put a ♪ Sound higher up in the script.'));
+  const put = k => { ED.endSound(k); SC.cuefx = SC.cuefx || {}; SC.cuefx[k] = { vol: .8, ...(SC.cuefx[k] || {}), out: SC.cuefx[k]?.out ?? 2 }; touch(); cueLabels(); };
+  if (open.length === 1) return put(open[0]);
+  const d = dialog(L('Hvaða hljóð endar hér?', 'Which sound ends here?'), [
+    h('p', { class: 'bs-hint' }, L('Þessi hljóð eru enn í gangi á þessum stað:', 'These sounds are still going at this point:')),
+    h('div', { class: 'bs-pick__ends' }, ...open.map(k => h('button', { class: 'bs-btn', type: 'button', onclick: () => { d.close(); put(k); } }, label(k))))]);
+}
+/** the ■ chip on {HLJÓÐ 2 ÚT}: how long the fade is, whether the sound loops until then, or take the end out */
+function endDlg(key) {
+  SC.cuefx = SC.cuefx || {};
+  const f = SC.cuefx[key] = SC.cuefx[key] || { vol: .8 };
+  const fade = h('input', { type: 'number', min: 0, max: 30, step: .5, value: f.out ?? 2 });
+  const loop = h('input', { type: 'checkbox', checked: f.loop || null });
+  const d = dialog(L(`Þar sem HLJÓÐ ${key.slice(2)} endar`, `Where SQ ${key.slice(2)} ends`), [
+    h('p', { class: 'bs-hint' }, L('Hér dofnar hljóðið út, í samlestri og á hljóðborðinu.', 'Here the sound fades out, in the table read and on the soundboard.')),
+    h('label', { class: 'bs-f bs-f--inline' }, h('span', {}, L('Dofnar út á', 'Fades out over')), fade, h('span', {}, L('sekúndum', 'seconds'))),
+    h('label', { class: 'bs-fx__chk' }, loop, h('span', {}, L('Endurtaka hljóðið þar til það endar hér (ef það er styttra en kaflinn)', 'Repeat the sound until it ends here (if it is shorter than the passage)')))],
+    [h('button', { class: 'bs-btn', type: 'button', onclick: () => { d.close(); ED.dropEnd(key); delete f.out; touch(); } }, L('Taka endinn út', 'Remove the end')),
+     h('button', { class: 'bs-btn is-main', type: 'button', onclick: () => { f.out = Math.max(0, +fade.value || 0); f.loop = loop.checked; touch(); d.close(); ED.view.focus(); } }, L('Í lagi', 'OK'))]);
+}
+/** choose the sound on a sound cue; fresh = the cue was just written; end = the ■ chip of its end was clicked */
+async function soundForCue(key, fresh = false, end = false) {
+  if (end) return endDlg(key);
   SC.cuefx = SC.cuefx || {};
   const f = SC.cuefx[key], n = key.slice(2);
   const id = await pickSound(f && f.sound, { title: L(`Hljóð á HLJÓÐ ${n}`, `A sound for SQ ${n}`), work: SC.id,
@@ -779,7 +805,7 @@ async function boot() {
   // the kind-of-line menu closes as soon as she has chosen (and on a click elsewhere, or Esc)
   const elMenu = on => $('.bs-el').classList.toggle('is-open', on);
   $$('.bs-el [data-t]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); ED.setType(b.dataset.t); elMenu(false); }));
-  $$('.bs-el [data-tag]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); elMenu(false); ED.tag(b.dataset.tag); }));
+  $$('.bs-el [data-tag]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); elMenu(false); if (b.dataset.tag === 'SQend') endHere(); else ED.tag(b.dataset.tag); }));
   $('#bsType').addEventListener('click', () => elMenu(!$('.bs-el').classList.contains('is-open')));
   document.addEventListener('pointerdown', e => { if (!e.target.closest('.bs-el, #bsType')) elMenu(false); });
   addEventListener('keydown', e => { if (e.key === 'Escape') elMenu(false); });

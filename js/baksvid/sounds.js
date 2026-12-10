@@ -10,10 +10,10 @@
    A kept sound is an item { kind:'sound', title, media:[id] (none for a BBC link), src:'openverse'|'own'|'bbc',
    by, license, licenseUrl, page, credit, tags, note, work, secs, nc } — it syncs to Drive like the rest.
    The cue player below plays them for the table read: a sound on {HLJÓÐ 2: …}, a tint on {LJÓS 4: …}. */
-import { h, fill, L, EN, LANG, dialog, grow } from './ui.js?v=20261210h';
-import { items, media, uid } from './store.js?v=20261210h';
-import * as M from './media.js?v=20261210h';
-import { hasKey, soundWords } from './ask.js?v=20261210h';
+import { h, fill, L, EN, LANG, dialog, grow } from './ui.js?v=20261210i';
+import { items, media, uid } from './store.js?v=20261210i';
+import * as M from './media.js?v=20261210i';
+import { hasKey, soundWords } from './ask.js?v=20261210i';
 
 /* shelves to start from: Icelandic names, English searches (the libraries are in English) */
 export const SHELVES = [
@@ -161,6 +161,7 @@ export function createSoundRoom(ctx) {
       h('p', { class: 'bs-hint' }, L('Hljóð og andrúmsloft til að hugsa með, og prufur handa hljóðhönnuði. Það sem þú geymir fer í bankann.', 'Sounds and atmospheres to think with, and demos for a sound designer. What you keep goes in the bank.')),
       h('div', { class: 'bs-snd__how' },
         h('p', {}, h('b', {}, L('Hljóð í handritið: ', 'A sound in the script: ')), L('settu bendilinn þar sem hljóðið á að koma, ýttu á ♪ Hljóð neðst til vinstri (eða ⌘⇧K) og veldu hljóð. Þá spilar samlesturinn það.', 'put the cursor where the sound comes, press ♪ Sound at the bottom left (or ⌘⇧K) and choose a sound. Then the table read plays it.')),
+        h('p', {}, h('b', {}, L('Hvar það endar: ', 'Where it ends: ')), L('settu bendilinn þar sem hljóðið á að hætta og ýttu á ■ Hljóð endar (eða ⌘⇧J). Þar dofnar það út. Smelltu á ■ til að stilla hve hægt, eða láta hljóðið endurtaka sig fram að því.', 'put the cursor where the sound should stop and press ■ Sound ends (or ⌘⇧J). It fades out there. Click the ■ to set how slowly, or to let the sound repeat until then.')),
         h('p', {}, h('b', {}, L('Á æfingu: ', 'In rehearsal: ')), L('Hljóðborðið (efst, við hlið Þýðingar) spilar merkin eitt af öðru og stemningar, brellur og tónlist þegar þú vilt.', 'the Soundboard (at the top, next to Translation) plays the cues one by one, and moods, effects and music when you want.'))),
       h('div', { class: 'bs-snd__search' }, q,
         h('button', { class: 'bs-btn', type: 'button', onclick: () => q.value.trim() && run(q.value.trim()) }, L('Leita', 'Search')),
@@ -305,6 +306,11 @@ export function createCuePlayer() {
       g.gain.setValueAtTime(f.fade ? 0 : vol, t); if (f.fade) g.gain.linearRampToValueAtTime(vol, t + f.fade);
       const v = { s, g, key }; playing.add(v); s.onended = () => playing.delete(v);
       s.start();
+    },
+    /** {HLJÓÐ 2 ÚT}: that cue's sound fades out */
+    end(key, fade = 2) {
+      if (!ac) return;
+      for (const v of [...playing]) if (v.key === key) { const t = ac.currentTime, f = Math.max(.05, fade); v.g.gain.cancelScheduledValues(t); v.g.gain.setValueAtTime(v.g.gain.value, t); v.g.gain.linearRampToValueAtTime(0, t + f); v.s.stop(t + f + .05); playing.delete(v); }
     },
     pause() { held = true; if (ac && ac.state === 'running') ac.suspend(); },
     resume() { held = false; if (ac && ac.state === 'suspended') ac.resume(); },
