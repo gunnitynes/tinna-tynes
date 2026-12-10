@@ -4,24 +4,24 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261210q';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261210q';
-import { createEditor, LABEL } from './editor.js?v=20261210q';
-import * as realDrive from './drive.js?v=20261210q';
+import * as F from './fountain.js?v=20261210u';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261210u';
+import { createEditor, LABEL } from './editor.js?v=20261210u';
+import * as realDrive from './drive.js?v=20261210u';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261210q';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help } from './ui.js?v=20261210q';
-import { items, media } from './store.js?v=20261210q';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261210q';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261210q';
-import { renderTranslation } from './translation.js?v=20261210q';
-import { openTableRead } from './tableread.js?v=20261210q';
-import { gate, locked, lockAgain } from './gate.js?v=20261210q';
-import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261210q';
-import { createBoard } from './board.js?v=20261210q';
-import { programmeDlg, packageDlg } from './pages.js?v=20261210q';
-import { createStage, renderMap, sidesHTML, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS } from './production.js?v=20261210q';
+import { createSync } from './sync.js?v=20261210u';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help } from './ui.js?v=20261210u';
+import { items, media } from './store.js?v=20261210u';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261210u';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261210u';
+import { renderTranslation } from './translation.js?v=20261210u';
+import { openTableRead } from './tableread.js?v=20261210u';
+import { gate, locked, lockAgain } from './gate.js?v=20261210u';
+import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261210u';
+import { createBoard } from './board.js?v=20261210u';
+import { programmeDlg, packageDlg } from './pages.js?v=20261210u';
+import { createStage, renderMap, sidesHTML, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS } from './production.js?v=20261210u';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : (Math.round(p * 10) / 10).toLocaleString(LOC) + L(' bls', ' pp');
@@ -779,7 +779,7 @@ function showLabel() {
 }
 function showMenu(btn) {
   if ($('.bs-showmenu')) return $('.bs-showmenu').remove();
-  const set = next => { prefs.hide = next; savePrefs(); ED.hide(next); showLabel(); paint(); };
+  const set = next => { prefs.hide = next; savePrefs(); ED.hide?.(next); showLabel(); paint(); };
   const box = h('div', { class: 'bs-showmenu', role: 'dialog', 'aria-label': L('Sýna í handritinu', 'Show in the script') });
   const paint = () => {
     const hid = new Set(prefs.hide || []);
@@ -848,7 +848,7 @@ async function boot() {
   $$('.bs-el [data-tag]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); elMenu(false); if (b.dataset.tag === 'SQend') endHere(); else ED.tag(b.dataset.tag); }));
   $$('.bs-el [data-wrap]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); elMenu(false); ED.wrap('[[', ']]'); }));
   $('#bsType').addEventListener('click', () => elMenu(!$('.bs-el').classList.contains('is-open')));
-  ED.hide(prefs.hide || []);
+  ED.hide?.(prefs.hide || []);
   showLabel();
   $('#bsShow').addEventListener('click', e => showMenu(e.currentTarget));
   document.addEventListener('pointerdown', e => { if (!e.target.closest('.bs-el, #bsType')) elMenu(false); });
