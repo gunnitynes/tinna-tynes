@@ -7,10 +7,10 @@
      Her words about the work are kept on the script (sc.pitch = { logline, synopsis, needs }) so the next application
      starts from them; her bio is kept on this computer (bs.bio), and what went into each package on the submission (x.pack).
    Nothing here is written for her: every text is hers, the rest is counted from the script. */
-import * as F from './fountain.js?v=20261210n';
-import { h, dialog, grow, L, LANG, dateLong } from './ui.js?v=20261210n';
-import { bank } from './sounds.js?v=20261210n';
-import { scenesOf, namesOf } from './production.js?v=20261210n';
+import * as F from './fountain.js?v=20261210o';
+import { h, dialog, grow, L, LANG, dateLong } from './ui.js?v=20261210o';
+import { bank } from './sounds.js?v=20261210o';
+import { scenesOf, namesOf } from './production.js?v=20261210o';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const para = s => String(s || '').trim().split(/\n\s*\n/).filter(Boolean).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');

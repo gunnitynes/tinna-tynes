@@ -4,9 +4,9 @@
    Afterwards each actor gets a sheet with only their own notes, by the line, and a note on a line that
    also had a note on an earlier day is marked ↻, so it shows when the same thing keeps coming back.
    Kept on the script: sc.reh.notes = [{ id, day, line, snip, who:[NAME | '*'], text, done, at }] */
-import * as F from './fountain.js?v=20261210n';
-import { h, fill, L, LANG, dateLong, grow } from './ui.js?v=20261210n';
-import { uid } from './store.js?v=20261210n';
+import * as F from './fountain.js?v=20261210o';
+import { h, fill, L, LANG, dateLong, grow, help } from './ui.js?v=20261210o';
+import { uid } from './store.js?v=20261210o';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -93,7 +93,7 @@ export function renderNotes(box, ctx, d, day, personOf, S) {
       h('span', { class: 'bs-row' },
         (day.scenes || []).length ? h('label', { class: 'bs-fx__chk' }, h('input', { type: 'checkbox', checked: S.all || null, onchange: e => { S.all = e.target.checked; redraw(); } }), h('span', {}, L('Allt handritið', 'The whole script'))) : null,
         h('button', { class: 'bs-btn', type: 'button', disabled: !mine().length || null, onclick: () => ctx.print(notesHTML(d, day, personOf), L('Glósur ', 'Notes ') + (day.date || '')) }, L('Prenta glósur hvers og eins', 'Print each person’s notes')))),
-    h('p', { class: 'bs-hint' }, L('Smelltu á línu þegar eitthvað gerist og skrifaðu glósu. Sá sem talar er valinn sjálfkrafa. ↻ merkir línu sem fékk líka glósu á fyrri æfingu.', 'Click a line when something happens and write a note. Whoever speaks is chosen already. ↻ marks a line that also had a note at an earlier rehearsal.')),
+    help(L('Smelltu á línu þegar eitthvað gerist og skrifaðu glósu. Sá sem talar er valinn sjálfkrafa. ↻ merkir línu sem fékk líka glósu á fyrri æfingu.', 'Click a line when something happens and write a note. Whoever speaks is chosen already. ↻ marks a line that also had a note at an earlier rehearsal.')),
     h('div', { class: 'bs-nt__cols' },
       h('ol', { class: 'bs-nt__script' }, ...rows),
       h('aside', { class: 'bs-nt__side' },

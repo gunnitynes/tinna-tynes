@@ -6,10 +6,10 @@
    together with the original as it was when she translated it, so when the original changes
    afterwards the piece says "changed since" and shows exactly what changed.
    Kept on the script: sc.tr = { lang, title, parts: { key: { text, src, at, auto } } } */
-import * as F from './fountain.js?v=20261210n';
-import { h, fill, L, LANG, dateLong, grow } from './ui.js?v=20261210n';
-import { changedLines } from './production.js?v=20261210n';
-import { translatePiece, hasKey } from './ask.js?v=20261210n';
+import * as F from './fountain.js?v=20261210o';
+import { h, fill, L, LANG, dateLong, grow, help } from './ui.js?v=20261210o';
+import { changedLines } from './production.js?v=20261210o';
+import { translatePiece, hasKey } from './ask.js?v=20261210o';
 
 /** the play in pieces: what comes before the first heading, then each act and scene */
 export function piecesOf(lines, types) {
@@ -97,7 +97,7 @@ export function renderTranslation(box, ctx, only) {
   const done = count('done');
   fill(box, h('div', { class: 'bs-tr' },
     h('div', { class: 'bs-cards__head' },
-      h('p', { class: 'bs-hint' }, L('Þín þýðing, atriði fyrir atriði við hlið frumtextans. Ef frumtextinn breytist eftir að þú þýddir atriði sést það hér, og nákvæmlega hvað breyttist.', 'Your translation, scene by scene beside the original. If the original changes after you translated a scene, it shows here, with exactly what changed.')),
+      help(L('Þín þýðing, atriði fyrir atriði við hlið frumtextans. Ef frumtextinn breytist eftir að þú þýddir atriði sést það hér, og nákvæmlega hvað breyttist.', 'Your translation, scene by scene beside the original. If the original changes after you translated a scene, it shows here, with exactly what changed.')),
       h('label', { class: 'bs-f bs-f--inline' }, h('span', {}, L('Tungumál', 'Language')), h('input', { type: 'text', value: tr.lang, placeholder: L('t.d. enska', 'e.g. Icelandic'), oninput: e => { tr.lang = e.target.value; ctx.touch(); } })),
       h('label', { class: 'bs-f bs-f--inline' }, h('span', {}, L('Titill á því máli', 'Title in that language')), h('input', { type: 'text', value: tr.title, oninput: e => { tr.title = e.target.value; ctx.touch(); } }))),
     h('div', { class: 'bs-tr__bar' },

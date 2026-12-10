@@ -8,10 +8,10 @@
    And the pages for others: an actor's sides, the cue sheet, the props list.
    Everything is read from the script itself; only what she adds (a costume, a note, a drawing) is kept,
    on the script (sc.plot, sc.props, sc.plans). */
-import * as F from './fountain.js?v=20261210n';
-import { h, fill, L, EN, LANG, LOC, dateLong } from './ui.js?v=20261210n';
-import { pickSound, bank, srcOf } from './sounds.js?v=20261210n';
-import { renderSpaces, renderRehearsals } from './spaces.js?v=20261210n';
+import * as F from './fountain.js?v=20261210o';
+import { h, fill, L, EN, LANG, LOC, dateLong, help } from './ui.js?v=20261210o';
+import { pickSound, bank, srcOf } from './sounds.js?v=20261210o';
+import { renderSpaces, renderRehearsals } from './spaces.js?v=20261210o';
 
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const nameRe = nm => new RegExp('(^|[^\\p{L}])' + reEsc(nm) + '([^\\p{L}]|$)', 'iu');
@@ -89,7 +89,7 @@ export function propList(lines, types, names, scenes) {
 /** ctx: { sc(), types(), touch(), goto(line), cast(), boards(): [{id,title,colors}], openBoard(id), replaceAll(text), keepVersion(name) } */
 export function createStage(ctx) {
   let tab = 'plot', scene = 0, sel = null;
-  const TABS = () => [['plot', L('Búningar', 'Costumes')], ['props', L('Leikmunir', 'Props')], ['cues', L('Ljós & hljóð', 'Light & sound')], ['plans', L('Grunnmyndir', 'Ground plans')], ['spaces', L('Rými', 'Spaces')], ['reh', L('Æfingar', 'Rehearsals')]];
+  const TABS = () => [['plot', L('Búningar', 'Costumes')], ['props', L('Leikmunir', 'Props')], ['cues', L('Ljós & hljóð', 'Light & sound')], ['plans', L('Grunnmyndir', 'Ground plans')], ['reh', L('Æfingar', 'Rehearsals')]];
   function data() {
     const sc = ctx.sc(), lines = sc.text.split('\n'), types = ctx.types();
     const scenes = scenesOf(lines, types), names = namesOf(lines, types, sc);
@@ -124,7 +124,7 @@ export function createStage(ctx) {
     };
     fill(box,
       h('div', { class: 'bs-cards__head' },
-        h('p', { class: 'bs-hint' }, L('Hver er á sviðinu í hvaða atriði (litaðir reitir: talar, eða er nefnd í sviðslýsingu) og í hverju. ', 'Who is on stage in which scene (coloured cells: speaks, or is named in a stage direction) and in what. '), h('span', { class: 'bs-plot__key' }, '↻'), L(' merkir hraða skiptingu: annar búningur beint úr atriðinu á undan.', ' marks a quick change: a different costume straight from the scene before.')),
+        help(L('Hver er á sviðinu í hvaða atriði (litaðir reitir: talar, eða er nefnd í sviðslýsingu) og í hverju. ', 'Who is on stage in which scene (coloured cells: speaks, or is named in a stage direction) and in what. '), h('span', { class: 'bs-plot__key' }, '↻'), L(' merkir hraða skiptingu: annar búningur beint úr atriðinu á undan.', ' marks a quick change: a different costume straight from the scene before.')),
         h('button', { class: 'bs-btn', type: 'button', onclick: () => printDoc('plot') }, L('Prenta', 'Print'))),
       h('div', { class: 'bs-plot' }, h('table', {},
         h('thead', {}, h('tr', {}, h('th', { class: 'bs-plot__corner mono' }, L('Persóna / atriði', 'Character / scene')),
@@ -142,7 +142,7 @@ export function createStage(ctx) {
     const sceneChip = si => h('button', { class: 'bs-chipn mono', type: 'button', title: scenes[si].title, onclick: () => ctx.goto(scenes[si].line + 1) }, String(si + 1));
     fill(box,
       h('div', { class: 'bs-cards__head' },
-        h('p', { class: 'bs-hint' }, L('Settu hlut innan slaufusviga í handritinu, {bolli}, og hann fer á listann. Ef orðið beygist: {bollann|bolli} — það fyrra stendur í textanum, það seinna á listanum. ⌘⇧O setur sviga utan um valið orð.', 'Put a thing in curly brackets in the script, {cup}, and it goes on the list. If the word changes form: {cups|cup} — the first stands in the text, the second on the list. ⌘⇧O puts brackets round the selected word.')),
+        help(L('Settu hlut innan slaufusviga í handritinu, {bolli}, og hann fer á listann. Ef orðið beygist: {bollann|bolli} — það fyrra stendur í textanum, það seinna á listanum. ⌘⇧O setur sviga utan um valið orð.', 'Put a thing in curly brackets in the script, {cup}, and it goes on the list. If the word changes form: {cups|cup} — the first stands in the text, the second on the list. ⌘⇧O puts brackets round the selected word.')),
         list.length ? h('button', { class: 'bs-btn', type: 'button', onclick: () => printDoc('props') }, L('Prenta', 'Print')) : null),
       list.length ? h('div', { class: 'bs-tablewrap' }, h('table', { class: 'bs-table' },
         h('thead', {}, h('tr', {}, ...[L('Hlutur', 'Prop'), L('Atriði', 'Scenes'), L('Hver', 'Who'), L('Síðast', 'Last seen'), L('Hvaðan', 'Source'), L('Athugasemd', 'Note')].map(x => h('th', {}, x)))),
@@ -164,7 +164,7 @@ export function createStage(ctx) {
     const warn = all.filter(c => c.warn.length).length;
     fill(box,
       h('div', { class: 'bs-cards__head' },
-        h('p', { class: 'bs-hint' }, L('Merki í handritinu: {LJÓS 4: hægt niður í blátt}, {HLJÓÐ 2: rigning}, {MYND 1: …}. ⌘⇧L setur inn næsta ljósamerki, ⌘⇧K næsta hljóðmerki. Þau prentast aldrei í handriti leikaranna.', 'Cues in the script: {LX 4: slow fade to blue}, {SQ 2: rain}, {AV 1: …}. ⌘⇧L drops in the next light cue, ⌘⇧K the next sound cue. They never print in the actors’ script.')),
+        help(L('Merki í handritinu: {LJÓS 4: hægt niður í blátt}, {HLJÓÐ 2: rigning}, {MYND 1: …}. ⌘⇧L setur inn næsta ljósamerki, ⌘⇧K næsta hljóðmerki. Þau prentast aldrei í handriti leikaranna.', 'Cues in the script: {LX 4: slow fade to blue}, {SQ 2: rain}, {AV 1: …}. ⌘⇧L drops in the next light cue, ⌘⇧K the next sound cue. They never print in the actors’ script.')),
         all.length ? h('span', { class: 'bs-row' },
           h('button', { class: 'bs-btn', type: 'button', onclick: () => {
             if (!confirm(L('Númera öll merki upp á nýtt, í röð, fyrir hverja deild? Handritið eins og það er núna verður geymt sem útgáfa fyrst.', 'Renumber every cue in order, per department? The script as it is now is saved as a version first.'))) return;
@@ -309,7 +309,7 @@ export function createStage(ctx) {
     const insp = h('div', { class: 'bs-plan__insp' });
     function inspector() {
       const it = plan.items.find(x => x.id === sel);
-      if (!it) return fill(insp, h('p', { class: 'bs-hint' }, L('Smelltu á hlut til að breyta honum. Dragðu til að færa; hornið stækkar leikmynd.', 'Click a thing to change it. Drag to move; the corner resizes a set piece.')));
+      if (!it) return fill(insp, help(L('Smelltu á hlut til að breyta honum. Dragðu til að færa; hornið stækkar leikmynd.', 'Click a thing to change it. Drag to move; the corner resizes a set piece.')));
       fill(insp,
         h('label', { class: 'bs-f' }, h('span', {}, L('Heiti', 'Label')), h('input', { type: 'text', value: it.label || '', lang: LANG, oninput: e => { it.label = e.target.value; draw(); save(); } })),
         it.t === 'piece' ? h('label', { class: 'bs-f' }, h('span', {}, L('Litur', 'Colour')), h('input', { type: 'color', value: it.color || '#b9a88f', oninput: e => { it.color = e.target.value; draw(); save(); } })) : null,
@@ -426,7 +426,7 @@ export function renderMap(box, ctx) {
   const longest = m.map((x, i) => i).sort((a, b) => m[b].minutes - m[a].minutes)[0];
   const talkiest = m.map((x, i) => i).filter(i => m[i].words > 30).sort((a, b) => talk(m[b]) - talk(m[a]));
   fill(box, h('div', { class: 'bs-map' },
-    h('div', { class: 'bs-cards__head' }, h('p', { class: 'bs-hint' }, L(`Allt kvöldið í einni línu: ${total < 1 ? 'innan við mínúta' : 'um ' + Math.round(total) + ' mínútur'}. Breidd atriðis = lengd þess. Litur: blátt er tal, hlýtt er það sem gerist án orða. Undir: tíminn í samlestri (appelsínugult = hægara en áætlað, blátt = hraðara), ljósa- og hljóðmerkin, og hvenær hljóð hljómar (rákótt = ekkert hljóð). Í línum persónanna: fyllt = talar, strikað = nefnd í sviðslýsingu.`, `The whole evening in one line: ${total < 1 ? 'under a minute' : 'about ' + Math.round(total) + ' minutes'}. A scene's width = its length. Colour: blue is talk, warm is what happens without words. Below: the table-read time (orange = slower than estimated, blue = faster), the light and sound cues, and when a sound is heard (hatched = no sound). In the character rows: filled = speaks, striped = named in a direction.`))),
+    h('div', { class: 'bs-cards__head' }, help(L(`Allt kvöldið í einni línu: ${total < 1 ? 'innan við mínúta' : 'um ' + Math.round(total) + ' mínútur'}. Breidd atriðis = lengd þess. Litur: blátt er tal, hlýtt er það sem gerist án orða. Undir: tíminn í samlestri (appelsínugult = hægara en áætlað, blátt = hraðara), ljósa- og hljóðmerkin, og hvenær hljóð hljómar (rákótt = ekkert hljóð). Í línum persónanna: fyllt = talar, strikað = nefnd í sviðslýsingu.`, `The whole evening in one line: ${total < 1 ? 'under a minute' : 'about ' + Math.round(total) + ' minutes'}. A scene's width = its length. Colour: blue is talk, warm is what happens without words. Below: the table-read time (orange = slower than estimated, blue = faster), the light and sound cues, and when a sound is heard (hatched = no sound). In the character rows: filled = speaks, striped = named in a direction.`))),
     read ? h('div', { class: 'bs-row bs-map__mode' }, h('span', { class: 'bs-dimtxt' }, L('Breidd atriðis:', 'Scene width:')),
       ...[[false, L('áætluð lengd', 'estimated length')], [true, L('tími í samlestri ', 'table-read time ') + dateLong(new Date(read.at))]].map(([v, l]) =>
         h('button', { class: 'bs-chip' + (useTimed === v ? ' is-on' : ''), type: 'button', onclick: () => { ctx.state = ctx.state || {}; ctx.state.timed = v; renderMap(box, ctx); } }, l))) : null,

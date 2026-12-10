@@ -8,10 +8,10 @@
    Æfingar   rehearsals: who plays whom, the days and who is free, and which scenes can be rehearsed on each day
              (everyone in them is free). A call sheet per day, with the time each person is needed.
              Kept on the script: sc.reh = { cast:{NAME:'actor'}, factor, days:[{id,date,from,to,place,note,free:{person:'n'|'m'},scenes:[key]}] } */
-import * as F from './fountain.js?v=20261210n';
-import { h, fill, L, EN, dateLong } from './ui.js?v=20261210n';
-import { uid } from './store.js?v=20261210n';
-import { renderNotes } from './notes.js?v=20261210n';
+import * as F from './fountain.js?v=20261210o';
+import { h, fill, L, EN, dateLong, help } from './ui.js?v=20261210o';
+import { uid } from './store.js?v=20261210o';
+import { renderNotes } from './notes.js?v=20261210o';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const COLORS = ['#ff5a36', '#5aa9ff', '#f2c46b', '#9be3a8', '#c98bff', '#ff8fc4', '#61d6d0', '#e8e2d6'];
@@ -310,7 +310,7 @@ export function renderRehearsals(box, ctx, d, state) {
     save(); redraw();
   };
   fill(box, h('div', { class: 'bs-reh' },
-    h('p', { class: 'bs-hint' }, L('Skrifaðu hver leikur hvern og hvaða daga er æft. Merktu hver kemst ekki, þá sést hvaða atriði má æfa þann dag (allir í þeim eru lausir). Boðunin segir hverjum hvenær hann á að mæta.', 'Write who plays whom and which days you rehearse. Mark who cannot come, and it shows which scenes can be rehearsed that day (everyone in them is free). The call sheet tells each person when to come.')),
+    help(L('Skrifaðu hver leikur hvern og hvaða daga er æft. Merktu hver kemst ekki, þá sést hvaða atriði má æfa þann dag (allir í þeim eru lausir). Boðunin segir hverjum hvenær hann á að mæta.', 'Write who plays whom and which days you rehearse. Mark who cannot come, and it shows which scenes can be rehearsed that day (everyone in them is free). The call sheet tells each person when to come.')),
     castBox,
     h('section', {}, h('header', { class: 'bs-row' }, h('h3', {}, L('Æfingadagar', 'Rehearsal days')), h('button', { class: 'bs-btn', type: 'button', onclick: addDay }, L('+ Dagur', '+ Day'))),
       reh.days.length ? h('div', { class: 'bs-reh__days' }, ...reh.days.map(dayCard)) : h('p', { class: 'bs-empty' }, L('Engir æfingadagar enn.', 'No rehearsal days yet.')))));

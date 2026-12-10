@@ -4,24 +4,24 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261210n';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261210n';
-import { createEditor, LABEL } from './editor.js?v=20261210n';
-import * as realDrive from './drive.js?v=20261210n';
+import * as F from './fountain.js?v=20261210o';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261210o';
+import { createEditor, LABEL } from './editor.js?v=20261210o';
+import * as realDrive from './drive.js?v=20261210o';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261210n';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong } from './ui.js?v=20261210n';
-import { items, media } from './store.js?v=20261210n';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261210n';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261210n';
-import { renderTranslation } from './translation.js?v=20261210n';
-import { openTableRead } from './tableread.js?v=20261210n';
-import { gate, locked, lockAgain } from './gate.js?v=20261210n';
-import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261210n';
-import { createBoard } from './board.js?v=20261210n';
-import { programmeDlg, packageDlg } from './pages.js?v=20261210n';
-import { createStage, renderMap, sidesHTML, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS } from './production.js?v=20261210n';
+import { createSync } from './sync.js?v=20261210o';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help } from './ui.js?v=20261210o';
+import { items, media } from './store.js?v=20261210o';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261210o';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261210o';
+import { renderTranslation } from './translation.js?v=20261210o';
+import { openTableRead } from './tableread.js?v=20261210o';
+import { gate, locked, lockAgain } from './gate.js?v=20261210o';
+import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261210o';
+import { createBoard } from './board.js?v=20261210o';
+import { programmeDlg, packageDlg } from './pages.js?v=20261210o';
+import { createStage, renderMap, sidesHTML, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS } from './production.js?v=20261210o';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : (Math.round(p * 10) / 10).toLocaleString(LOC) + L(' bls', ' pp');
@@ -194,7 +194,7 @@ function renderCards() {
   let n = 0, drag = null;
   const commit = list => { const t = F.joinBlocks(head, list); ED.replaceAll(t); };
   fill(box, 
-    h('div', { class: 'bs-cards__head' }, h('p', { class: 'bs-hint' }, L('Dragðu spjöld til að raða atriðunum upp á nýtt; handritið fylgir. Smelltu á heitið til að fara í atriðið.', 'Drag the cards to reorder the scenes; the script follows. Click a heading to go to the scene.')),
+    h('div', { class: 'bs-cards__head' }, help(L('Dragðu spjöld til að raða atriðunum upp á nýtt; handritið fylgir. Smelltu á heitið til að fara í atriðið.', 'Drag the cards to reorder the scenes; the script follows. Click a heading to go to the scene.')),
       h('button', { class: 'bs-btn', type: 'button', onclick: () => { ED.replaceAll(SC.text.replace(/\s*$/, '') + L('\n\n.NÝTT ATRIÐI\n= \n', '\n\n.NEW SCENE\n= \n')); renderCards(); } }, L('+ Nýtt atriði', '+ New scene'))),
     items.length ? null : h('p', { class: 'bs-empty' }, L('Engin atriði enn. Skrifaðu línu sem byrjar á punkti (.ELDHÚSIÐ) eða ýttu á Tab þar til línan verður „Atriði“.', 'No scenes yet. Write a line starting with a full stop (.THE KITCHEN) or press Tab until the line becomes “Scene”.')),
     h('div', { class: 'bs-cards__grid' }, ...items.map((it, i) => {
@@ -237,7 +237,7 @@ function renderCast() {
   const by = Object.fromEntries(c.map(x => [x.name, x]));
   fill(box, 
     h('div', { class: 'bs-cards__head' },
-      h('p', { class: 'bs-hint' }, L('Allir sem tala í handritinu, sá sem talar mest efst. Lýsingin fer á persónulistann fremst í prentuðu handriti.', 'Everyone who speaks in the script, the one who speaks most at the top. The description goes on the cast list at the front of the printed script.')),
+      help(L('Allir sem tala í handritinu, sá sem talar mest efst. Lýsingin fer á persónulistann fremst í prentuðu handriti.', 'Everyone who speaks in the script, the one who speaks most at the top. The description goes on the cast list at the front of the printed script.')),
       h('label', { class: 'bs-check' }, h('input', { type: 'checkbox', checked: SC.printCast !== false, onchange: e => { SC.printCast = e.target.checked; touch(); } }), L('Persónulisti í prentun', 'Cast list in print')),
       h('button', { class: 'bs-btn', type: 'button', onclick: () => { const n = (prompt(L('Nafn persónunnar:', 'Character’s name:')) || '').trim().toLocaleUpperCase(LOC); if (n) { SC.chars[n] = SC.chars[n] || { desc: '' }; touch(); renderCast(); } } }, L('+ Persóna', '+ Character'))),
     names.length ? null : h('p', { class: 'bs-empty' }, L('Engar persónur enn. Þær birtast hér um leið og einhver fær línu.', 'No characters yet. They appear here as soon as someone gets a line.')),

@@ -47,5 +47,27 @@ export function dialog(title, body, actions = [], cls = '') {
   document.body.append(d); d.showModal();
   return d;
 }
+/** a small "?" that opens the explanation in a bubble beside it (instead of text on the page); strings become paragraphs */
+export function help(...kids) {
+  const body = kids.flat().filter(x => x != null && x !== false).map(k => typeof k === 'string' ? h('p', {}, k) : k);
+  const btn = h('button', { class: 'bs-help', type: 'button', 'aria-label': L('Útskýring', 'Explanation'), 'aria-expanded': 'false' }, '?');
+  let pop = null;
+  const close = () => { if (!pop) return; pop.remove(); pop = null; btn.setAttribute('aria-expanded', 'false'); removeEventListener('pointerdown', out, true); removeEventListener('keydown', esc, true); removeEventListener('scroll', close, true); removeEventListener('resize', close); };
+  const out = e => { if (pop && !pop.contains(e.target) && e.target !== btn) close(); };
+  const esc = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); btn.focus(); } };
+  btn.addEventListener('click', () => {
+    if (pop) return close();
+    pop = h('div', { class: 'bs-help__pop', role: 'note' }, h('div', { class: 'bs-help__body' }, ...body.map(n => n.cloneNode(true))));
+    document.body.append(pop);
+    const r = btn.getBoundingClientRect(), w = Math.min(380, innerWidth - 24);
+    pop.style.width = w + 'px';
+    pop.style.left = Math.max(12, Math.min(innerWidth - w - 12, r.left + r.width / 2 - w / 2)) + 'px';
+    const below = r.bottom + 8, hgt = pop.offsetHeight;
+    pop.style.top = (below + hgt > innerHeight - 12 && r.top - hgt - 8 > 12 ? r.top - hgt - 8 : below) + 'px';
+    btn.setAttribute('aria-expanded', 'true');
+    addEventListener('pointerdown', out, true); addEventListener('keydown', esc, true); addEventListener('scroll', close, true); addEventListener('resize', close);
+  });
+  return btn;
+}
 /** a textarea that grows with what is in it */
 export function grow(t) { const f = () => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; }; t.addEventListener('input', f); requestAnimationFrame(f); return t; }

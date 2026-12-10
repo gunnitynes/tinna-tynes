@@ -537,7 +537,7 @@
      until she switches it on and publishes. */
   function fromBaksvid() {
     const box = h('div', {});
-    import('../js/baksvid/store.js?v=20261210n').then(async S => {
+    import('../js/baksvid/store.js?v=20261210o').then(async S => {
       const list = (await S.items.all('post')).filter(p => !p.trashed && p.status !== 'taken');
       if (!list.length) return;
       box.append(group('Úr Baksviðs', h('p', { class: 'hint', style: { margin: '0 0 10px' } }, 'Drög sem þú gerðir baksviðs, úr dagbókinni eða handriti. Þau fara inn sem falinn kafli: ekkert sést á síðunni fyrr en þú kveikir á kaflanum og birtir.'),
