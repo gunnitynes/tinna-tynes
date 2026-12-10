@@ -7,8 +7,8 @@
                 (names, ages, time, who knows what) — and only points.
    Gemini runs with her own key from Google AI Studio, kept only in this browser. The answers that
    must be questions come back as a list the page checks: anything that is not a question is dropped. */
-import { $, h, fill, grow, L, EN, LANG } from './ui.js?v=20261209r';
-import * as F from './fountain.js?v=20261209r';
+import { $, h, fill, grow, L, EN, LANG } from './ui.js?v=20261210b';
+import * as F from './fountain.js?v=20261210b';
 
 const DECK_EN = {
   'The character': [
@@ -236,6 +236,22 @@ export async function dayQuestion({ play, today, scene }) {
     contents: [{ role: 'user', parts: [{ text: EN ? `The play: ${play}\n\n${today ? 'What the author wrote or changed today:\n' + today.slice(0, 40000) : 'The scene she was working in:\n' + (scene || '').slice(0, 30000)}\n\nShe is stopping for the day. Ask her ONE question to carry with her until tomorrow: open, about what she wrote, the kind that works on its own in the back of the mind. One sentence. No suggestion, no judgement, no praise. Return a list with that one question.` : `Verkið: ${play}\n\n${today ? 'Það sem höfundurinn skrifaði eða breytti í dag:\n' + today.slice(0, 40000) : 'Atriðið sem hún var að vinna í:\n' + (scene || '').slice(0, 30000)}\n\nHún er að hætta í dag. Spurðu hana EINNAR spurningar til að bera með sér til morguns: opinnar, um það sem hún skrifaði, af því tagi sem vinnur sjálf aftast í huganum. Ein setning. Engin tillaga, enginn dómur, ekkert hrós. Skilaðu lista með þessari einu spurningu.` }] }],
   });
   return onlyQuestions(j.questions)[0] || null;
+}
+
+/* ── A first draft of a translation, asked for by her, for her to go over and fix.
+   This is the one place Gemini writes words for the play, and only as a translation of her own text:
+   it keeps her play's form line for line, adds nothing, explains nothing. */
+export async function translatePiece({ text, to, play, names }) {
+  const system = `You are a literary translator of plays. Translate the playwright's text into the language she calls "${to}" (she may name it in Icelandic: enska = English, danska = Danish, sænska = Swedish, norska = Norwegian, þýska = German, franska = French, spænska = Spanish). The text is a play script in a plain-text screenplay format, one element per line:
+- A line in CAPITALS on its own before speech is a CHARACTER NAME: keep it exactly as written, never translate or change it${names && names.length ? ` (the characters are: ${names.join(', ')})` : ''}.
+- A line starting with "." is a SCENE HEADING and "#" an ACT heading: keep the mark, translate the words, keep capitals.
+- A line in (round brackets) is how a line is said: translate inside, keep the brackets.
+- [[double brackets]] are her private notes and /* */ comments: translate inside, keep the marks.
+- Words in {curly brackets} are props or cues such as {LJÓS 4: …}: keep the brackets and any cue word and number exactly, translate only the description; for {word|name} translate both parts.
+- "@", "=", ">" and "~" at the start of a line are format marks: keep them.
+Keep EXACTLY the same lines in the same order, including empty lines: one translated line for each line. Add nothing, leave nothing out, explain nothing, no quotation marks around the answer. Translate for the stage: natural spoken language, keeping each character's voice, rhythm, register and any roughness or poetry as it is.`;
+  const out = await gemini({ system, contents: [{ role: 'user', parts: [{ text: (play ? `(From the play “${play}”.)\n\n` : '') + text }] }], temperature: .3 });
+  return out.replace(/^```[a-z]*\n?|\n?```$/g, '').replace(/^\(From the play[^\n]*\n+/, '');
 }
 
 /* ── Google's voices (gemini-3.8-flash-tts): one call per turn, WAV back, 24 kHz mono.

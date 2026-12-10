@@ -10,8 +10,8 @@
 
 :root {
   --ink: #0c0a09; --ink-2: #15120f; --ink-3: #1d1915;
-  --cream: #efe7dc; --accent: #ff5a36;
-  --dim: color-mix(in srgb, var(--cream) 50%, transparent);
+  --cream: #fcfaf6; --accent: #ff5a36;
+  --dim: color-mix(in srgb, var(--cream) 74%, transparent);
   --rule: color-mix(in srgb, var(--cream) 12%, transparent);
   --paper: #f8f4ee; --pi: #17130f; --pd: #8a7f73; --pr: #e4dbcf;
   --sans: "Inter Tight", system-ui, sans-serif;
@@ -728,3 +728,19 @@ body.is-reading .bs-paper { padding-bottom: 200px; }
 .bs-read__hear:hover { border-color: var(--accent); color: var(--accent); }
 .bs-read__v:has(.bs-read__hear) { grid-template-columns: 1fr 30px; }
 .bs-read__cost { margin: 10px 0; }
+.bs-trbadge.is-auto { background: color-mix(in srgb, #f2c46b 20%, transparent); color: #f2c46b; }
+.bs-tr__row.is-auto .bs-tr__in { border-color: color-mix(in srgb, #f2c46b 45%, transparent); }
+
+/* the door: a password before the room opens (gate.js) */
+.bs-gate { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: radial-gradient(120% 80% at 0% 0%, #1a1612 0%, var(--ink) 55%); }
+body.is-gated > :not(.bs-gate) { visibility: hidden; }
+.bs-gate__box { display: grid; gap: 14px; width: min(320px, 86vw); text-align: center; }
+.bs-gate__mark { margin: 0 0 10px; font: italic 400 44px/1 "Instrument Serif", serif; color: var(--cream); }
+.bs-gate input[type=password] { background: var(--ink-2); border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px; color: var(--cream); font: 16px var(--sans); text-align: center; outline: none; }
+.bs-gate input[type=password]:focus { border-color: var(--accent); }
+.bs-gate__keep { display: flex; gap: 8px; justify-content: center; align-items: center; color: var(--dim); font-size: 13px; }
+.bs-gate .bs-btn { justify-self: center; padding: 9px 26px; }
+.bs-gate__err { margin: 0; min-height: 1.2em; color: var(--accent); font-size: 13px; }
+.bs-gate__back { color: var(--dim); font-size: 12.5px; text-decoration: none; margin-top: 10px; }
+.bs-gate__back:hover { color: var(--cream); }
+.bs-gate .bs-btn { background: var(--cream); color: var(--ink); border-color: var(--cream); }

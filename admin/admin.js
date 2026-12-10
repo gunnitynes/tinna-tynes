@@ -537,7 +537,7 @@
      until she switches it on and publishes. */
   function fromBaksvid() {
     const box = h('div', {});
-    import('../js/baksvid/store.js?v=20261209r').then(async S => {
+    import('../js/baksvid/store.js?v=20261210b').then(async S => {
       const list = (await S.items.all('post')).filter(p => !p.trashed && p.status !== 'taken');
       if (!list.length) return;
       box.append(group('Úr Baksviðs', h('p', { class: 'hint', style: { margin: '0 0 10px' } }, 'Drög sem þú gerðir baksviðs, úr dagbókinni eða handriti. Þau fara inn sem falinn kafli: ekkert sést á síðunni fyrr en þú kveikir á kaflanum og birtir.'),
@@ -898,7 +898,7 @@
       h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
         h('button', { class: 'btn btn--accent', onclick: async () => { store.set(LS.token, tIn.value.trim()); try { await check(); toast('Lykillinn virkar.'); LIB = null; await reload(); } catch (e) { toast(e.message, true); } } }, 'Vista lykil'),
         token() ? h('button', { class: 'btn btn--danger', onclick: () => { store.del(LS.token); location.reload(); } }, 'Skrá út') : null)));
-    if (token()) out.push(passwordGroup());
+    if (token()) out.push(passwordGroup(), bakPasswordGroup());
     out.push(group('Hringferð', h('p', { class: 'hint', style: { margin: '0 0 12px' } }, 'Stutt kynning á stjórnborðinu, sú sama og birtist í fyrsta skiptið.'),
       h('button', { class: 'btn', onclick: () => tour() }, 'Sýna hringferðina aftur')));
     out.push(group('Drög', h('p', { class: 'hint', style: { margin: '0 0 12px' } }, 'Óbirtar breytingar geymast í þessum vafra þar til þú birtir þær.'),
@@ -1221,6 +1221,46 @@
       h('label', { class: 'f' }, h('span', {}, LOCK ? 'Nýtt lykilorð' : 'Lykilorð'), a),
       h('label', { class: 'f' }, h('span', {}, 'Aftur, til öryggis'), b),
       btn);
+  }
+
+  /* Baksviðs (/bak/) has a door of its own: bak/lock.json holds a known text encrypted with
+     its password, the same way as above. Removing the password writes an empty lock. */
+  let BAKLOCK;
+  function bakPasswordGroup() {
+    const box = h('div');
+    const draw = () => {
+      const a = h('input', { type: 'password', autocomplete: 'new-password' }), b = h('input', { type: 'password', autocomplete: 'new-password' });
+      const write = async (text, msg, ok) => {
+        try { await putFile('bak/lock.json', text, msg); toast(ok); } catch (e) { toast('Tókst ekki: ' + e.message, true); }
+      };
+      const save = h('button', { class: 'btn btn--accent', onclick: async () => {
+        const pw = a.value;
+        if (pw.length < 6) return toast('Lykilorðið þarf að vera að minnsta kosti 6 stafir.', true);
+        if (pw !== b.value) return toast('Lykilorðin eru ekki eins.', true);
+        save.disabled = true; save.textContent = 'Vista…';
+        const L = await lockToken(pw, 'baksvid:ok');
+        if (await unlockToken(pw, L) !== 'baksvid:ok') { save.disabled = false; return toast('Dulkóðunin stóðst ekki prófun.', true); }
+        await write(JSON.stringify(L, null, 2) + '\n', 'Baksviðs: nýtt lykilorð', 'Baksviðs er læst. Lykilorðið gildir á öllum tækjum eftir u.þ.b. mínútu.');
+        BAKLOCK = L; draw();
+      } }, BAKLOCK ? 'Skipta um lykilorð' : 'Læsa Baksviðs');
+      const off = BAKLOCK ? h('button', { class: 'btn btn--danger', onclick: async () => {
+        if (!confirm('Taka lykilorðið af Baksviðs? Þá opnast það án lykilorðs fyrir hvern sem fer á slóðina.')) return;
+        await write('{}\n', 'Baksviðs: lykilorð tekið af', 'Lykilorðið er farið af Baksviðs.');
+        BAKLOCK = null; draw();
+      } }, 'Taka lykilorðið af') : null;
+      box.replaceChildren(
+        h('p', { class: 'hint', style: { margin: '0 0 12px' } }, BAKLOCK
+          ? 'Baksviðs (tinnatynes.com/bak) spyr um lykilorð þegar það opnast. Hér getur þú skipt um það; þá þarf nýja lykilorðið á öllum tækjum, líka þeim sem mundu það gamla.'
+          : 'Baksviðs (tinnatynes.com/bak) er opið hverjum sem veit slóðina. Settu lykilorð og þá spyr það um það áður en nokkuð sést. Verkin sjálf eru aldrei á vefnum, bara í vafranum þínum og Drive.'),
+        h('label', { class: 'f' }, h('span', {}, BAKLOCK ? 'Nýtt lykilorð fyrir Baksviðs' : 'Lykilorð fyrir Baksviðs'), a),
+        h('label', { class: 'f' }, h('span', {}, 'Aftur, til öryggis'), b),
+        h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } }, save, off));
+    };
+    if (BAKLOCK === undefined) {
+      box.replaceChildren( h('p', { class: 'hint' }, 'Athuga …'));
+      fetch('../bak/lock.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null).then(j => { BAKLOCK = j && j.data ? j : null; draw(); });
+    } else draw();
+    return group('Baksviðs', box);
   }
 
   const clean = d => JSON.parse(JSON.stringify(d));
