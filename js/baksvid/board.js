@@ -7,10 +7,10 @@
      Tónlist   (music)    plays through, fades out on the next press
    Everything that plays shows in "Í gangi" with its own fader, so she can ride it while they act.
    Kept on the script: sc.board = { pads:[{id, sound, kind, vol, fade, loop}], master, fade } */
-import * as F from './fountain.js?v=20261210i';
-import { h, fill, L } from './ui.js?v=20261210i';
-import { items, media, uid } from './store.js?v=20261210i';
-import { pickSound, bank } from './sounds.js?v=20261210i';
+import * as F from './fountain.js?v=20261210j';
+import { h, fill, L } from './ui.js?v=20261210j';
+import { items, media, uid } from './store.js?v=20261210j';
+import { pickSound, bank } from './sounds.js?v=20261210j';
 
 const KINDS = [
   ['fx', () => L('Brellur', 'Effects'), () => L('Eitt skot: spilast frá byrjun í hvert sinn', 'One shot: plays from the start each time'), { loop: false, fade: 0, vol: .9 }],

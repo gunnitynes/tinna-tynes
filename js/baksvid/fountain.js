@@ -32,14 +32,25 @@ export function prefixOf(line, type) {
   return '';
 }
 
+/** is an open [[ on line i closed further down (before another [[ opens)? */
+function closesBelow(lines, i) {
+  for (let j = i + 1; j < lines.length && j < i + 200; j++) { const l = lines[j]; const c = l.indexOf(']]'), o = l.indexOf('[['); if (c >= 0 && (o < 0 || c < o)) return true; if (o >= 0) return false; }
+  return false;
+}
 /** one type per line. Context matters (a name is only a name when a speech follows), so it is the whole text at once. */
 export function classify(lines) {
   const out = new Array(lines.length);
-  let inBone = false, inSpeech = false;
+  let inBone = false, inSpeech = false, inNote = false;
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i], t = raw.trim();
     const prevBlank = i === 0 || !lines[i - 1].trim();
     const next = i + 1 < lines.length ? lines[i + 1].trim() : '';
+    // a [[note]] that goes over several lines: every line of it is a note, down to the ]] (only once the ]] is there,
+    // so a [[ she is still typing does not swallow the rest of the play)
+    if (inNote) { out[i] = 'note'; if (t.includes(']]')) inNote = false; continue; }
+    const opens = /\[\[(?![\s\S]*\]\])/.test(t) && closesBelow(lines, i);
+    if (opens && t.startsWith('[[')) { out[i] = 'note'; inNote = true; inSpeech = false; continue; }
+    if (opens) inNote = true;   // it starts after some words: the words stay what they are, the lines under it are the note
     if (inBone) { out[i] = 'boneyard'; if (t.includes('*/')) inBone = false; inSpeech = false; continue; }
     if (t.startsWith('/*')) { out[i] = 'boneyard'; inBone = !t.includes('*/', 2); inSpeech = false; continue; }
     if (!t) { out[i] = 'blank'; inSpeech = false; continue; }
@@ -94,7 +105,7 @@ export function tagOf(inner) {
 const untag = s => String(s).replace(TAG_RE, (_, x) => { const g = tagOf(x); return g.kind === 'cue' ? '' : g.word; }).replace(/[ \t]{2,}/g, ' ');
 
 /** what is said or shown, without marks: for counting words */
-export const bare = s => untag(s).replace(/\[\[[\s\S]*?\]\]/g, '').replace(/[*_]/g, '').replace(/^[@.!#=>~\s]+/, '').replace(/<\s*$/, '').trim();
+export const bare = s => untag(s).replace(/\[\[[\s\S]*?\]\]/g, '').replace(/\[\[[\s\S]*$/, '').replace(/[*_]/g, '').replace(/^[@.!#=>~\s]+/, '').replace(/<\s*$/, '').trim();
 const words = s => (bare(s).match(/[\p{L}\p{N}'’-]+/gu) || []).length;
 
 /** acts and scenes, with where they start and how long they are */
@@ -198,10 +209,10 @@ export function fromFountain(src) {
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 /** *italic*, **bold**, _underline_; notes and the cut parts left out */
 export function inline(s, cues = false) {
-  let src = String(s).replace(/\[\[[\s\S]*?\]\]/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  let src = String(s).replace(/\[\[[\s\S]*?\]\]/g, '').replace(/\[\[[\s\S]*$/, '').replace(/\/\*[\s\S]*?\*\//g, '');
   const keep = [];
   src = src.replace(TAG_RE, (_, x) => { const g = tagOf(x); if (g.kind === 'prop') return g.word; if (!cues) return ''; keep.push(g); return '\u0001' + (keep.length - 1) + '\u0001'; }).replace(/[ \t]{2,}/g, ' ');
-  return inlineMarks(src).replace(/\u0001(\d+)\u0001/g, (_, k) => `<span class="pp-cue pp-cue--${keep[k].dept}">${esc((cues[keep[k].dept] || keep[k].dept) + ' ' + keep[k].num)}</span>`);
+  return inlineMarks(src).replace(/\u0001(\d+)\u0001/g, (_, k) => `<span class="pp-cue pp-cue--${keep[k].dept}">${esc((cues[keep[k].dept] || keep[k].dept) + ' ' + keep[k].num + (keep[k].end ? ' ' + (cues.SQ === 'HLJÓÐ' ? 'ÚT' : 'OUT') : ''))}</span>`);
 }
 function inlineMarks(src) {
   return esc(src)
@@ -234,6 +245,7 @@ export function toHTML(text, meta = {}, opt = {}) {
     const l = lines[i];
     if (!inKeep(i)) { if (!gap && opt.keep) { close(); out.push('<div class="pp-gap">⋯</div>'); gap = true; } return; }
     gap = false;
+    if (t === 'note' || t === 'boneyard' || t === 'synopsis') return;   // never on paper, and a speech goes on past them
     if (t === 'character') {
       close(); const dual = /\^\s*$/.test(l), who = nameOf(l);
       speech = [`<div class="pp-speech${dual ? ' is-dual' : ''}${opt.hl && who === opt.hl ? ' is-hl' : ''}"><p class="pp-char${rev(i)}">${esc(l.replace(/^@/, '').replace(/\^\s*$/, '').trim())}</p>`]; return;

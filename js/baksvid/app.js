@@ -4,23 +4,23 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261210i';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261210i';
-import { createEditor, LABEL } from './editor.js?v=20261210i';
-import * as realDrive from './drive.js?v=20261210i';
+import * as F from './fountain.js?v=20261210j';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261210j';
+import { createEditor, LABEL } from './editor.js?v=20261210j';
+import * as realDrive from './drive.js?v=20261210j';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261210i';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong } from './ui.js?v=20261210i';
-import { items, media } from './store.js?v=20261210i';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261210i';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261210i';
-import { renderTranslation } from './translation.js?v=20261210i';
-import { openTableRead } from './tableread.js?v=20261210i';
-import { gate, locked, lockAgain } from './gate.js?v=20261210i';
-import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261210i';
-import { createBoard } from './board.js?v=20261210i';
-import { createStage, renderMap, sidesHTML, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS } from './production.js?v=20261210i';
+import { createSync } from './sync.js?v=20261210j';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong } from './ui.js?v=20261210j';
+import { items, media } from './store.js?v=20261210j';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261210j';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261210j';
+import { renderTranslation } from './translation.js?v=20261210j';
+import { openTableRead } from './tableread.js?v=20261210j';
+import { gate, locked, lockAgain } from './gate.js?v=20261210j';
+import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261210j';
+import { createBoard } from './board.js?v=20261210j';
+import { createStage, renderMap, sidesHTML, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS } from './production.js?v=20261210j';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : (Math.round(p * 10) / 10).toLocaleString(LOC) + L(' bls', ' pp');
@@ -471,15 +471,22 @@ function download(name, text, type = 'text/plain') {
   const a = h('a', { href: url, download: name }); document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
-function printHTML(html, title) {
-  save();
+let PRINTING = false;
+function printHTML(html, title, go = true) {
+  if (go) save();
   $('#bsPrint').innerHTML = html;
   $('#bsPrint').dataset.font = prefs.font;
+  if (!go) return;
+  PRINTING = true;
   document.title = title || SC.title || L('Handrit', 'Script');
   print();
   document.title = 'Baksviðs';
 }
-function printScript({ onlyChanged = false, cues = false } = {}) {
+/* the browser's own Print (its menu, or the share sheet on a tablet) gets the plain script, never what was printed last
+   (a stage manager's copy with its cues, a cue sheet); and nothing is left behind after printing */
+addEventListener('beforeprint', () => { if (!PRINTING && SC && ED) printScript({ go: false }); });
+addEventListener('afterprint', () => { PRINTING = false; setTimeout(() => { if (!PRINTING) $('#bsPrint').innerHTML = ''; }, 500); });
+function printScript({ onlyChanged = false, cues = false, go = true } = {}) {
   const lines = SC.text.split('\n'), types = ED.types();
   const castList = SC.printCast === false || onlyChanged ? [] : (() => {
     const c = F.cast(lines);
@@ -499,7 +506,7 @@ function printScript({ onlyChanged = false, cues = false } = {}) {
     opt.keep = keep; opt.pageOf = i => F.pageAt(lines, i, types); opt.pageLabel = L('bls. ', 'p. ');
     return printHTML(`<header class="pp-dochead"><h1>${F.inline(meta.title || '')}</h1><p>${F.inline(L(`Breytt atriði — ${revName(SC.rev).toLowerCase()} endurskoðun, ${dateLong()}. Stjarna merkir breytta línu.`, `Changed scenes — ${revName(SC.rev).toLowerCase()} revision, ${dateLong()}. A star marks a changed line.`))}</p></header>` + F.toHTML(SC.text, {}, opt));
   }
-  printHTML(F.toHTML(SC.text, meta, opt));
+  printHTML(F.toHTML(SC.text, meta, opt), null, go);
 }
 function printDoc(kind, o = {}) {
   const t = ED.types();
