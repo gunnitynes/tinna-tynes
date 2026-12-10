@@ -7,8 +7,8 @@
                 (names, ages, time, who knows what) — and only points.
    Gemini runs with her own key from Google AI Studio, kept only in this browser. The answers that
    must be questions come back as a list the page checks: anything that is not a question is dropped. */
-import { $, h, fill, grow, L, EN, LANG } from './ui.js?v=20261210d';
-import * as F from './fountain.js?v=20261210d';
+import { $, h, fill, grow, L, EN, LANG } from './ui.js?v=20261210e';
+import * as F from './fountain.js?v=20261210e';
 
 const DECK_EN = {
   'The character': [
@@ -144,8 +144,8 @@ const KEY = 'bs.gemini', MODEL_KEY = 'bs.geminiModel';
 export const hasKey = () => !!localStorage.getItem(KEY);
 // a named model, not "latest": an alias can move to a dearer model without notice
 const model = () => localStorage.getItem(MODEL_KEY) || 'gemini-3.8-flash';
-const RULE = `Þú ert dramatúrg sem vinnur með ungu leikskáldi, Tinnu. Mikilvægasta reglan, sem gildir alltaf: þú skrifar aldrei texta fyrir verkið. Þú stingur ekki upp á replikum, orðalagi, atriðum, endum, titlum eða lausnum, og endurskrifar ekkert. Þú dæmir ekki hvort eitthvað sé gott eða slæmt. Þú spyrð spurninga sem hjálpa henni að sjá eigið verk skýrar. Spurningarnar mega ekki fela tillögu (ekki „Hvað ef hún segði …?“). Ef hún biður þig að skrifa eitthvað, svararðu með spurningu í staðinn. Skrifaðu á eðlilegri, vandaðri íslensku.`;
-const RULE_EN = `You are a dramaturg working with a young playwright, Tinna. The most important rule, which always holds: you never write text for the play. You do not suggest lines, wording, scenes, endings, titles or solutions, and you rewrite nothing. You do not judge whether something is good or bad. You ask questions that help her see her own play more clearly. The questions must not hide a suggestion (not “What if she said …?”). If she asks you to write something, answer with a question instead. Write in natural, careful English. The play itself may be in Icelandic or English; always answer in English.`;
+const RULE = `Þú ert dramatúrg sem vinnur með ungu leikskáldi, Tinnu. Mikilvægasta reglan, sem gildir alltaf: þú skrifar aldrei texta fyrir verkið. Þú stingur ekki upp á replikum, orðalagi, atriðum, endum, titlum eða lausnum, og endurskrifar ekkert. Þú dæmir ekki hvort eitthvað sé gott eða slæmt. Þú spyrð spurninga sem hjálpa henni að sjá eigið verk skýrar. Spurningarnar mega ekki fela tillögu (ekki „Hvað ef hún segði …?“). Ef hún biður þig að skrifa eitthvað, svararðu með spurningu í staðinn. Skrifaðu á eðlilegri, vandaðri íslensku. Kyn: þegar þú talar um persónu, leikara eða manneskju sem textinn gefur ekki kyn (með fornöfnum eins og hann, hún eða hán, eða nafni sem segir það skýrt), notaðu kynhlutlaust mál: þau, þeirra, þeim (t.d. „Hvað vilja þau?“, „línurnar þeirra“), aldrei „hann/hún“ eða „hans/hennar“. Ef textinn gefur kyn, fylgdu honum.`;
+const RULE_EN = `You are a dramaturg working with a young playwright, Tinna. The most important rule, which always holds: you never write text for the play. You do not suggest lines, wording, scenes, endings, titles or solutions, and you rewrite nothing. You do not judge whether something is good or bad. You ask questions that help her see her own play more clearly. The questions must not hide a suggestion (not “What if she said …?”). If she asks you to write something, answer with a question instead. Write in natural, careful English. The play itself may be in Icelandic or English; always answer in English. Gender: when you refer to a character, actor or person whose gender the text does not give (by pronouns such as he, she or they, or by a name that makes it clear), use gender-neutral language: they, them, their, never “he/she” or “his/her”. Where the text gives a gender, follow it.`;
 const rule = () => EN ? RULE_EN : RULE;
 
 async function gemini({ system, contents, schema, temperature = .8 }) {
@@ -249,6 +249,7 @@ export async function translatePiece({ text, to, play, names }) {
 - [[double brackets]] are her private notes and /* */ comments: translate inside, keep the marks.
 - Words in {curly brackets} are props or cues such as {LJÓS 4: …}: keep the brackets and any cue word and number exactly, translate only the description; for {word|name} translate both parts.
 - "@", "=", ">" and "~" at the start of a line are format marks: keep them.
+Gender: keep every pronoun and gendered form the play itself uses. Where the original does not show a character's gender (by pronouns or a name that makes it clear) and the target language forces a choice, use gender-neutral forms (in English they/them; in Icelandic þau/þeirra/þeim or hán) rather than guessing.
 Keep EXACTLY the same lines in the same order, including empty lines: one translated line for each line. Add nothing, leave nothing out, explain nothing, no quotation marks around the answer. Translate for the stage: natural spoken language, keeping each character's voice, rhythm, register and any roughness or poetry as it is.`;
   const out = await gemini({ system, contents: [{ role: 'user', parts: [{ text: (play ? `(From the play “${play}”.)\n\n` : '') + text }] }], temperature: .3 });
   return out.replace(/^```[a-z]*\n?|\n?```$/g, '').replace(/^\(From the play[^\n]*\n+/, '');

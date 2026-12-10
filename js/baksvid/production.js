@@ -8,8 +8,8 @@
    And the pages for others: an actor's sides, the cue sheet, the props list.
    Everything is read from the script itself; only what she adds (a costume, a note, a drawing) is kept,
    on the script (sc.plot, sc.props, sc.plans). */
-import * as F from './fountain.js?v=20261210d';
-import { h, fill, L, EN, LANG, LOC, dateLong } from './ui.js?v=20261210d';
+import * as F from './fountain.js?v=20261210e';
+import { h, fill, L, EN, LANG, LOC, dateLong } from './ui.js?v=20261210e';
 
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const nameRe = nm => new RegExp('(^|[^\\p{L}])' + reEsc(nm) + '([^\\p{L}]|$)', 'iu');
