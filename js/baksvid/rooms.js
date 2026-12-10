@@ -6,10 +6,10 @@
               links, notes and colours; each picture's colours are read and the board's own palette
               is drawn from all of them.
    Dagbók     the process diary, one page a day, per work (or for nothing in particular). */
-import { $, $$, h, fill, when, dialog, grow, today, dayName, dateLong, L, EN, LANG, help } from './ui.js?v=20261210o';
-import { items, media, uid } from './store.js?v=20261210o';
-import * as M from './media.js?v=20261210o';
-import { drawQuestion, transcribe, hasKey, pictureQuestions } from './ask.js?v=20261210o';
+import { $, $$, h, fill, when, dialog, grow, today, dayName, dateLong, L, EN, LANG, help } from './ui.js?v=20261210q';
+import { items, media, uid } from './store.js?v=20261210q';
+import * as M from './media.js?v=20261210q';
+import { drawQuestion, transcribe, hasKey, pictureQuestions } from './ask.js?v=20261210q';
 
 export const ROOMS = EN ? { handrit: 'Script', hugmyndir: 'Ideas', utlit: 'Looks', hljod: 'Sounds', dagbok: 'Diary', umsoknir: 'Submissions' } : { handrit: 'Handrit', hugmyndir: 'Hugmyndir', utlit: 'Útlit', hljod: 'Hljóð', dagbok: 'Dagbók', umsoknir: 'Umsóknir' };
 // what a board is about is kept in Icelandic (so it is the same on every computer) and shown in her language
@@ -139,7 +139,7 @@ export function createRooms(ctx) {
       pics, audio, t,
       it.audio && !(it.text || '').trim() && hasKey() ? h('button', { class: 'bs-link', type: 'button', onclick: async e => {
         e.target.textContent = L('Skrifa upp…', 'Writing out…');
-        try { const m = await import('./store.js?v=20261210o').then(s => s.media.get(it.audio)); it.text = await transcribe(m.blob); t.value = it.text; t.dispatchEvent(new Event('input')); put(it); }
+        try { const m = await import('./store.js?v=20261210q').then(s => s.media.get(it.audio)); it.text = await transcribe(m.blob); t.value = it.text; t.dispatchEvent(new Event('input')); put(it); }
         catch (err) { alert(err.message); } e.target.remove();
       } }, L('Skrifa upptökuna upp', 'Write out the recording')) : null,
       h('footer', {},
@@ -193,8 +193,8 @@ export function createRooms(ctx) {
     const boards = live('board'), bin = IT.filter(i => i.kind === 'board' && i.trashed);
     const byWork = new Map(); boards.forEach(b => { const k = b.work || ''; byWork.set(k, [...(byWork.get(k) || []), b]); });
     return [
-      h('h2', { class: 'mono' }, L('Borðin', 'Boards')),
-      boards.length ? null : help(L('Eitt borð fyrir hvert útlit: leikmynd, búninga persónu, ljós …', 'One board for each look: a set, a character’s costumes, light …')),
+      h('h2', { class: 'mono bs-h-help' }, L('Borðin', 'Boards'), help(L('Eitt borð fyrir hvert útlit: leikmynd, búninga persónu, ljós …', 'One board for each look: a set, a character’s costumes, light …'))),
+
       ...[...byWork].map(([w, list]) => h('div', { class: 'bs-group' }, h('small', { class: 'mono' }, w ? title(w) || L('Án titils', 'Untitled') : L('Ekkert verk', 'No work')),
         ...list.map(b => {
           const btn = h('button', { class: 'bs-work bs-boardlink' + (b.id === S.board ? ' is-on' : ''), type: 'button', onclick: () => { S.board = b.id; renderRoom(); } },
@@ -222,8 +222,7 @@ export function createRooms(ctx) {
     const b = boards.find(i => i.id === S.board);
     if (!b) {
       return fill(box, h('div', { class: 'bs-room__empty' },
-        h('h1', {}, L('Útlit', 'Looks')),
-        h('p', {}, L('Borð fyrir það sem verkið á að líta út fyrir: myndir, efni, liti, hlekki, orð. Hvert borð les litina úr myndunum og dregur fram litaspjald borðsins.', 'Boards for how the work should look: pictures, fabrics, colours, links, words. Each board reads the colours from its pictures and draws out the board’s own palette.')),
+        h('h1', { class: 'bs-h-help' }, L('Útlit', 'Looks'), help(L('Borð fyrir það sem verkið á að líta út fyrir: myndir, efni, liti, hlekki, orð. Hvert borð les litina úr myndunum og dregur fram litaspjald borðsins.', 'Boards for how the work should look: pictures, fabrics, colours, links, words. Each board reads the colours from its pictures and draws out the board’s own palette.'))),
         h('div', { class: 'bs-row bs-row--wrap' }, ...['Leikmynd', 'Búningar', 'Ljós'].map(k => h('button', { class: 'bs-btn', type: 'button', onclick: () => newBoard(k) }, '+ ' + KL(k))))));
     }
     const pal = M.boardPalette(b.cards.map(c => c.colors || (c.color ? [c.color] : [])));
@@ -320,8 +319,7 @@ export function createRooms(ctx) {
     const hasToday = list.find(d => d.day === today());
     fill(box, h('div', { class: 'bs-diary' },
       h('header', { class: 'bs-diary__head' },
-        h('h1', {}, w ? title(w) || L('Án titils', 'Untitled') : L('Dagbók', 'Diary')),
-        help(w ? L('Dagbók verksins: æfingar, fundir, það sem gerðist og það sem þarf að muna. Getur seinna orðið ferlisskrif á vefnum.', 'The work’s diary: rehearsals, meetings, what happened and what to remember. Can later become process writing on the website.') : L('Dagbók án verks: dagar, hugsanir, það sem kemur ekki inn í neitt annað enn.', 'A diary without a work: days, thoughts, what doesn’t belong anywhere else yet.')),
+        h('h1', { class: 'bs-h-help' }, w ? title(w) || L('Án titils', 'Untitled') : L('Dagbók', 'Diary'), help(w ? L('Dagbók verksins: æfingar, fundir, það sem gerðist og það sem þarf að muna. Getur seinna orðið ferlisskrif á vefnum.', 'The work’s diary: rehearsals, meetings, what happened and what to remember. Can later become process writing on the website.') : L('Dagbók án verks: dagar, hugsanir, það sem kemur ekki inn í neitt annað enn.', 'A diary without a work: days, thoughts, what doesn’t belong anywhere else yet.'))),
         h('button', { class: 'bs-btn is-main', type: 'button', onclick: async () => {
           if (hasToday) { $('.bs-day__t').focus(); return; }
           const d = { id: uid(), kind: 'diary', work: w || null, day: today(), text: '', media: [], created: Date.now() };

@@ -8,10 +8,10 @@
    And the pages for others: an actor's sides, the cue sheet, the props list.
    Everything is read from the script itself; only what she adds (a costume, a note, a drawing) is kept,
    on the script (sc.plot, sc.props, sc.plans). */
-import * as F from './fountain.js?v=20261210o';
-import { h, fill, L, EN, LANG, LOC, dateLong, help } from './ui.js?v=20261210o';
-import { pickSound, bank, srcOf } from './sounds.js?v=20261210o';
-import { renderSpaces, renderRehearsals } from './spaces.js?v=20261210o';
+import * as F from './fountain.js?v=20261210q';
+import { h, fill, L, EN, LANG, LOC, dateLong, help } from './ui.js?v=20261210q';
+import { pickSound, bank, srcOf } from './sounds.js?v=20261210q';
+import { renderSpaces, renderRehearsals } from './spaces.js?v=20261210q';
 
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const nameRe = nm => new RegExp('(^|[^\\p{L}])' + reEsc(nm) + '([^\\p{L}]|$)', 'iu');
@@ -99,8 +99,14 @@ export function createStage(ctx) {
     if (t) tab = t;
     const nav = h('nav', { class: 'bs-tabs' }, ...TABS().map(([k, l]) => h('button', { type: 'button', 'aria-pressed': String(tab === k), onclick: () => render(box, k) }, l)));
     const body = h('div', { class: 'bs-stage__body' });
+    const slot = h('span', { class: 'bs-tabs__help' });
+    nav.append(slot);
     fill(box, nav, body);
+    // the tab's own "?" sits at the end of the tab bar, not on a line of its own (also after the tab redraws itself)
+    const tuck = () => { const b = body.querySelector('.bs-help'); if (!b) return; slot.replaceChildren(b); for (const x of body.querySelectorAll('.bs-cards__head')) if (!x.children.length) x.remove(); };
+    new MutationObserver(tuck).observe(body, { childList: true, subtree: true });
     ({ plot, props, cues, plans, spaces, reh })[tab](body, data());
+    tuck();
   }
 
   /* ── Búningar ── */
@@ -380,7 +386,7 @@ export function renderMap(box, ctx) {
   const actOf = i => acts.filter(a => a.line < scenes[i].line).length - 1;
   const actRow = acts.length ? h('div', { class: 'bs-map__row bs-map__acts' }, h('span', { class: 'bs-map__lab' }),
     h('div', { class: 'bs-map__cells' }, ...acts.map((a, k) => { const idx = scenes.map((_, i) => i).filter(i => actOf(i) === k); const w = idx.reduce((s, i) => s + Math.max(m[i].minutes, .4), 0); return w ? h('div', { class: 'bs-map__act', style: `flex:${w} 1 0` }, a.title) : null; }))) : null;
-  const strip = h('div', { class: 'bs-map__row' }, h('span', { class: 'bs-map__lab mono' }, L('Atriði', 'Scenes')),
+  const strip = h('div', { class: 'bs-map__row' }, h('span', { class: 'bs-map__lab mono bs-h-help' }, L('Atriði', 'Scenes'), help(L(`Allt kvöldið í einni línu: ${total < 1 ? 'innan við mínúta' : 'um ' + Math.round(total) + ' mínútur'}. Breidd atriðis = lengd þess. Litur: blátt er tal, hlýtt er það sem gerist án orða. Undir: tíminn í samlestri (appelsínugult = hægara en áætlað, blátt = hraðara), ljósa- og hljóðmerkin, og hvenær hljóð hljómar (rákótt = ekkert hljóð). Í línum persónanna: fyllt = talar, strikað = nefnd í sviðslýsingu.`, `The whole evening in one line: ${total < 1 ? 'under a minute' : 'about ' + Math.round(total) + ' minutes'}. A scene's width = its length. Colour: blue is talk, warm is what happens without words. Below: the table-read time (orange = slower than estimated, blue = faster), the light and sound cues, and when a sound is heard (hatched = no sound). In the character rows: filled = speaks, striped = named in a direction.`))),
     h('div', { class: 'bs-map__cells' }, ...scenes.map((p, i) => h('button', { type: 'button', class: 'bs-map__scene', style: `${flex(i)};--talk:${talk(m[i]).toFixed(2)}`, title: `${i + 1}. ${p.title} — ~${mins(m[i].minutes)} ${L('mín', 'min')}, ${Math.round(talk(m[i]) * 100)}% ${L('tal', 'talk')}`, onclick: () => ctx.goto(p.line + 1) }, h('span', { class: 'mono' }, String(i + 1))))));
   // where in its scene a line falls, 0..100
   const sceneOf = line => scenes.findIndex(p => line >= p.line && line < p.end);
@@ -426,7 +432,6 @@ export function renderMap(box, ctx) {
   const longest = m.map((x, i) => i).sort((a, b) => m[b].minutes - m[a].minutes)[0];
   const talkiest = m.map((x, i) => i).filter(i => m[i].words > 30).sort((a, b) => talk(m[b]) - talk(m[a]));
   fill(box, h('div', { class: 'bs-map' },
-    h('div', { class: 'bs-cards__head' }, help(L(`Allt kvöldið í einni línu: ${total < 1 ? 'innan við mínúta' : 'um ' + Math.round(total) + ' mínútur'}. Breidd atriðis = lengd þess. Litur: blátt er tal, hlýtt er það sem gerist án orða. Undir: tíminn í samlestri (appelsínugult = hægara en áætlað, blátt = hraðara), ljósa- og hljóðmerkin, og hvenær hljóð hljómar (rákótt = ekkert hljóð). Í línum persónanna: fyllt = talar, strikað = nefnd í sviðslýsingu.`, `The whole evening in one line: ${total < 1 ? 'under a minute' : 'about ' + Math.round(total) + ' minutes'}. A scene's width = its length. Colour: blue is talk, warm is what happens without words. Below: the table-read time (orange = slower than estimated, blue = faster), the light and sound cues, and when a sound is heard (hatched = no sound). In the character rows: filled = speaks, striped = named in a direction.`))),
     read ? h('div', { class: 'bs-row bs-map__mode' }, h('span', { class: 'bs-dimtxt' }, L('Breidd atriðis:', 'Scene width:')),
       ...[[false, L('áætluð lengd', 'estimated length')], [true, L('tími í samlestri ', 'table-read time ') + dateLong(new Date(read.at))]].map(([v, l]) =>
         h('button', { class: 'bs-chip' + (useTimed === v ? ' is-on' : ''), type: 'button', onclick: () => { ctx.state = ctx.state || {}; ctx.state.timed = v; renderMap(box, ctx); } }, l))) : null,

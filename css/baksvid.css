@@ -1019,3 +1019,10 @@ body.is-darkpaper .sl-snd.is-end { color: #fecaca; border-color: #f87171; backgr
 .bs-help__pop { position: fixed; z-index: 1000; background: var(--ink-2); color: var(--cream); border: 1px solid var(--rule); border-radius: 12px; padding: 14px 16px; box-shadow: 0 20px 60px rgba(0,0,0,.55); font-size: 13.5px; line-height: 1.5; max-height: 70vh; overflow: auto; }
 .bs-help__body p { margin: 0 0 8px; } .bs-help__body p:last-child { margin: 0; }
 .bs-help__body b { color: var(--cream); }
+.bs-h-help { display: flex; align-items: center; gap: 8px; }
+.bs-h-help .bs-help { width: 18px; height: 18px; font-size: 10.5px; }
+.bs-tabs__help { margin-left: auto; align-self: center; padding: 0 2px 6px; }
+.bs-tabs__help:empty { display: none; }
+.bs-room__empty h1.bs-h-help { justify-content: center; margin-bottom: 24px; }
+.bs-tabs .bs-tabs__help .bs-help { border: 1px solid var(--rule); padding: 0; margin: 0; font-size: 12px; }
+.bs-tabs .bs-tabs__help .bs-help:hover, .bs-tabs .bs-tabs__help .bs-help[aria-expanded="true"] { border-color: var(--cream); }

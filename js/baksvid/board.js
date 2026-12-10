@@ -7,10 +7,10 @@
      Tónlist   (music)    plays through, fades out on the next press
    Everything that plays shows in "Í gangi" with its own fader, so she can ride it while they act.
    Kept on the script: sc.board = { pads:[{id, sound, kind, vol, fade, loop}], master, fade } */
-import * as F from './fountain.js?v=20261210o';
-import { h, fill, L, help } from './ui.js?v=20261210o';
-import { items, media, uid } from './store.js?v=20261210o';
-import { pickSound, bank } from './sounds.js?v=20261210o';
+import * as F from './fountain.js?v=20261210q';
+import { h, fill, L, help } from './ui.js?v=20261210q';
+import { items, media, uid } from './store.js?v=20261210q';
+import { pickSound, bank } from './sounds.js?v=20261210q';
 
 const KINDS = [
   ['fx', () => L('Brellur', 'Effects'), () => L('Eitt skot: spilast frá byrjun í hvert sinn', 'One shot: plays from the start each time'), { loop: false, fade: 0, vol: .9 }],
@@ -186,7 +186,7 @@ export function createBoard(ctx) {
 
     fill(box, h('div', { class: 'bs-sb' },
       h('header', { class: 'bs-sb__top' },
-        h('div', {}, h('h2', {}, L('Hljóðborð', 'Soundboard')), help(L('Fyrir æfingar: merkin úr handritinu eitt af öðru, og brellur, stemningar og tónlist þegar þú vilt.', 'For rehearsals: the script’s cues one by one, and effects, moods and music whenever you want.'))),
+        h('div', {}, h('h2', { class: 'bs-h-help' }, L('Hljóðborð', 'Soundboard'), help(L('Fyrir æfingar: merkin úr handritinu eitt af öðru, og brellur, stemningar og tónlist þegar þú vilt.', 'For rehearsals: the script’s cues one by one, and effects, moods and music whenever you want.')))),
         lightBox,
         h('span', { class: 'bs-row' },
           h('label', { class: 'bs-fx__chk', title: L('Heildarstyrkur', 'Master volume') }, h('span', {}, L('Allt', 'All')), h('input', { type: 'range', min: 0, max: 1, step: .01, value: b.master ?? 1, oninput: e => { b.master = +e.target.value; E.setMaster(b.master); }, onchange: () => ctx.touch() })),
