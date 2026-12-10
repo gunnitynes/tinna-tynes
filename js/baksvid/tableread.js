@@ -5,10 +5,11 @@
    Not every language has a voice on every computer (macOS has none for Icelandic); then the
    nearest one reads, and says so. Or Google's voices (ask.js speech()): Icelandic, a voice per
    character, the (parenthetical) as the way it is said; they cost a little, each line only once. */
-import * as F from './fountain.js?v=20261210e';
-import { h, fill, L, EN, dateLong } from './ui.js?v=20261210e';
-import { scenesOf } from './production.js?v=20261210e';
-import { speech, VOICES, ttsPrice, ttsSpent, hasKey } from './ask.js?v=20261210e';
+import * as F from './fountain.js?v=20261210g';
+import { h, fill, L, EN, dateLong } from './ui.js?v=20261210g';
+import { scenesOf } from './production.js?v=20261210g';
+import { speech, VOICES, ttsPrice, ttsSpent, hasKey } from './ask.js?v=20261210g';
+import { createCuePlayer } from './sounds.js?v=20261210g';
 
 const ME = '__me', NONE = '__none';
 const mmss = s => { s = Math.round(s); const m = Math.floor(s / 60); return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${m}:${String(s % 60).padStart(2, '0')}`; };
@@ -69,6 +70,27 @@ export async function openTableRead(ctx) {
   const google = () => R.engine === 'google' && hasKey();
 
   let turns = readingOf(sc.text, types, { directions: R.directions });
+  /* the cues: a sound or a light goes when the reading reaches its line (sc.cuefx, set in Sviðið → Ljós & hljóð) */
+  const FX = sc.cuefx || {};
+  const CUES = F.tags(lines, types).filter(g => g.kind === 'cue' && g.num && FX[g.dept + g.num]).map(g => ({ line: g.line, key: g.dept + g.num }));
+  const CP = createCuePlayer(); CP.prepare(FX);
+  let cueAt = 0, seeked = false;
+  const fireCues = line => { while (cueAt < CUES.length && CUES[cueAt].line <= line) { const c = CUES[cueAt++]; CP.fire(c.key, FX[c.key]); } };
+  // a jump: not every cue on the way at once, but how things stand there (the last light, the atmospheres still running)
+  function seekCues() {
+    CP.reset();
+    const line = turns[at] ? turns[at].line : Infinity;
+    let light = null, loops = [];
+    cueAt = 0;
+    while (cueAt < CUES.length && CUES[cueAt].line < line) {
+      const c = CUES[cueAt++], f = FX[c.key];
+      if (f.color != null || f.level != null) light = c;
+      else { if (f.stop) loops = []; if (f.sound && f.loop) loops.push(c); }
+    }
+    if (light) CP.fire(light.key, { ...FX[light.key], fade: 0 });
+    for (const c of loops) CP.fire(c.key, { ...FX[c.key], stop: false });
+    seeked = true;
+  }
   let at = Math.max(0, turns.findIndex(t => t.line >= (ctx.cursor ? ctx.cursor() - 1 : 0)) - 0);
   if (at < 0) at = 0;
   let playing = false, waitingMe = false, sceneStart = null, sceneKey = null, elapsed = {}, startedAt = 0;
@@ -101,8 +123,9 @@ export async function openTableRead(ctx) {
   function say() {
     const my = ++token;
     const t = turns[at];
-    if (!t) { finish(); return; }
+    if (!t) { CP.reset(3); seeked = false; finish(); return; }   // the end: sound and light go down slowly, like a curtain
     tickScene(t);
+    fireCues(t.line);
     ctx.goto(t.line + 1);
     const v = t.who ? R.voices[t.who] : R.narrator;
     const gv = t.who ? R.g.voices[t.who] : R.g.narrator;
@@ -164,10 +187,10 @@ export async function openTableRead(ctx) {
     one();
   }
   const stopAudio = () => { if (audio) { audio.pause(); audio = null; } if ('speechSynthesis' in window) speechSynthesis.cancel(); };
-  function play() { if (!turns[at]) at = 0; playing = true; startedAt = startedAt || Date.now(); setPlayIcon(); say(); }
-  function pause() { playing = false; token++; stopAudio(); stopClock(); sceneKey = null; waitingMe = false; setPlayIcon(); show(); if (Object.keys(elapsed).length) { finish(); } }
-  function next() { token++; stopAudio(); at = Math.min(turns.length, at + 1); waitingMe = false; playing ? say() : show(); }
-  function prev() { token++; stopAudio(); at = Math.max(0, at - 1); waitingMe = false; playing ? say() : show(); }
+  function play() { if (!turns[at]) { at = 0; seeked = false; } if (!seeked) seekCues(); else CP.resume(); playing = true; startedAt = startedAt || Date.now(); setPlayIcon(); say(); }
+  function pause() { playing = false; token++; stopAudio(); CP.pause(); stopClock(); sceneKey = null; waitingMe = false; setPlayIcon(); show(); if (Object.keys(elapsed).length) { finish(); } }
+  function next() { token++; stopAudio(); at = Math.min(turns.length, at + 1); waitingMe = false; seekCues(); if (!playing) CP.pause(); playing ? say() : show(); }
+  function prev() { token++; stopAudio(); at = Math.max(0, at - 1); waitingMe = false; seekCues(); if (!playing) CP.pause(); playing ? say() : show(); }
   let kept = null;
   function finish() {
     playing = false; setPlayIcon(); stopClock();
@@ -179,7 +202,7 @@ export async function openTableRead(ctx) {
     }
     show(); fill(times, ...timesList());
   }
-  function close() { pause(); if (Object.keys(elapsed).length) finish(); clearInterval(clk); removeEventListener('keydown', key, true); bar.remove(); document.body.classList.remove('is-reading'); }
+  function close() { pause(); CP.close(); if (Object.keys(elapsed).length) finish(); clearInterval(clk); removeEventListener('keydown', key, true); bar.remove(); document.body.classList.remove('is-reading'); }
   const key = e => {
     if (e.target.closest('input, textarea, select, .cm-content, dialog')) { if (!(e.target.closest('.cm-content') && e.key === ' ' && waitingMe)) return; }
     if (e.key === ' ' && (waitingMe || e.target === document.body || bar.contains(e.target))) { e.preventDefault(); if (waitingMe) { at++; waitingMe = false; say(); } else (playing ? pause() : play()); }

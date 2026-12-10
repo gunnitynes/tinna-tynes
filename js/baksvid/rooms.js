@@ -6,12 +6,12 @@
               links, notes and colours; each picture's colours are read and the board's own palette
               is drawn from all of them.
    Dagbók     the process diary, one page a day, per work (or for nothing in particular). */
-import { $, $$, h, fill, when, dialog, grow, today, dayName, dateLong, L, EN, LANG } from './ui.js?v=20261210e';
-import { items, media, uid } from './store.js?v=20261210e';
-import * as M from './media.js?v=20261210e';
-import { drawQuestion, transcribe, hasKey, pictureQuestions } from './ask.js?v=20261210e';
+import { $, $$, h, fill, when, dialog, grow, today, dayName, dateLong, L, EN, LANG } from './ui.js?v=20261210g';
+import { items, media, uid } from './store.js?v=20261210g';
+import * as M from './media.js?v=20261210g';
+import { drawQuestion, transcribe, hasKey, pictureQuestions } from './ask.js?v=20261210g';
 
-export const ROOMS = EN ? { handrit: 'Script', hugmyndir: 'Ideas', utlit: 'Looks', dagbok: 'Diary', umsoknir: 'Submissions' } : { handrit: 'Handrit', hugmyndir: 'Hugmyndir', utlit: 'Útlit', dagbok: 'Dagbók', umsoknir: 'Umsóknir' };
+export const ROOMS = EN ? { handrit: 'Script', hugmyndir: 'Ideas', utlit: 'Looks', hljod: 'Sounds', dagbok: 'Diary', umsoknir: 'Submissions' } : { handrit: 'Handrit', hugmyndir: 'Hugmyndir', utlit: 'Útlit', hljod: 'Hljóð', dagbok: 'Dagbók', umsoknir: 'Umsóknir' };
 // what a board is about is kept in Icelandic (so it is the same on every computer) and shown in her language
 const KINDS = ['Leikmynd', 'Búningar', 'Ljós', 'Hljóð', 'Leikmunir', 'Annað'];
 const KL = k => EN ? ({ Leikmynd: 'Set', Búningar: 'Costumes', Ljós: 'Light', Hljóð: 'Sound', Leikmunir: 'Props', Annað: 'Other' })[k] || k : k;
@@ -139,7 +139,7 @@ export function createRooms(ctx) {
       pics, audio, t,
       it.audio && !(it.text || '').trim() && hasKey() ? h('button', { class: 'bs-link', type: 'button', onclick: async e => {
         e.target.textContent = L('Skrifa upp…', 'Writing out…');
-        try { const m = await import('./store.js?v=20261210e').then(s => s.media.get(it.audio)); it.text = await transcribe(m.blob); t.value = it.text; t.dispatchEvent(new Event('input')); put(it); }
+        try { const m = await import('./store.js?v=20261210g').then(s => s.media.get(it.audio)); it.text = await transcribe(m.blob); t.value = it.text; t.dispatchEvent(new Event('input')); put(it); }
         catch (err) { alert(err.message); } e.target.remove();
       } }, L('Skrifa upptökuna upp', 'Write out the recording')) : null,
       h('footer', {},
@@ -339,7 +339,7 @@ export function createRooms(ctx) {
         h('button', { class: 'bs-link is-bad', type: 'button', onclick: () => destroy(b, renderRoom) }, L('Eyða alveg', 'Delete forever')))));
   }
   function renderSide() {
-    const box = $('#bsRoomSide'); if (!box || room === 'handrit') return;
+    const box = $('#bsRoomSide'); if (!box || room === 'handrit' || room === 'hljod') return;
     const f = (key, label, n) => h('button', { class: 'bs-filter' + (S.f === key ? ' is-on' : ''), type: 'button', onclick: () => { S.f = key; renderIdeas(); renderSide(); } }, h('span', {}, label), n != null ? h('small', { class: 'mono' }, String(n)) : null);
     if (room === 'hugmyndir') {
       const all = IT.filter(i => i.kind === 'idea');
@@ -485,6 +485,7 @@ export function createRooms(ctx) {
   }
 
   function renderRoom() {
+    if (room === 'hljod') return ctx.sounds.show();
     renderSide();
     if (room === 'umsoknir') renderSubs();
     if (room === 'hugmyndir') {
@@ -499,11 +500,12 @@ export function createRooms(ctx) {
     get room() { return room; },
     async show(r) {
       flush();
+      if (room === 'hljod' && r !== 'hljod') ctx.sounds.hide();
       room = r;
       if (r !== 'handrit') { await load(); renderRoom(); }
     },
     /** something came from Drive */
-    async reload() { await load(); if (room !== 'handrit' && !document.activeElement?.matches('textarea, input')) renderRoom(); else renderSide(); },
+    async reload() { if (room === 'hljod') return ctx.sounds.reload(); await load(); if (room !== 'handrit' && !document.activeElement?.matches('textarea, input')) renderRoom(); else renderSide(); },
     /** a few lines added to today's page in a work's diary (a new page if there is none yet) */
     async appendDiary(text, work) {
       await load();

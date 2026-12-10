@@ -7,8 +7,8 @@
                 (names, ages, time, who knows what) — and only points.
    Gemini runs with her own key from Google AI Studio, kept only in this browser. The answers that
    must be questions come back as a list the page checks: anything that is not a question is dropped. */
-import { $, h, fill, grow, L, EN, LANG } from './ui.js?v=20261210e';
-import * as F from './fountain.js?v=20261210e';
+import { $, h, fill, grow, L, EN, LANG } from './ui.js?v=20261210g';
+import * as F from './fountain.js?v=20261210g';
 
 const DECK_EN = {
   'The character': [
@@ -236,6 +236,12 @@ export async function dayQuestion({ play, today, scene }) {
     contents: [{ role: 'user', parts: [{ text: EN ? `The play: ${play}\n\n${today ? 'What the author wrote or changed today:\n' + today.slice(0, 40000) : 'The scene she was working in:\n' + (scene || '').slice(0, 30000)}\n\nShe is stopping for the day. Ask her ONE question to carry with her until tomorrow: open, about what she wrote, the kind that works on its own in the back of the mind. One sentence. No suggestion, no judgement, no praise. Return a list with that one question.` : `Verkið: ${play}\n\n${today ? 'Það sem höfundurinn skrifaði eða breytti í dag:\n' + today.slice(0, 40000) : 'Atriðið sem hún var að vinna í:\n' + (scene || '').slice(0, 30000)}\n\nHún er að hætta í dag. Spurðu hana EINNAR spurningar til að bera með sér til morguns: opinnar, um það sem hún skrifaði, af því tagi sem vinnur sjálf aftast í huganum. Ein setning. Engin tillaga, enginn dómur, ekkert hrós. Skilaðu lista með þessari einu spurningu.` }] }],
   });
   return onlyQuestions(j.questions)[0] || null;
+}
+
+/** a sound she describes (often in Icelandic) → a few English search words for the sound libraries */
+export async function soundWords(q) {
+  const out = await gemini({ system: 'You turn a description of a sound, in any language (often Icelandic), into 2 to 5 English search keywords for a sound-effects library such as Freesound. Answer with the keywords only, separated by spaces, nothing else.', contents: [{ role: 'user', parts: [{ text: q }] }], temperature: .1 });
+  return out.replace(/["'.,\n]+/g, ' ').trim().split(/\s+/).slice(0, 6).join(' ') || q;
 }
 
 /* ── A first draft of a translation, asked for by her, for her to go over and fix.

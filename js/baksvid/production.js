@@ -1,5 +1,5 @@
 /* Baksviðs — the play as a production: what the people around her need from the script.
-   Sviðið (the stage view), four tabs:
+   Sviðið (the stage view), six tabs (Rými and Æfingar live in spaces.js):
      Búningar     the costume plot: who is on in which scene, in what, where a change is quick
      Leikmunir    every {prop} in the script: where, who handles it, where it is last seen
      Ljós & hljóð every {LX 4: …} / {HLJÓÐ 2: …} cue, numbered, with the words it comes on
@@ -8,8 +8,10 @@
    And the pages for others: an actor's sides, the cue sheet, the props list.
    Everything is read from the script itself; only what she adds (a costume, a note, a drawing) is kept,
    on the script (sc.plot, sc.props, sc.plans). */
-import * as F from './fountain.js?v=20261210e';
-import { h, fill, L, EN, LANG, LOC, dateLong } from './ui.js?v=20261210e';
+import * as F from './fountain.js?v=20261210g';
+import { h, fill, L, EN, LANG, LOC, dateLong } from './ui.js?v=20261210g';
+import { pickSound, bank, srcOf } from './sounds.js?v=20261210g';
+import { renderSpaces, renderRehearsals } from './spaces.js?v=20261210g';
 
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const nameRe = nm => new RegExp('(^|[^\\p{L}])' + reEsc(nm) + '([^\\p{L}]|$)', 'iu');
@@ -56,12 +58,13 @@ export function cueList(lines, types) {
   return all;
 }
 /** the script with every cue numbered in order, per department (point cues 4.5 become whole numbers) */
-export function renumbered(text) {
+export function renumbered(text, moved = {}) {
   const count = {};
   return text.split('\n').map(l => l.replace(F.TAG_RE, (m, x) => {
     const g = F.tagOf(x);
     if (g.kind !== 'cue') return m;
     count[g.dept] = (count[g.dept] || 0) + 1;
+    if (g.num && !(g.dept + g.num in moved)) moved[g.dept + g.num] = g.dept + count[g.dept];   // old number → new (for the sounds and colours on the cues)
     const word = (x.trim().match(/^\S+?(?=[\s\d:.—–-]|$)/u) || [deptWord(g.dept)])[0];
     return `{${word} ${count[g.dept]}${g.note ? ': ' + g.note : ''}}`;
   })).join('\n');
@@ -84,7 +87,7 @@ export function propList(lines, types, names, scenes) {
 /** ctx: { sc(), types(), touch(), goto(line), cast(), boards(): [{id,title,colors}], openBoard(id), replaceAll(text), keepVersion(name) } */
 export function createStage(ctx) {
   let tab = 'plot', scene = 0, sel = null;
-  const TABS = () => [['plot', L('Búningar', 'Costumes')], ['props', L('Leikmunir', 'Props')], ['cues', L('Ljós & hljóð', 'Light & sound')], ['plans', L('Grunnmyndir', 'Ground plans')]];
+  const TABS = () => [['plot', L('Búningar', 'Costumes')], ['props', L('Leikmunir', 'Props')], ['cues', L('Ljós & hljóð', 'Light & sound')], ['plans', L('Grunnmyndir', 'Ground plans')], ['spaces', L('Rými', 'Spaces')], ['reh', L('Æfingar', 'Rehearsals')]];
   function data() {
     const sc = ctx.sc(), lines = sc.text.split('\n'), types = ctx.types();
     const scenes = scenesOf(lines, types), names = namesOf(lines, types, sc);
@@ -95,7 +98,7 @@ export function createStage(ctx) {
     const nav = h('nav', { class: 'bs-tabs' }, ...TABS().map(([k, l]) => h('button', { type: 'button', 'aria-pressed': String(tab === k), onclick: () => render(box, k) }, l)));
     const body = h('div', { class: 'bs-stage__body' });
     fill(box, nav, body);
-    ({ plot, props, cues, plans })[tab](body, data());
+    ({ plot, props, cues, plans, spaces, reh })[tab](body, data());
   }
 
   /* ── Búningar ── */
@@ -163,20 +166,66 @@ export function createStage(ctx) {
         all.length ? h('span', { class: 'bs-row' },
           h('button', { class: 'bs-btn', type: 'button', onclick: () => {
             if (!confirm(L('Númera öll merki upp á nýtt, í röð, fyrir hverja deild? Handritið eins og það er núna verður geymt sem útgáfa fyrst.', 'Renumber every cue in order, per department? The script as it is now is saved as a version first.'))) return;
-            ctx.keepVersion(L('Áður en merkin voru endurnúmeruð', 'Before the cues were renumbered')).then(() => ctx.replaceAll(renumbered(sc.text)));
+            ctx.keepVersion(L('Áður en merkin voru endurnúmeruð', 'Before the cues were renumbered')).then(() => { const moved = {}; const t = renumbered(sc.text, moved); if (sc.cuefx) { const fx = {}; for (const [k, v] of Object.entries(sc.cuefx)) if (moved[k]) fx[moved[k]] = v; sc.cuefx = fx; } ctx.replaceAll(t); });
           } }, L('Endurnúmera', 'Renumber')),
           h('button', { class: 'bs-btn', type: 'button', onclick: () => printDoc('cues', { dept }) }, L('Prenta merkjalista', 'Print cue sheet'))) : null),
       all.length ? h('div', { class: 'bs-chips' }, chip('', L('Öll', 'All')), ...['LX', 'SQ', 'AV'].filter(d => all.some(c => c.dept === d)).map(d => chip(d, DEPTS[d]()))) : null,
       warn ? h('p', { class: 'bs-warn' }, L(`${warn} merki þarf að skoða (merkt rauðu).`, `${warn} cues need a look (marked red).`)) : null,
       list.length ? h('div', { class: 'bs-tablewrap' }, h('table', { class: 'bs-table bs-cues' },
-        h('thead', {}, h('tr', {}, ...[L('Merki', 'Cue'), L('Bls', 'Pg'), L('Atriði', 'Scene'), L('Kemur á', 'Comes on'), L('Hvað gerist', 'What happens')].map(x => h('th', {}, x)))),
+        h('thead', {}, h('tr', {}, ...[L('Merki', 'Cue'), L('Bls', 'Pg'), L('Atriði', 'Scene'), L('Kemur á', 'Comes on'), L('Hvað gerist', 'What happens'), L('Í samlestri', 'In the table read')].map(x => h('th', {}, x)))),
         h('tbody', {}, ...list.map(c => { const si = sceneOfLine(scenes, c.line); return h('tr', { class: c.warn.length ? 'is-warn' : '', title: c.warn.join(' · ') },
           h('th', {}, h('button', { class: 'sl-cue sl-cue--' + c.dept, type: 'button', onclick: () => ctx.goto(c.line + 1) }, deptWord(c.dept) + ' ' + (c.num || '?'))),
           h('td', { class: 'mono' }, String(pageOf(c.line))),
           h('td', {}, si >= 0 ? (si + 1) + ' · ' + (scenes[si].title || '') : '—'),
           h('td', { class: 'bs-on' }, c.on ? [h('b', {}, c.on.who || ''), ' ', (c.on.after ? L('eftir: ', 'after: ') : '') + '„…' + c.on.words + '“'] : L('í byrjun atriðis', 'top of the scene')),
-          h('td', {}, c.note || h('span', { class: 'bs-dimtxt' }, c.text.slice(0, 70)), c.warn.length ? h('small', { class: 'bs-warntxt' }, ' ' + c.warn.join(' · ')) : null)); })))) : h('p', { class: 'bs-empty' }, L('Engin merki enn.', 'No cues yet.')));
+          h('td', {}, c.note || h('span', { class: 'bs-dimtxt' }, c.text.slice(0, 70)), c.warn.length ? h('small', { class: 'bs-warntxt' }, ' ' + c.warn.join(' · ')) : null),
+          h('td', { class: 'bs-fx' }, fxCell(sc, c, () => render(box.parentNode)))); })))) : h('p', { class: 'bs-empty' }, L('Engin merki enn.', 'No cues yet.')));
   }
+
+  /* what a cue does in the table read: a sound from the bank on a sound cue, a colour on a light cue.
+     Kept on the script by cue number: sc.cuefx['SQ2'] = { sound, vol, loop, fade, stop } · sc.cuefx['LX4'] = { color, level, fade } */
+  function fxCell(sc, c, redraw) {
+    if (!c.num || c.dept === 'AV') return h('span', { class: 'bs-dimtxt' }, '—');
+    const key = c.dept + c.num;
+    sc.cuefx = sc.cuefx || {};
+    const f = sc.cuefx[key];
+    const set = (patch) => { sc.cuefx[key] = { ...(sc.cuefx[key] || {}), ...patch }; ctx.touch(); };
+    const clear = () => { delete sc.cuefx[key]; ctx.touch(); redraw(); };
+    if (c.dept === 'LX') {
+      if (!f) return h('button', { class: 'bs-link', type: 'button', title: L('Liturinn sem síðan fær í samlestrinum þegar merkið kemur', 'The colour the page takes in the table read when the cue comes'), onclick: () => { set({ color: '#ffffff', level: 1, fade: 2 }); redraw(); } }, L('+ litur', '+ colour'));
+      const lv = h('span', { class: 'mono' }, Math.round((f.level ?? 1) * 100) + '%');
+      return h('span', { class: 'bs-fx__row' },
+        h('input', { type: 'color', value: f.color || '#ffffff', title: L('Litur ljóssins', 'The colour of the light'), oninput: e => set({ color: e.target.value }) }),
+        h('input', { type: 'range', min: 0, max: 1, step: .05, value: f.level ?? 1, title: L('Birta (0 = myrkur)', 'Brightness (0 = dark)'), oninput: e => { set({ level: +e.target.value }); lv.textContent = Math.round(e.target.value * 100) + '%'; } }), lv,
+        h('button', { class: 'bs-link', type: 'button', title: L('Myrkur', 'Blackout'), onclick: () => { set({ level: 0 }); redraw(); } }, L('myrkur', 'black')),
+        h('button', { class: 'bs-x', type: 'button', 'aria-label': L('Taka af', 'Take off'), onclick: clear }, '✕'));
+    }
+    // sound
+    const name = h('span', { class: 'bs-fx__name' }, f && f.sound ? '…' : '');
+    if (f && f.sound) bank().then(all => { const it = all.find(x => x.id === f.sound); name.textContent = it ? it.title : L('(horfið úr bankanum)', '(gone from the bank)'); });
+    const choose = async () => { const id = await pickSound(f && f.sound); if (id === undefined) return; if (id === null) { if (f) { delete f.sound; if (!f.stop) delete sc.cuefx[key]; ctx.touch(); } } else set({ sound: id, vol: (f && f.vol) ?? .8 }); redraw(); };
+    const chk = (k, label, title) => h('label', { class: 'bs-fx__chk', title }, h('input', { type: 'checkbox', checked: !!(f && f[k]) || null, onchange: e => { set({ [k]: e.target.checked }); } }), h('span', {}, label));
+    if (!f) return h('span', { class: 'bs-fx__row' },
+      h('button', { class: 'bs-link', type: 'button', onclick: choose }, L('+ hljóð', '+ sound')),
+      h('button', { class: 'bs-link', type: 'button', title: L('Merkið þaggar það sem hljómar (án nýs hljóðs)', 'The cue silences what is playing (no new sound)'), onclick: () => { set({ stop: true, fade: 2 }); redraw(); } }, L('þögn', 'silence')));
+    return h('span', { class: 'bs-fx__col' },
+      h('span', { class: 'bs-fx__row' },
+        f.sound ? h('button', { class: 'bs-snd__play', type: 'button', 'aria-label': L('Hlusta', 'Listen'), onclick: async e => { const it = (await bank()).find(x => x.id === f.sound); if (!it) return; const a = new Audio(await srcOf(it)); a.volume = f.vol ?? .8; a.play(); e.currentTarget.onclick = () => a.pause(); } }, '▶') : null,
+        h('button', { class: 'bs-link', type: 'button', onclick: choose }, f.sound ? name : L('+ hljóð', '+ sound')),
+        h('button', { class: 'bs-x', type: 'button', 'aria-label': L('Taka af', 'Take off'), onclick: clear }, '✕')),
+      h('span', { class: 'bs-fx__row' },
+        f.sound ? h('input', { type: 'range', min: 0, max: 1, step: .05, value: f.vol ?? .8, title: L('Styrkur', 'Volume'), oninput: e => set({ vol: +e.target.value }) }) : null,
+        f.sound ? chk('loop', L('endurtekið', 'loop'), L('Hljóðið hljómar þar til annað merki þaggar það', 'The sound plays until another cue silences it')) : null,
+        chk('stop', L('þaggar fyrri', 'silences earlier'), L('Það sem hljómar fyrir dofnar út þegar merkið kemur', 'What is already playing fades out when the cue comes')),
+        h('label', { class: 'bs-fx__chk', title: L('Sekúndur sem hljóðið er að koma inn (og fyrri að fara)', 'Seconds the sound takes to come in (and the earlier one to go)') }, h('input', { type: 'number', min: 0, max: 20, step: .5, value: f.fade || 0, onchange: e => set({ fade: +e.target.value }) }), h('span', {}, 's'))));
+  }
+
+  /* ── Rými and Æfingar (spaces.js) ── */
+  const S2 = { sel: null };
+  const sub = () => ({ touch: ctx.touch, goto: ctx.goto, print: (html, title) => ctx.print('html', { html, title }) });
+  const withPresence = d => ({ ...d, presence: presence(d.lines, d.types, d.names, d.scenes) });
+  function spaces(box, d) { renderSpaces(box, sub(), withPresence(d), S2); }
+  function reh(box, d) { renderRehearsals(box, sub(), withPresence(d), S2); }
 
   /* ── Grunnmyndir ── */
   function plans(box, { sc, scenes, names }) {

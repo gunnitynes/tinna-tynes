@@ -4,21 +4,22 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261210e';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261210e';
-import { createEditor, LABEL } from './editor.js?v=20261210e';
-import * as realDrive from './drive.js?v=20261210e';
+import * as F from './fountain.js?v=20261210g';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261210g';
+import { createEditor, LABEL } from './editor.js?v=20261210g';
+import * as realDrive from './drive.js?v=20261210g';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261210e';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong } from './ui.js?v=20261210e';
-import { items, media } from './store.js?v=20261210e';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261210e';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261210e';
-import { renderTranslation } from './translation.js?v=20261210e';
-import { openTableRead } from './tableread.js?v=20261210e';
-import { gate, locked, lockAgain } from './gate.js?v=20261210e';
-import { createStage, renderMap, sidesHTML, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS } from './production.js?v=20261210e';
+import { createSync } from './sync.js?v=20261210g';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong } from './ui.js?v=20261210g';
+import { items, media } from './store.js?v=20261210g';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261210g';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261210g';
+import { renderTranslation } from './translation.js?v=20261210g';
+import { openTableRead } from './tableread.js?v=20261210g';
+import { gate, locked, lockAgain } from './gate.js?v=20261210g';
+import { createSoundRoom } from './sounds.js?v=20261210g';
+import { createStage, renderMap, sidesHTML, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS } from './production.js?v=20261210g';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : (Math.round(p * 10) / 10).toLocaleString(LOC) + L(' bls', ' pp');
@@ -444,6 +445,7 @@ function printScript({ onlyChanged = false, cues = false } = {}) {
 }
 function printDoc(kind, o = {}) {
   const t = ED.types();
+  if (kind === 'html') return printHTML(o.html, (SC.title ? SC.title + ' — ' : '') + o.title);
   if (kind === 'cues') return printHTML(cueSheetHTML(SC, t, o.dept), SC.title + L(' — merkjalisti', ' — cue sheet'));
   if (kind === 'props') return printHTML(propsHTML(SC, t), SC.title + L(' — leikmunir', ' — props'));
   if (kind === 'plot') return printHTML(plotHTML(SC, t), SC.title + L(' — búningar', ' — costumes'));
@@ -675,7 +677,13 @@ function setupDrive() {
 }
 
 /* ── the rooms ── */
-let ROOMSX = null, ASK = null;
+let ROOMSX = null, ASK = null, SOUNDS = null;
+/** which cues use a sound from the bank, in every work: ['HLJÓÐ 2', 'HLJÓÐ 5 · Annað verk'] */
+const cueName = k => { const m = /^(LX|SQ|AV)(.*)$/.exec(k) || []; return ({ LX: L('LJÓS', 'LX'), SQ: L('HLJÓÐ', 'SQ'), AV: L('MYND', 'AV') }[m[1]] || k) + ' ' + (m[2] || ''); };
+function soundUsage(id) {
+  const works = ALL.filter(s => !s.trashed).map(s => s.id === SC?.id ? SC : s);
+  return works.flatMap(s => Object.entries(s.cuefx || {}).filter(([, f]) => f && f.sound === id).map(([k]) => cueName(k) + (s.id !== SC?.id ? ' · ' + (s.title || L('Án titils', 'Untitled')) : '')));
+}
 function setRoom(r) {
   if (!ROOMS[r]) r = 'handrit';
   if (r !== 'handrit') save();
@@ -757,7 +765,16 @@ async function boot() {
     if (e.key === '?' && !e.target.closest('input, textarea, .cm-content, dialog')) helpDlg();
   });
 
+  SOUNDS = createSoundRoom({
+    works: () => ALL.filter(s => !s.trashed).map(s => ({ id: s.id, title: s.id === SC?.id ? SC.title : s.title })),
+    current: () => SC && SC.id,
+    changed: () => changed(),
+    usage: soundUsage,
+    print: (html, title) => printHTML(html, (SC.title ? SC.title + ' — ' : '') + title),
+    forget: (id, gone) => { if (SYNC) { SYNC.forgetItem(id, gone); changed(500); } },
+  });
   ROOMSX = createRooms({
+    sounds: SOUNDS,
     works: () => ALL.filter(s => !s.trashed).map(s => ({ id: s.id, title: s.id === SC?.id ? SC.title : s.title })),
     current: () => SC && SC.id,
     changed: () => { changed(); if (ROOMSX && ROOMSX.room === 'umsoknir') ROOMSX.dueSoon().then(d => { const b = $('.bs-rooms [data-room="umsoknir"]'); b.dataset.due = d.length ? String(d.length) : ''; }); },
