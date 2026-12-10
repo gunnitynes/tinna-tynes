@@ -1045,3 +1045,5 @@ body.is-darkpaper .sl-snd.is-end { color: #fecaca; border-color: #f87171; backgr
 .bs-showmenu__sw.sl-cue--SQ { background: #86efac; } .bs-showmenu__sw.sl-cue--LX { background: #93c5fd; } .bs-showmenu__sw.sl-cue--AV { background: #d8b4fe; }
 .bs-map__lane--snd .bs-map__tick { z-index: 1; }
 .sl-cue--a { padding-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; } .sl-cue--z { padding-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.bs-pairs li small { color: var(--dim); margin-left: 2px; }
+body:not([data-view="script"]) .bs-show { visibility: hidden; }

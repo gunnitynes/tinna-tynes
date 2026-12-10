@@ -8,10 +8,10 @@
    Æfingar   rehearsals: who plays whom, the days and who is free, and which scenes can be rehearsed on each day
              (everyone in them is free). A call sheet per day, with the time each person is needed.
              Kept on the script: sc.reh = { cast:{NAME:'actor'}, factor, days:[{id,date,from,to,place,note,free:{person:'n'|'m'},scenes:[key]}] } */
-import * as F from './fountain.js?v=20261210z';
-import { h, fill, L, EN, dateLong, help } from './ui.js?v=20261210z';
-import { uid } from './store.js?v=20261210z';
-import { renderNotes } from './notes.js?v=20261210z';
+import * as F from './fountain.js?v=20261210zb';
+import { h, fill, L, EN, dateLong, help } from './ui.js?v=20261210zb';
+import { uid } from './store.js?v=20261210zb';
+import { renderNotes } from './notes.js?v=20261210zb';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const COLORS = ['#ff5a36', '#5aa9ff', '#f2c46b', '#9be3a8', '#c98bff', '#ff8fc4', '#61d6d0', '#e8e2d6'];
