@@ -4,24 +4,24 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261210u';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261210u';
-import { createEditor, LABEL } from './editor.js?v=20261210u';
-import * as realDrive from './drive.js?v=20261210u';
+import * as F from './fountain.js?v=20261210v';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261210v';
+import { createEditor, LABEL } from './editor.js?v=20261210v';
+import * as realDrive from './drive.js?v=20261210v';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261210u';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help } from './ui.js?v=20261210u';
-import { items, media } from './store.js?v=20261210u';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261210u';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261210u';
-import { renderTranslation } from './translation.js?v=20261210u';
-import { openTableRead } from './tableread.js?v=20261210u';
-import { gate, locked, lockAgain } from './gate.js?v=20261210u';
-import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261210u';
-import { createBoard } from './board.js?v=20261210u';
-import { programmeDlg, packageDlg } from './pages.js?v=20261210u';
-import { createStage, renderMap, sidesHTML, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS } from './production.js?v=20261210u';
+import { createSync } from './sync.js?v=20261210v';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help } from './ui.js?v=20261210v';
+import { items, media } from './store.js?v=20261210v';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261210v';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261210v';
+import { renderTranslation } from './translation.js?v=20261210v';
+import { openTableRead } from './tableread.js?v=20261210v';
+import { gate, locked, lockAgain } from './gate.js?v=20261210v';
+import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261210v';
+import { createBoard } from './board.js?v=20261210v';
+import { programmeDlg, packageDlg } from './pages.js?v=20261210v';
+import { createStage, renderMap, sidesHTML, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS } from './production.js?v=20261210v';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : (Math.round(p * 10) / 10).toLocaleString(LOC) + L(' bls', ' pp');

@@ -4,9 +4,9 @@
    Afterwards each actor gets a sheet with only their own notes, by the line, and a note on a line that
    also had a note on an earlier day is marked ↻, so it shows when the same thing keeps coming back.
    Kept on the script: sc.reh.notes = [{ id, day, line, snip, who:[NAME | '*'], text, done, at }] */
-import * as F from './fountain.js?v=20261210u';
-import { h, fill, L, LANG, dateLong, grow, help } from './ui.js?v=20261210u';
-import { uid } from './store.js?v=20261210u';
+import * as F from './fountain.js?v=20261210v';
+import { h, fill, L, LANG, dateLong, grow, help } from './ui.js?v=20261210v';
+import { uid } from './store.js?v=20261210v';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

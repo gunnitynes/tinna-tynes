@@ -8,10 +8,10 @@
    And the pages for others: an actor's sides, the cue sheet, the props list.
    Everything is read from the script itself; only what she adds (a costume, a note, a drawing) is kept,
    on the script (sc.plot, sc.props, sc.plans). */
-import * as F from './fountain.js?v=20261210u';
-import { h, fill, L, EN, LANG, LOC, dateLong, help } from './ui.js?v=20261210u';
-import { pickSound, bank, srcOf } from './sounds.js?v=20261210u';
-import { renderSpaces, renderRehearsals } from './spaces.js?v=20261210u';
+import * as F from './fountain.js?v=20261210v';
+import { h, fill, L, EN, LANG, LOC, dateLong, help } from './ui.js?v=20261210v';
+import { pickSound, bank, srcOf } from './sounds.js?v=20261210v';
+import { renderSpaces, renderRehearsals } from './spaces.js?v=20261210v';
 
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const nameRe = nm => new RegExp('(^|[^\\p{L}])' + reEsc(nm) + '([^\\p{L}]|$)', 'iu');
@@ -386,7 +386,7 @@ export function renderMap(box, ctx) {
   const actOf = i => acts.filter(a => a.line < scenes[i].line).length - 1;
   const actRow = acts.length ? h('div', { class: 'bs-map__row bs-map__acts' }, h('span', { class: 'bs-map__lab' }),
     h('div', { class: 'bs-map__cells' }, ...acts.map((a, k) => { const idx = scenes.map((_, i) => i).filter(i => actOf(i) === k); const w = idx.reduce((s, i) => s + Math.max(m[i].minutes, .4), 0); return w ? h('div', { class: 'bs-map__act', style: `flex:${w} 1 0` }, a.title) : null; }))) : null;
-  const strip = h('div', { class: 'bs-map__row' }, h('span', { class: 'bs-map__lab mono bs-h-help' }, L('Atriði', 'Scenes'), help(L(`Allt kvöldið í einni línu: ${total < 1 ? 'innan við mínúta' : 'um ' + Math.round(total) + ' mínútur'}. Breidd atriðis = lengd þess. Litur: blátt er tal, hlýtt er það sem gerist án orða. Undir: tíminn í samlestri (appelsínugult = hægara en áætlað, blátt = hraðara), ljósa- og hljóðmerkin, og hvenær hljóð hljómar (rákótt = ekkert hljóð). Í línum persónanna: fyllt = talar, strikað = nefnd í sviðslýsingu.`, `The whole evening in one line: ${total < 1 ? 'under a minute' : 'about ' + Math.round(total) + ' minutes'}. A scene's width = its length. Colour: blue is talk, warm is what happens without words. Below: the table-read time (orange = slower than estimated, blue = faster), the light and sound cues, and when a sound is heard (hatched = no sound). In the character rows: filled = speaks, striped = named in a direction.`))),
+  const strip = h('div', { class: 'bs-map__row' }, h('span', { class: 'bs-map__lab mono bs-h-help' }, L('Atriði', 'Scenes'), help(L(`Allt kvöldið í einni línu: ${total < 1 ? 'innan við mínúta' : 'um ' + Math.round(total) + ' mínútur'}. Breidd atriðis = lengd þess. Litur: blátt er tal, hlýtt er það sem gerist án orða. Undir: tíminn í samlestri (appelsínugult = hægara en áætlað, blátt = hraðara), ljósamerkin, og hljóðin: merkið og hve lengi það hljómar (rákótt = ekkert hljóð). Í línum persónanna: fyllt = talar, strikað = nefnd í sviðslýsingu.`, `The whole evening in one line: ${total < 1 ? 'under a minute' : 'about ' + Math.round(total) + ' minutes'}. A scene's width = its length. Colour: blue is talk, warm is what happens without words. Below: the table-read time (orange = slower than estimated, blue = faster), the light cues, and the sounds: the cue and how long it is heard (hatched = no sound). In the character rows: filled = speaks, striped = named in a direction.`))),
     h('div', { class: 'bs-map__cells' }, ...scenes.map((p, i) => h('button', { type: 'button', class: 'bs-map__scene', style: `${flex(i)};--talk:${talk(m[i]).toFixed(2)}`, title: `${i + 1}. ${p.title} — ~${mins(m[i].minutes)} ${L('mín', 'min')}, ${Math.round(talk(m[i]) * 100)}% ${L('tal', 'talk')}`, onclick: () => ctx.goto(p.line + 1) }, h('span', { class: 'mono' }, String(i + 1))))));
   // where in its scene a line falls, 0..100
   const sceneOf = line => scenes.findIndex(p => line >= p.line && line < p.end);
@@ -397,7 +397,7 @@ export function renderMap(box, ctx) {
   const lane = (dept, label) => h('div', { class: 'bs-map__row' }, h('span', { class: 'bs-map__lab mono' }, label),
     h('div', { class: 'bs-map__cells' }, ...scenes.map((p, i) => h('div', { class: 'bs-map__lane', style: flex(i) }, ...tags.filter(t => t.dept === dept && sceneOf(t.line) === i).map(t => tick(t, i))))));
   // how long each sound is heard: to its ■ end, or the end of its scene (further if it carries over), or its own length
-  const sndLane = h('div', { class: 'bs-map__row' }, h('span', { class: 'bs-map__lab mono' }, L('Hljómar', 'Playing')), h('div', { class: 'bs-map__cells' }));
+  const sndLane = h('div', { class: 'bs-map__row' }, h('span', { class: 'bs-map__lab mono' }, L('Hljóð', 'Sound')), h('div', { class: 'bs-map__cells' }));
   function drawSound(secs = {}) {
     const spans = scenes.map(() => []);
     tags.filter(t => t.dept === 'SQ' && !t.end && fx['SQ' + t.num] && fx['SQ' + t.num].sound).forEach(t => {
@@ -415,7 +415,9 @@ export function renderMap(box, ctx) {
       scenes.forEach((p, i) => { if (p.end <= t.line || p.line >= line) return; spans[i].push({ a: i === i0 ? at(i, t.line) : 0, z: line >= p.end ? 100 : at(i, line), name: t.note || ('SQ' + t.num), dip: f.dip != null && f.dip < 1 }); });
     });
     fill(sndLane.lastChild, ...scenes.map((p, i) => h('div', { class: 'bs-map__lane bs-map__lane--snd' + (spans[i].length ? '' : ' is-quiet'), style: flex(i), title: spans[i].length ? '' : L('Ekkert hljóð í þessu atriði', 'No sound in this scene') },
-      ...spans[i].map((s, k) => h('i', { class: 'bs-map__span', style: `left:${s.a.toFixed(1)}%;width:${Math.max(1.5, s.z - s.a).toFixed(1)}%;top:${(k % 3) * 5 + 2}px`, title: s.name })))));
+      ...spans[i].map((s, k) => h('i', { class: 'bs-map__span', style: `left:${s.a.toFixed(1)}%;width:${Math.max(1.5, s.z - s.a).toFixed(1)}%;top:${(k % 3) * 5 + 2}px`, title: s.name })),
+      // the cues themselves, on top of how long each sound is heard
+      ...tags.filter(t => t.dept === 'SQ' && sceneOf(t.line) === i).map(t => tick(t, i)))));
   }
   drawSound();
   bank().then(all => drawSound(Object.fromEntries(all.filter(x => x.secs).map(x => [x.id, x.secs]))));
@@ -435,7 +437,7 @@ export function renderMap(box, ctx) {
     read ? h('div', { class: 'bs-row bs-map__mode' }, h('span', { class: 'bs-dimtxt' }, L('Breidd atriðis:', 'Scene width:')),
       ...[[false, L('áætluð lengd', 'estimated length')], [true, L('tími í samlestri ', 'table-read time ') + dateLong(new Date(read.at))]].map(([v, l]) =>
         h('button', { class: 'bs-chip' + (useTimed === v ? ' is-on' : ''), type: 'button', onclick: () => { ctx.state = ctx.state || {}; ctx.state.timed = v; renderMap(box, ctx); } }, l))) : null,
-    h('div', { class: 'bs-map__grid' }, actRow, strip, pace, lane('LX', L('Ljós', 'Light')), lane('SQ', L('Hljóðmerki', 'Sound cues')), sndLane, ...rows),
+    h('div', { class: 'bs-map__grid' }, actRow, strip, pace, lane('LX', L('Ljós', 'Light')), sndLane, ...rows),
     h('div', { class: 'bs-map__facts' },
       h('section', {}, h('h3', { class: 'mono' }, L('Tími á sviðinu', 'Time on stage')),
         h('ol', {}, ...share.map(x => h('li', {}, h('b', {}, x.nm), h('span', { class: 'bs-map__bar' }, h('i', { style: `width:${Math.round(x.min / total * 100)}%` })), h('small', { class: 'mono' }, Math.round(x.min / total * 100) + '%'))))),
