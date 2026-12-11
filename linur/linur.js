@@ -1,10 +1,9 @@
 /* Línur — an actor practises their lines from a link Tinna sends out of Baksviðs.
    The scenes are in the link itself, after the # (deflate, base64url): that part is never sent to any
-   server, so the play is only in the link and on this phone. What the actor marks as known stays on
-   this phone (localStorage), keyed by the words of each line, so a newer link keeps what still matches.
-   Three ways in: Lesa (the scene, their lines marked, can be hidden), Æfa (the cue, then their line
-   hidden — a hint, a word at a time, or all of it — "Kunni" or "Aftur"), Hlusta (the phone reads the
-   others' lines aloud and stops at theirs). */
+   server, so the play is only in the link and on this device. What the actor marks as known stays on
+   this device (localStorage), keyed by the words of each line, so a newer link keeps what still matches.
+   Two ways in: Lesa (the scene, their lines marked, can be hidden) and Æfa (the cue, then their line
+   hidden — a hint, a word at a time, or all of it — "Kunni" or "Aftur"). */
 
 /* ── small helpers ── */
 const h = (tag, a = {}, ...kids) => {
@@ -40,15 +39,14 @@ const W = {
   is: {
     brand: 'Línur', role: 'Hlutverk', version: 'Útgáfa frá', known: (a, b) => `${a} af ${b} ${b % 10 === 1 && b % 100 !== 11 ? 'línu' : 'línum'} kunnar`,
     lines: n => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'lína' : 'línur'}`, knownShort: n => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'kunn' : 'kunnar'}`, practiseAll: 'Æfa allt', practiseLeft: 'Æfa það sem vantar', scenes: 'Atriðin',
-    read: 'Lesa', drill: 'Æfa', listen: 'Hlusta', back: 'Atriðin', you: 'Þú', hideMine: 'Fela mínar línur', tapShow: 'Ýttu til að sjá',
+    read: 'Lesa', drill: 'Æfa', back: 'Atriðin', you: 'Þú', hideMine: 'Fela mínar línur', tapShow: 'Ýttu til að sjá',
     hint: 'Vísbending', more: 'Eitt orð í viðbót', show: 'Sýna', again: 'Aftur', had: 'Kunni', onlyLeft: 'Bara það sem ég kann ekki',
     lineOf: (a, b) => `Lína ${a} af ${b}`, cue: 'Stikkorð', start: 'Byrjun atriðisins', yourLine: 'Þín lína', done: 'Búið!',
     score: (a, b) => `Þú kunnir ${a} af ${b}.`, allKnown: 'Þú kannt allar línurnar hér. Vel gert.', againLeft: 'Aftur, bara það sem vantaði', againAll: 'Aftur, allt',
-    next: 'Næsta atriði', toList: 'Yfirlit', play: 'Byrja', pause: 'Hlé', go: 'Áfram', listenNote: 'Síminn les hinar línurnar upphátt og stoppar við þínar. Segðu þína línu og ýttu á Áfram.',
-    noVoice: 'Engin rödd á þessu máli í tækinu: önnur rödd les.', noSpeech: 'Þetta tæki getur ekki lesið upphátt.',
+    next: 'Næsta atriði', toList: 'Yfirlit',
     forget: 'Byrja upp á nýtt (gleyma því sem ég kann)', forgetQ: 'Gleyma því sem þú hefur merkt sem kunnugt í þessu verki?',
-    remove: 'Taka verkið af þessum síma', removeQ: 'Taka þetta verk af þessum síma? Þú getur opnað hlekkinn aftur seinna.',
-    homeTip: 'Til að finna síðuna aftur: bættu henni á heimaskjáinn (Deila → Á heimaskjá).', private: 'Textinn er bara í hlekknum og á þessum síma.',
+    remove: 'Taka verkið úr þessu tæki', removeQ: 'Taka þetta verk úr þessu tæki? Þú getur opnað hlekkinn aftur seinna.',
+    homeTip: 'Geymdu hlekkinn til að finna síðuna aftur; hún man hvar þú varst.', private: 'Textinn er bara í hlekknum og í þessu tæki.',
     empty: 'Opnaðu hlekkinn sem þú fékkst sendan, og línurnar þínar birtast hér.', bad: 'Þessi hlekkur opnast ekki. Hann hefur kannski klippst í sundur: biddu um hann aftur, eða afritaðu hann allan.',
     old: 'Þessi vafri er of gamall fyrir síðuna. Prófaðu nýjustu útgáfu af Safari eða Chrome.', yours: 'Verkin þín',
     keys: 'Bil: vísbending / sýna · Enter: kunni · ←: aftur', months: ['janúar', 'febrúar', 'mars', 'apríl', 'maí', 'júní', 'júlí', 'ágúst', 'september', 'október', 'nóvember', 'desember'],
@@ -56,15 +54,14 @@ const W = {
   en: {
     brand: 'Lines', role: 'Role', version: 'Version of', known: (a, b) => `${a} of ${b} lines known`,
     lines: n => `${n} line${n === 1 ? '' : 's'}`, knownShort: n => `${n} known`, practiseAll: 'Practise all', practiseLeft: 'Practise what is left', scenes: 'Scenes',
-    read: 'Read', drill: 'Practise', listen: 'Listen', back: 'Scenes', you: 'You', hideMine: 'Hide my lines', tapShow: 'Tap to see',
+    read: 'Read', drill: 'Practise', back: 'Scenes', you: 'You', hideMine: 'Hide my lines', tapShow: 'Tap to see',
     hint: 'Hint', more: 'One more word', show: 'Show', again: 'Again', had: 'Got it', onlyLeft: 'Only what I don’t know yet',
     lineOf: (a, b) => `Line ${a} of ${b}`, cue: 'Cue', start: 'Top of the scene', yourLine: 'Your line', done: 'Done!',
     score: (a, b) => `You had ${a} of ${b}.`, allKnown: 'You know every line here. Well done.', againLeft: 'Again, only what was missing', againAll: 'Again, all of it',
-    next: 'Next scene', toList: 'Overview', play: 'Start', pause: 'Pause', go: 'Go on', listenNote: 'The phone reads the other lines aloud and stops at yours. Say your line and press Go on.',
-    noVoice: 'No voice for this language on this device: another voice reads.', noSpeech: 'This device cannot read aloud.',
+    next: 'Next scene', toList: 'Overview',
     forget: 'Start over (forget what I know)', forgetQ: 'Forget what you have marked as known in this play?',
-    remove: 'Remove the play from this phone', removeQ: 'Remove this play from this phone? You can open the link again later.',
-    homeTip: 'To find the page again: add it to your home screen (Share → Add to Home Screen).', private: 'The text is only in the link and on this phone.',
+    remove: 'Remove the play from this device', removeQ: 'Remove this play from this device? You can open the link again later.',
+    homeTip: 'Keep the link to find the page again; it remembers where you were.', private: 'The text is only in the link and on this device.',
     empty: 'Open the link you were sent, and your lines appear here.', bad: 'This link does not open. It may have been cut short: ask for it again, or copy all of it.',
     old: 'This browser is too old for the page. Try the latest Safari or Chrome.', yours: 'Your plays',
     keys: 'Space: hint / show · Enter: got it · ←: again', months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
@@ -97,13 +94,12 @@ function useData(d, packed) {
 /* ── views ── */
 let view = { name: 'home' }, depth = 0;
 function go(v, push = true) {
-  speechStop();
   view = v;
   if (push) { history.pushState({ v }, '', location.href); depth++; } else history.replaceState({ v }, '', location.href);
   render();
   window.scrollTo(0, 0);
 }
-addEventListener('popstate', e => { depth = Math.max(0, depth - 1); speechStop(); view = (e.state && e.state.v) || { name: D ? 'home' : 'empty' }; render(); });
+addEventListener('popstate', e => { depth = Math.max(0, depth - 1); view = (e.state && e.state.v) || { name: D ? 'home' : 'empty' }; render(); });
 
 function render() {
   app.replaceChildren();
@@ -159,20 +155,19 @@ function renderHome() {
 function renderScene() {
   const s = D.s[view.i];
   if (!s) return go({ name: 'home' }, false);
-  const mode = view.mode || 'drill';
+  const mode = view.mode === 'read' ? 'read' : 'drill';
   store.set('linur:mode', mode);
-  const tab = (m, label) => h('button', { class: 'ln-seg__b' + (mode === m ? ' is-on' : ''), type: 'button', 'aria-pressed': String(mode === m), onclick: () => { view = { ...view, mode: m }; history.replaceState({ v: view }, '', location.href); speechStop(); render(); } }, label);
+  const tab = (m, label) => h('button', { class: 'ln-seg__b' + (mode === m ? ' is-on' : ''), type: 'button', 'aria-pressed': String(mode === m), onclick: () => { view = { ...view, mode: m }; history.replaceState({ v: view }, '', location.href); render(); } }, label);
   const n = mine(s).length, k = knownIn(s);
   app.append(
     h('header', { class: 'ln-bar-top' },
       h('button', { class: 'ln-back', type: 'button', onclick: () => depth > 0 ? history.back() : go({ name: 'home' }, false) }, '← ' + t.back),
       h('div', { class: 'ln-st' }, h('span', { class: 'ln-num' }, String(s.n)), h('b', {}, s.h || '—')),
       h('div', { class: 'ln-mini' }, bar(k, n), h('small', {}, `${k}/${n}`)),
-      h('nav', { class: 'ln-seg', 'aria-label': 'Ham' }, tab('read', t.read), tab('drill', t.drill), 'speechSynthesis' in window ? tab('listen', t.listen) : null)));
+      h('nav', { class: 'ln-seg', 'aria-label': 'Ham' }, tab('read', t.read), tab('drill', t.drill))));
   const box = h('section', { class: 'ln-body' });
   app.append(box);
   if (mode === 'read') readView(box, s);
-  else if (mode === 'listen') listenView(box, s);
   else drillView(box, s);
 }
 
@@ -272,58 +267,6 @@ function drillView(box, s) {
       sceneNav());
   }
   step();
-}
-
-/* Hlusta: the others' lines read aloud, a stop at each of theirs */
-let speaking = false;
-function speechStop() { speaking = false; try { speechSynthesis.cancel(); } catch { } }
-function voices() { return new Promise(ok => { const v = speechSynthesis.getVoices(); if (v.length) return ok(v); speechSynthesis.onvoiceschanged = () => ok(speechSynthesis.getVoices()); setTimeout(() => ok(speechSynthesis.getVoices()), 1500); }); }
-function listenView(box, s) {
-  keyHandler = null;
-  if (!('speechSynthesis' in window)) { box.append(h('p', { class: 'ln-note' }, t.noSpeech)); return; }
-  const feed = h('div', { class: 'ln-script ln-feed' }), note = h('p', { class: 'ln-note' }, t.listenNote);
-  const playBtn = h('button', { class: 'ln-btn is-main', type: 'button' }, t.play);
-  const goBtn = h('button', { class: 'ln-btn', type: 'button', disabled: true }, t.go + ' →');
-  box.append(note, h('div', { class: 'ln-actions ln-sticky' }, playBtn, goBtn), feed);
-  let at = 0, wait = null, voice = null, others = {};
-  voices().then(vs => {
-    const lang = D.lang === 'en' ? 'en' : 'is';
-    const pool = vs.filter(v => v.lang.toLowerCase().startsWith(lang));
-    if (!pool.length) note.append(h('br'), h('small', {}, t.noVoice));
-    const use = pool.length ? pool : vs;
-    // a different voice for each of the others, where the phone has more than one
-    [...new Set(s.x.map(x => x[0]).filter(w => w && w !== D.who))].forEach((w, i) => { others[w] = use[i % Math.max(1, use.length)] || null; });
-    voice = use[0] || null;
-  });
-  const say = x => new Promise(done => {
-    const u = new SpeechSynthesisUtterance(x[1]); const v = others[x[0]] || voice;
-    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = D.lang === 'en' ? 'en-GB' : 'is-IS';
-    u.rate = x[0] ? 1 : 1.1; u.onend = u.onerror = done; speechSynthesis.speak(u);
-  });
-  // `at` is the turn now; `drawn` how many turns are on the page (a pause never draws one twice)
-  let drawn = 0, cur = null;
-  async function run() {
-    speaking = true; playBtn.textContent = t.pause;
-    while (speaking && at < s.x.length) {
-      const x = s.x[at];
-      if (drawn <= at) { cur = turnEl(x, { hide: x[0] === D.who }); feed.append(cur); drawn = at + 1; cur.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
-      if (x[0] === D.who) {
-        cur.classList.add('is-now'); goBtn.disabled = false; goBtn.focus();
-        const went = await new Promise(ok => { wait = ok; });
-        goBtn.disabled = true;
-        if (!went) return;                         // paused at their line: it waits there
-        cur.click(); cur.classList.remove('is-now');
-      } else if (x[0]) { await say(x); if (!speaking) return; }   // paused mid-line: that line again on resume
-      at++;
-    }
-    if (at >= s.x.length) { speaking = false; playBtn.textContent = t.done; playBtn.disabled = true; feed.append(sceneNav()); }
-  }
-  playBtn.addEventListener('click', () => {
-    if (!speaking) return run();
-    speechStop(); playBtn.textContent = t.play;
-    if (wait) { const w = wait; wait = null; w(false); }
-  });
-  goBtn.addEventListener('click', () => { if (wait) { const w = wait; wait = null; w(true); } });
 }
 
 /* ── start ── */

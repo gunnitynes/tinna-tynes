@@ -2,10 +2,10 @@
    table read's voices) up to each of theirs. A hint gives the first letters, then a word at a time;
    "Sýna" shows the line, and they mark whether they had it. What they had is kept (sc.learn), so the
    next time can be only the lines not yet known. Nothing leaves the computer. */
-import * as F from './fountain.js?v=20261211o';
-import { h, fill, L, LOC, help } from './ui.js?v=20261211o';
-import { scenesOf, sidesKeep } from './production.js?v=20261211o';
-import { readingOf } from './tableread.js?v=20261211o';
+import * as F from './fountain.js?v=20261211p';
+import { h, fill, L, LOC, help } from './ui.js?v=20261211p';
+import { scenesOf, sidesKeep } from './production.js?v=20261211p';
+import { readingOf } from './tableread.js?v=20261211p';
 
 const firstLetters = s => s.replace(/([\p{L}\p{N}])[\p{L}\p{N}'’-]*/gu, '$1');
 

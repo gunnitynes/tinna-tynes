@@ -87,7 +87,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .ln-text.is-hidden { color: var(--faint); letter-spacing: .08em; }
 .ln-turn[role=button] { cursor: pointer; }
 .ln-turn.is-faint { opacity: .55; }
-.ln-turn.is-now { box-shadow: 0 0 0 2px var(--accent); }
 
 /* Æfa */
 .ln-count { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 0 14px; font: 500 12px/1 var(--mono); letter-spacing: .08em; color: var(--dim); }
@@ -111,10 +110,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .ln-big { margin: 0 0 6px; font: 400 34px/1.1 var(--serif); }
 .ln-scenenav { display: flex; justify-content: space-between; gap: 10px; margin-top: 28px; }
 
-/* Hlusta */
-.ln-note { margin: 0 0 14px; font-size: 15px; color: var(--dim); }
-.ln-sticky { position: sticky; top: 150px; z-index: 4; margin: 0 0 18px; }
-.ln-feed { padding-bottom: 40vh; }
 
 /* nothing yet */
 .ln-empty { padding-top: 10vh; }
