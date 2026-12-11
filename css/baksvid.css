@@ -1233,3 +1233,20 @@ html[lang="en"] .bs-paper .cm-line.sl-dual::after { content: "side by side"; }
 .bs-propstable td { font-size: 13.5px; }
 /* the actor-link dialog: the link itself, in a quiet field to copy from */
 .bs-linkout { width: 100%; margin-top: 12px; background: var(--ink); border: 1px solid var(--rule); border-radius: 8px; padding: 8px 10px; color: var(--dim); font: 12px/1.4 var(--mono); text-overflow: ellipsis; }
+
+/* ── phone: the bar is menu + title + sync; the rest sits in the drawer's top half ── */
+.bs-sidetop { display: none; }
+@media (max-width: 820px) {
+  .bs-bar { gap: 8px; }
+  .bs-bar .bs-title { flex: 1 1 auto; max-width: none; }
+  .bs-bar #bsDrive { margin-left: auto; }
+  .bs-sidetop { display: block; margin: 0 0 18px; padding: 0 0 18px; border-bottom: 1px solid var(--rule); }
+  .bs-sidetop .bs-views { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; border-radius: 12px; overflow: visible; -webkit-mask-image: none; mask-image: none; margin-bottom: 10px; }
+  .bs-sidetop .bs-views button { padding: 9px 8px; font-size: 14px; border-radius: 9px; text-align: center; }
+  .bs-sidetop .bs-views button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .bs-sidetop__row { display: grid; grid-template-columns: 1fr 1fr auto auto; align-items: center; gap: 6px; }
+  .bs-sidetop__row #bsAskBtn, .bs-sidetop__row #bsVersions { display: block; padding: 8px 6px; font-size: 14px; text-align: center; }
+  .bs-sidetop__row .bs-lang { padding: 7px 12px; font-size: 13px; }
+  .bs-sidetop__row #bsMore { border: 1px solid var(--rule); border-radius: 999px; width: 36px; height: 36px; }
+  body:not([data-room="handrit"]) .bs-sidetop .bs-views { display: none; }
+}

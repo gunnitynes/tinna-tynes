@@ -18,8 +18,8 @@ const [S, V, C, A, Q] = await Promise.all([
   import(CM + '@codemirror/autocomplete@6.20.4' + D),
   import(CM + '@codemirror/search@6.7.3' + D),
 ]);
-import { classify, prefixOf, nameOf, bare, TAG_RE, tagOf, SCENE_NO_RE } from './fountain.js?v=20261211p';
-import { EN, LANG } from './ui.js?v=20261211p';
+import { classify, prefixOf, nameOf, bare, TAG_RE, tagOf, SCENE_NO_RE } from './fountain.js?v=20261211r';
+import { EN, LANG } from './ui.js?v=20261211r';
 
 const { EditorState, StateField, StateEffect, RangeSetBuilder, Prec, EditorSelection, Compartment, Annotation } = S;
 const fromDrive = Annotation.define();
