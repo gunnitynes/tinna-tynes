@@ -8,11 +8,11 @@
    And the pages for others: an actor's sides, the cue sheet, the props list.
    Everything is read from the script itself; only what she adds (a costume, a note, a drawing) is kept,
    on the script (sc.plot, sc.props, sc.plans). */
-import * as F from './fountain.js?v=20261211h';
-import * as LX from './layout.js?v=20261211h';
-import { h, fill, L, EN, LANG, LOC, dateLong, help } from './ui.js?v=20261211h';
-import { pickSound, bank, srcOf } from './sounds.js?v=20261211h';
-import { renderSpaces, renderRehearsals } from './spaces.js?v=20261211h';
+import * as F from './fountain.js?v=20261211j';
+import * as LX from './layout.js?v=20261211j';
+import { h, fill, L, EN, LANG, LOC, dateLong, help } from './ui.js?v=20261211j';
+import { pickSound, bank, srcOf } from './sounds.js?v=20261211j';
+import { renderSpaces, renderRehearsals } from './spaces.js?v=20261211j';
 
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const nameRe = nm => new RegExp('(^|[^\\p{L}])' + reEsc(nm) + '([^\\p{L}]|$)', 'iu');
@@ -446,7 +446,12 @@ export function renderMap(box, ctx) {
   const actOf = i => acts.filter(a => a.line < scenes[i].line).length - 1;
   const actRow = acts.length ? h('div', { class: 'bs-map__row bs-map__acts' }, h('span', { class: 'bs-map__lab' }),
     h('div', { class: 'bs-map__cells' }, ...acts.map((a, k) => { const idx = scenes.map((_, i) => i).filter(i => actOf(i) === k); const w = idx.reduce((s, i) => s + Math.max(m[i].minutes, .4), 0); return w ? h('div', { class: 'bs-map__act', style: `flex:${w} 1 0` }, a.title) : null; }))) : null;
-  const strip = h('div', { class: 'bs-map__row' }, h('span', { class: 'bs-map__lab mono bs-h-help' }, L('Atriði', 'Scenes'), help(L(`Allt kvöldið í einni línu: ${total < 1 ? 'innan við mínúta' : 'um ' + Math.round(total) + ' mínútur'}. Breidd atriðis = lengd þess. Litur: blátt er tal, hlýtt er það sem gerist án orða. Undir: tíminn í samlestri (appelsínugult = hægara en áætlað, blátt = hraðara), ljósamerkin, og hljóðin: merkið og hve lengi það hljómar (rákótt = ekkert hljóð). Í línum persónanna: fyllt = talar, strikað = nefnd í sviðslýsingu.`, `The whole evening in one line: ${total < 1 ? 'under a minute' : 'about ' + Math.round(total) + ' minutes'}. A scene's width = its length. Colour: blue is talk, warm is what happens without words. Below: the table-read time (orange = slower than estimated, blue = faster), the light cues, and the sounds: the cue and how long it is heard (hatched = no sound). In the character rows: filled = speaks, striped = named in a direction.`))),
+  const strip = h('div', { class: 'bs-map__row' }, h('span', { class: 'bs-map__lab mono bs-h-help' }, L('Atriði', 'Scenes'), help(
+      L(`Hver kubbur er eitt atriði, í röð frá byrjun til enda. Allt verkið er um ${total < 1 ? 'innan við mínúta' : Math.round(total) + ' mínútur'}.`, `Each block is one scene, in order from start to end. The whole play is about ${total < 1 ? 'under a minute' : Math.round(total) + ' minutes'}.`),
+      L('Breidd: því lengra sem atriðið er, því breiðari er kubburinn.', 'Width: the longer the scene, the wider its block.'),
+      L('Litur: blái hlutinn er tal, appelsínuguli hlutinn er það sem gerist án orða (sviðslýsingar). Hátt blátt = mikið talað.', 'Colour: the blue part is talk, the orange part is what happens without words (stage directions). Tall blue = a lot of talk.'),
+      L('Smelltu á kubb til að fara í atriðið í handritinu.', 'Click a block to go to the scene in the script.'),
+      L('Línurnar fyrir neðan fylgja sömu atriðum: vendipunktar (◆), tíminn í samlestri og rennsli (appelsínugult = hægara en áætlað, blátt = hraðara), ljósamerki, hljóð (rák = hve lengi það heyrist), og loks ein lína á persónu: fyllt = talar, strikað = nefnd en segir ekkert.', 'The rows below follow the same scenes: beats (◆), the time in the table read and the run (orange = slower than estimated, blue = faster), light cues, sound (a bar = how long it is heard), and then one row per character: filled = speaks, striped = named but says nothing.'))),
     h('div', { class: 'bs-map__cells' }, ...scenes.map((p, i) => h('button', { type: 'button', class: 'bs-map__scene', style: `${flex(i)};--talk:${talk(m[i]).toFixed(2)}`, title: `${i + 1}. ${p.title} — ~${mins(m[i].minutes)} ${L('mín', 'min')}, ${Math.round(talk(m[i]) * 100)}% ${L('tal', 'talk')}`, onclick: () => ctx.goto(p.line + 1) }, h('span', { class: 'mono' }, String(i + 1))))));
   // where in its scene a line falls, 0..100
   const sceneOf = line => scenes.findIndex(p => line >= p.line && line < p.end);

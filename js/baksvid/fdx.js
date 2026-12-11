@@ -4,8 +4,8 @@
    the scene's synopsis as its summary, two speaking at once as DualDialogue, bold / italic / underline.
    Light and sound cues and her own [[notes]] stay out (they live in Baksviðs and in the .fountain file).
    In: the same, back to the script's own marks. */
-import { classify, nameOf, sceneNumbers, SCENE_NO_RE, prefixOf } from './fountain.js?v=20261211h';
-import { runsOf } from './layout.js?v=20261211h';
+import { classify, nameOf, sceneNumbers, SCENE_NO_RE, prefixOf } from './fountain.js?v=20261211j';
+import { runsOf } from './layout.js?v=20261211j';
 
 const x = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const style = r => [r.b && 'Bold', r.i && 'Italic', r.u && 'Underline'].filter(Boolean).join('+');
@@ -59,7 +59,7 @@ export function toFDX(text, meta = {}, { sceneNums = false } = {}) {
   const tp = [];
   const c = (s, al = 'Center') => tp.push(`    <Paragraph Alignment="${al}" Type="Action"><Text>${x(s)}</Text></Paragraph>`);
   if (meta.title) { for (let k = 0; k < 14; k++) c(''); c(String(meta.title)); c(''); }
-  if (meta.credit || meta.author) { c(meta.credit || 'eftir'); c(''); }
+  if (meta.credit || meta.author) { c(meta.credit || 'Höfundur'); c(''); }
   String(meta.author || '').split('\n').filter(Boolean).forEach(a => c(a));
   if (meta.source) { c(''); String(meta.source).split('\n').forEach(a => c(a)); }
   if (meta.contact || meta.draft) { for (let k = 0; k < 12; k++) c(''); }

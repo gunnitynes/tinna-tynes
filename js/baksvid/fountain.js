@@ -260,7 +260,7 @@ function inlineMarks(src) {
 export function toHTML(text, meta = {}, opt = {}) {
   const lines = text.split('\n'), types = classify(lines);
   const out = [];
-  const T = opt.labels || { by: 'eftir', cast: 'Persónur' };
+  const T = opt.labels || { by: 'Höfundur', cast: 'Persónur' };
   if (meta.title || meta.author) {
     out.push(`<section class="pp-title"><div class="pp-title__mid"><h1>${inline(meta.title || '')}</h1>${meta.credit ? `<p>${esc(meta.credit)}</p>` : meta.author ? `<p>${esc(T.by)}</p>` : ''}${meta.author ? `<p class="pp-title__by">${esc(meta.author)}</p>` : ''}${meta.source ? `<p>${esc(meta.source)}</p>` : ''}</div><div class="pp-title__foot"><p>${esc(meta.contact || '').replace(/\n/g, '<br>')}</p><p>${esc(meta.draft || '')}</p></div></section>`);
   }

@@ -205,7 +205,7 @@ body.is-focus .bs-paper { box-shadow: none; }
 .bs-person header span { color: var(--dim); font-size: 9.5px; text-transform: uppercase; }
 .bs-person__bar { height: 3px; background: var(--ink-3); border-radius: 3px; overflow: hidden; }
 .bs-person__bar i { display: block; height: 100%; background: var(--accent); }
-.bs-person textarea { background: var(--ink); border: 1px solid var(--rule); border-radius: 6px; padding: 8px 10px; resize: vertical; font: italic 15px/1.4 var(--serif); outline: none; }
+.bs-person textarea { background: var(--ink); border: 1px solid var(--rule); border-radius: 6px; padding: 8px 10px; resize: vertical; field-sizing: content; min-height: 3.2em; overflow: hidden; font: italic 15px/1.4 var(--serif); outline: none; }
 .bs-person textarea:focus { border-color: var(--dim); }
 .bs-person .bs-link { justify-self: start; }
 

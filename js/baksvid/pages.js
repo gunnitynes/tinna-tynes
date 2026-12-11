@@ -7,11 +7,11 @@
      Her words about the work are kept on the script (sc.pitch = { logline, synopsis, needs }) so the next application
      starts from them; her bio is kept on this computer (bs.bio), and what went into each package on the submission (x.pack).
    Nothing here is written for her: every text is hers, the rest is counted from the script. */
-import * as F from './fountain.js?v=20261211h';
-import * as LX from './layout.js?v=20261211h';
-import { h, dialog, grow, L, LANG, dateLong, num } from './ui.js?v=20261211h';
-import { bank } from './sounds.js?v=20261211h';
-import { scenesOf, namesOf } from './production.js?v=20261211h';
+import * as F from './fountain.js?v=20261211j';
+import * as LX from './layout.js?v=20261211j';
+import { h, dialog, grow, L, LANG, dateLong, num } from './ui.js?v=20261211j';
+import { bank } from './sounds.js?v=20261211j';
+import { scenesOf, namesOf } from './production.js?v=20261211j';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const para = s => String(s || '').trim().split(/\n\s*\n/).filter(Boolean).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
@@ -64,7 +64,7 @@ export async function programmeHTML(sc, types) {
   const crew = String(p.crew || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => { const m = l.match(/^([^:–—]+)[:–—]\s*(.+)$/); return m ? [m[1].trim(), m[2].trim()] : ['', l]; });
   return `<article class="pp-prog">
 <section class="pp-prog__cover"><h1>${F.inline(meta.title || sc.title || '')}</h1>${p.sub ? `<p class="pp-prog__sub">${esc(p.sub)}</p>` : ''}
-${meta.author ? `<p class="pp-prog__by">${esc(meta.credit || L('eftir', 'by'))} ${esc(meta.author)}</p>` : ''}${meta.source ? `<p class="pp-prog__src">${esc(meta.source)}</p>` : ''}
+${meta.author ? `<p class="pp-prog__by">${esc(meta.credit || L('Höfundur', 'by'))}${/^höfundur/i.test(meta.credit || L('Höfundur', 'by')) ? '<br>' : ' '}${esc(meta.author)}</p>` : ''}${meta.source ? `<p class="pp-prog__src">${esc(meta.source)}</p>` : ''}
 ${p.venue || p.dates ? `<p class="pp-prog__when">${esc([p.venue, p.dates].filter(Boolean).join(' · '))}</p>` : ''}</section>
 ${p.about ? `<section class="pp-prog__about">${para(p.about)}</section>` : ''}
 <section class="pp-prog__cast"><h2>${L('Persónur og leikendur', 'Characters and cast')}</h2><dl>${fx.chars.map(c => `<div><dt>${esc(c.name)}</dt><dd>${esc(c.actor || '')}</dd></div>`).join('')}</dl></section>
@@ -102,7 +102,7 @@ export function packageDlg(sub, sc, { save, saveSub, print }) {
 export function packageHTML(sub, sc, bio) {
   const pt = sc.pitch || {}, pk = sub.pack || { parts: {} }, P = pk.parts, fx = facts(sc), meta = sc.meta || {};
   const timed = fx.read ? fx.read.total / 60 : null;
-  const out = [`<section class="pp-pack__cover"><h1>${F.inline(meta.title || sc.title || '')}</h1>${meta.author ? `<p class="pp-prog__by">${esc(meta.credit || L('eftir', 'by'))} ${esc(meta.author)}</p>` : ''}
+  const out = [`<section class="pp-pack__cover"><h1>${F.inline(meta.title || sc.title || '')}</h1>${meta.author ? `<p class="pp-prog__by">${esc(meta.credit || L('Höfundur', 'by'))}${/^höfundur/i.test(meta.credit || L('Höfundur', 'by')) ? '<br>' : ' '}${esc(meta.author)}</p>` : ''}
 <p class="pp-pack__for">${esc(L('Til: ', 'For: ') + (sub.to || ''))}${sub.what ? ' · ' + esc(sub.what) : ''}</p>${meta.contact ? `<p class="pp-pack__contact">${esc(meta.contact).replace(/\n/g, '<br>')}</p>` : ''}<p class="pp-pack__date">${esc(dateLong())}</p></section>`];
   if (P.logline && pt.logline) out.push(`<section><h2>${L('Í einni setningu', 'In one sentence')}</h2><p class="pp-pack__log">${esc(pt.logline)}</p></section>`);
   if (P.synopsis && pt.synopsis) out.push(`<section><h2>${L('Ágrip', 'Synopsis')}</h2>${para(pt.synopsis)}</section>`);

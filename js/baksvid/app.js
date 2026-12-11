@@ -4,28 +4,29 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261211h';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261211h';
-import { createEditor, LABEL } from './editor.js?v=20261211h';
-import * as realDrive from './drive.js?v=20261211h';
+import * as F from './fountain.js?v=20261211j';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261211j';
+import { createEditor, LABEL } from './editor.js?v=20261211j';
+import * as realDrive from './drive.js?v=20261211j';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261211h';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num } from './ui.js?v=20261211h';
-import { items, media } from './store.js?v=20261211h';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261211h';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261211h';
-import { renderTranslation } from './translation.js?v=20261211h';
-import { openTableRead } from './tableread.js?v=20261211h';
-import { gate, locked, lockAgain } from './gate.js?v=20261211h';
-import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261211h';
-import { createBoard } from './board.js?v=20261211h';
-import { programmeDlg, packageDlg } from './pages.js?v=20261211h';
-import { runTour } from './tour.js?v=20261211h';
-import * as LX from './layout.js?v=20261211h';
-import { toFDX, fromFDX } from './fdx.js?v=20261211h';
-import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261211h';
-import { openLearn } from './learn.js?v=20261211h';
+import { createSync } from './sync.js?v=20261211j';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num } from './ui.js?v=20261211j';
+import { items, media } from './store.js?v=20261211j';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261211j';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261211j';
+import { renderTranslation } from './translation.js?v=20261211j';
+import { openTableRead } from './tableread.js?v=20261211j';
+import { gate, locked, lockAgain } from './gate.js?v=20261211j';
+import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261211j';
+import { createBoard } from './board.js?v=20261211j';
+import { programmeDlg, packageDlg } from './pages.js?v=20261211j';
+import { runTour } from './tour.js?v=20261211j';
+import * as LX from './layout.js?v=20261211j';
+import { toFDX, fromFDX } from './fdx.js?v=20261211j';
+import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261211j';
+import { openLearn } from './learn.js?v=20261211j';
+import { makeDemo } from './demo.js?v=20261211j';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : num(Math.round(p * 10) / 10, p % 1 ? 1 : 0) + L(' bls', ' pp');
@@ -119,7 +120,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) save(
 
 /* ── scripts ── */
 async function newScript(text = '', meta = {}) {
-  const sc = { id: uid(), title: meta.title || L('Nýtt verk', 'New work'), text, meta: { credit: L('eftir', 'by'), author: 'Tinna Tynes', ...meta }, chars: {}, created: Date.now(), updated: Date.now() };
+  const sc = { id: uid(), title: meta.title || L('Nýtt verk', 'New work'), text, meta: { credit: L('Höfundur', 'by'), author: 'Tinna Tynes', ...meta }, chars: {}, created: Date.now(), updated: Date.now() };
   await scripts.put(sc);
   ALL = await scripts.all();
   return open(sc.id);
@@ -129,6 +130,8 @@ async function open(id) {
   const sc = await scripts.get(id);
   if (!sc) return;
   SC = { ...sc, _before: sc.text, _dayCopy: sc._dayCopy };
+  // the line under the title used to say "eftir"; it says "Höfundur" now
+  if (SC.meta && /^eftir$/i.test(String(SC.meta.credit || '').trim())) SC.meta.credit = 'Höfundur';
   prefs.last = id; savePrefs();
   ED.load(SC.text);
   $('#bsTitle').value = SC.title || '';
@@ -251,11 +254,20 @@ function renderCast() {
       return h('article', { class: 'bs-person' },
         h('header', {}, h('b', {}, nm), h('span', { class: 'mono' }, x.speeches ? L(`${x.speeches} replikur · ${x.words} orð · ${x.scenes} atriði`, `${x.speeches} ${x.speeches === 1 ? 'speech' : 'speeches'} · ${x.words} ${x.words === 1 ? 'word' : 'words'} · ${x.scenes} ${x.scenes === 1 ? 'scene' : 'scenes'}`) : L('segir ekkert enn', 'says nothing yet'))),
         h('div', { class: 'bs-person__bar' }, h('i', { style: `width:${Math.round(x.words / total * 100)}%` })),
-        h('textarea', { rows: 2, placeholder: L('Hver eru þau? (fer á persónulistann)', 'Who are they? (goes on the cast list)'), spellcheck: 'true', lang: LANG, oninput: e => { SC.chars[nm] = { ...d, desc: e.target.value }; touch(); } }, d.desc || ''),
+        fitDesc(h('textarea', { rows: 2, placeholder: L('Hver eru þau? (fer á persónulistann)', 'Who are they? (goes on the cast list)'), spellcheck: 'true', lang: LANG, oninput: e => { SC.chars[nm] = { ...d, desc: e.target.value }; touch(); } }, d.desc || '')),
         x.speeches ? h('button', { class: 'bs-link', type: 'button', onclick: () => { show('script'); ED.goto(x.first + 1); } }, L('Fyrsta lína →', 'First line →')) : null,
         h('button', { class: 'bs-link', type: 'button', onclick: () => renameDlg(nm) }, L('Endurnefna…', 'Rename…')),
         !x.speeches ? h('button', { class: 'bs-link is-bad', type: 'button', onclick: () => { delete SC.chars[nm]; touch(); renderCast(); } }, L('Fjarlægja', 'Remove')) : null);
     })));
+}
+
+/* a description box as tall as what is written in it (measured once it is on screen) */
+function fitDesc(t) {
+  const f = () => { if (!t.offsetParent) return; t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; };
+  t.addEventListener('input', f);
+  new ResizeObserver(() => { if (t.offsetParent && !t.dataset.fit) { t.dataset.fit = '1'; f(); } else if (!t.offsetParent) delete t.dataset.fit; }).observe(t);
+  requestAnimationFrame(f);
+  return t;
 }
 
 /* ── Sviðið and Kort: the play as a production (production.js) ── */
@@ -623,7 +635,7 @@ function titleDlg() {
   if (!m.title) m.title = SC.title;
   dialog(L('Titilsíða', 'Title page'), [
     h('p', { class: 'bs-hint' }, L('Fremsta síðan í prentuðu handriti og í .fountain-skránni.', 'The first page of the printed script and of the .fountain file.')),
-    f('title', L('Titill', 'Title')), f('credit', L('Undir titli', 'Under the title'), { ph: L('eftir', 'by') }), f('author', L('Höfundur', 'Author')), f('source', L('Byggt á (valfrjálst)', 'Based on (optional)')),
+    f('title', L('Titill', 'Title')), f('credit', L('Undir titli', 'Under the title'), { ph: L('Höfundur', 'by') }), f('author', L('Höfundur', 'Author')), f('source', L('Byggt á (valfrjálst)', 'Based on (optional)')),
     f('draft', L('Útgáfa / dagsetning', 'Draft / date'), { ph: L('Uppkast 1 — desember 2026', 'Draft 1 — December 2026') }), f('contact', L('Samband', 'Contact'), { area: true }),
   ]);
 }
@@ -686,7 +698,7 @@ function scriptDoc({ onlyChanged = false, cues = false, keep = null, hl = null, 
   const meta = pr.title && front && !onlyChanged ? { ...(SC.meta || {}), title: SC.meta?.title || SC.title } : {};
   const rev = SC.rev && REVSET ? { label: L(`${revName(SC.rev)} endurskoðun · ${dateLong()}`, `${revName(SC.rev)} revision · ${dateLong()}`) } : null;
   const doc = LX.scriptDoc(SC, types, {
-    meta, castList, T: { by: L('eftir', 'by'), cast: L('Persónur', 'Characters') }, words: { more: L('MEIRA', 'MORE'), cont: L('FRAMH.', 'CONT’D') },
+    meta, castList, T: { by: L('Höfundur', 'by'), cast: L('Persónur', 'Characters') }, words: { more: L('MEIRA', 'MORE'), cont: L('FRAMH.', 'CONT’D') },
     cues: cues && (EN ? { LX: 'LX', SQ: 'SQ', AV: 'AV' } : { LX: 'LJÓS', SQ: 'HLJÓÐ', AV: 'MYND' }), changed: rev ? REVSET : null, onlyChanged, keep, hl,
   });
   return { ...doc, o: { paper: doc.paper, watermark: (pr.wm || '').trim(), rev } };
@@ -851,6 +863,15 @@ function sidesDlg() {
     printHTML(LX.pagesHTML([...cover, ...doc.pages], doc.o), SC.title + ' — ' + who.value); } }, L('Prenta', 'Print')),
     h('button', { class: 'bs-btn', type: 'button', title: L('Á skjánum: línurnar þeirra faldar, hin birtast', 'On screen: their lines hidden, the others shown'), onclick: () => { d.close(); learn(who.value); } }, L('Læra línurnar', 'Learn the lines'))]);
 }
+async function demoPlay() {
+  await save();
+  status(L('Bý til sýnisverkið…', 'Making the demo play…'), 'is-busy');
+  const id = await makeDemo();
+  ALL = await scripts.all();
+  await open(id); renderList(); if (ROOMSX && ROOMSX.reload) await ROOMSX.reload();
+  changed();
+  show('script'); status(L('Sýnisverkið er komið: skoðaðu Spjöld, Persónur, Kort, Sviðið, Þýðingu og herbergin', 'The demo play is here: look at Cards, Characters, Map, Stage, Translation and the rooms'), 'is-ok');
+}
 const learn = who => { save(); openLearn({ sc: () => SC, types: () => ED.types(), touch, goto: goScript, who }); };
 function moreMenu(btn) {
   const close = () => { m.remove(); removeEventListener('pointerdown', out, true); };
@@ -870,6 +891,7 @@ function moreMenu(btn) {
     item(L('Prenta með ljósa- og hljóðmerkjum…', 'Print with light and sound cues…'), () => printDlg({ cues: true }), L('eintak sýningarstjórans', 'the stage manager’s copy')),
     item(L('Hlutverk handa leikara…', 'Sides for an actor…'), sidesDlg, L('bara þeirra atriði', 'only their scenes')),
     item(L('Læra línurnar…', 'Learn the lines…'), () => learn(), L('þínar faldar, hin birtast', 'yours hidden, the others shown')),
+    item(L('Sýnisverk: allt sem Baksviðs getur', 'Demo play: everything Baksviðs can do'), demoPlay, L('nýtt verk, fullt af dæmum', 'a new work full of examples')),
     item(L('Skýrslur…', 'Reports…'), reportsDlg, L('atriðin og persónurnar, eins og í Final Draft', 'scenes and characters, as in Final Draft')),
     item(L('Leikskrá…', 'Programme…'), () => programmeDlg(SC, { types: ED.types(), touch, print: (html, t) => printHTML(html, t) }), L('persónur, leikendur, aðstandendur, hljóðin', 'characters, cast, team, the sounds')),
     item(L('Atriðið sem drög fyrir vefinn…', 'This scene as a draft for the website…'), sceneToPost, L('bíður í /admin, ekkert birtist', 'waits in /admin, nothing is published')),
