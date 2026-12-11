@@ -10,10 +10,10 @@
    A kept sound is an item { kind:'sound', title, media:[id] (none for a BBC link), src:'openverse'|'own'|'bbc',
    by, license, licenseUrl, page, credit, tags, note, work, secs, nc } — it syncs to Drive like the rest.
    The cue player below plays them for the table read: a sound on {HLJÓÐ 2: …}, a tint on {LJÓS 4: …}. */
-import { h, fill, L, EN, LANG, dialog, grow, help, when } from './ui.js?v=20261211l';
-import { items, media, uid } from './store.js?v=20261211l';
-import * as M from './media.js?v=20261211l';
-import { hasKey, soundWords } from './ask.js?v=20261211l';
+import { h, fill, L, EN, LANG, dialog, grow, help, when } from './ui.js?v=20261211m';
+import { items, media, uid } from './store.js?v=20261211m';
+import * as M from './media.js?v=20261211m';
+import { hasKey, soundWords } from './ask.js?v=20261211m';
 
 /* shelves to start from: Icelandic names, English searches (the libraries are in English) */
 export const SHELVES = [
@@ -305,7 +305,7 @@ export function createCuePlayer() {
       if (!f.sound) return;
       const b = await buffer(f.sound); if (!b) return;
       const s = ac.createBufferSource(), g = ac.createGain(), p = ac.createStereoPanner();
-      p.pan.value = Math.max(-1, Math.min(1, f.pan || 0));
+      p.pan.value = 0;
       s.buffer = b; s.loop = !!f.loop; s.connect(g).connect(p).connect(ac.destination);
       const t = ac.currentTime, vol = f.vol ?? .8;
       g.gain.setValueAtTime(f.fade ? 0 : vol, t); if (f.fade) g.gain.linearRampToValueAtTime(vol, t + f.fade);

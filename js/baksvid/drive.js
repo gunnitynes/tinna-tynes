@@ -1,4 +1,4 @@
-import { L } from './ui.js?v=20261211l';
+import { L } from './ui.js?v=20261211m';
 /* Baksviðs ↔ her Google Drive: the sign-in and the few Drive calls the sync needs.
    Sign-in is Google's own window (Google Identity Services); the site only ever holds a one-hour
    pass, kept in this tab, never stored on the server. The permission asked for is the narrowest
@@ -13,6 +13,14 @@ import { L } from './ui.js?v=20261211l';
 // the site's key with Google: public by design (it says which site is asking, not who she is)
 export const CLIENT_ID = '80111042367-eajfsve9ssban2e4n1ahsffe795u43es.apps.googleusercontent.com';
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
+// Google Calendar, only once she turns it on: the narrowest calendar permission there is — the studio
+// may make its own calendar ("Baksviðs") and change what is in it, and sees nothing else in her calendar
+export const CAL = 'https://www.googleapis.com/auth/calendar.app.created';
+export const calWanted = () => localStorage.getItem('bs.calOn') === '1';
+let calOk = false;
+try { calOk = sessionStorage.getItem('bs.cal') === '1'; } catch { }
+/** the pass in hand also opens her Baksviðs calendar */
+export const calGranted = () => calOk && signedIn();
 const API = 'https://www.googleapis.com/drive/v3', UP = 'https://www.googleapis.com/upload/drive/v3';
 const FOLDER = 'application/vnd.google-apps.folder';
 
@@ -41,12 +49,13 @@ export async function signIn({ again = false } = {}) {
   await gis();
   return new Promise((ok, no) => {
     client = google.accounts.oauth2.initTokenClient({
-      client_id: CLIENT_ID, scope: SCOPE,
+      client_id: CLIENT_ID, scope: SCOPE + (calWanted() ? ' ' + CAL : ''), include_granted_scopes: true,
       callback: r => {
         if (r.error || !r.access_token) return no(new Error(r.error_description || r.error || L('Innskráning tókst ekki', 'Sign-in did not work')));
         if (!google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) return no(new Error(L('Aðgangur að Drive var ekki veittur', 'Access to Drive was not given')));
         token = r.access_token; expires = Date.now() + (Number(r.expires_in) || 3600) * 1000;
-        try { sessionStorage.setItem('bs.tok', JSON.stringify({ tok: token, exp: expires })); } catch { }
+        calOk = google.accounts.oauth2.hasGrantedAllScopes(r, CAL);
+        try { sessionStorage.setItem('bs.tok', JSON.stringify({ tok: token, exp: expires })); sessionStorage.setItem('bs.cal', calOk ? '1' : '0'); } catch { }
         ok(true);
       },
       error_callback: e => no(new Error(e && e.type === 'popup_closed' ? L('Glugganum var lokað', 'The window was closed') : L('Innskráning tókst ekki', 'Sign-in did not work'))),
@@ -56,8 +65,8 @@ export async function signIn({ again = false } = {}) {
 }
 export function signOut() {
   if (token && window.google) try { google.accounts.oauth2.revoke(token, () => { }); } catch { }
-  token = null; expires = 0;
-  try { sessionStorage.removeItem('bs.tok'); } catch { }
+  token = null; expires = 0; calOk = false;
+  try { sessionStorage.removeItem('bs.tok'); sessionStorage.removeItem('bs.cal'); } catch { }
 }
 
 export class AuthError extends Error { constructor(m) { super(m); this.name = 'AuthError'; } }
@@ -66,6 +75,13 @@ async function call(url, opt = {}) {
   const r = await fetch(url, { ...opt, headers: { Authorization: 'Bearer ' + token, ...(opt.headers || {}) } });
   if (r.status === 401) { token = null; throw new AuthError('expired'); }
   if (!r.ok) throw new Error('Drive ' + r.status + ': ' + (await r.text()).slice(0, 200));
+  return r;
+}
+/** a Google call with the same pass, the answer as it came (the calendar reads its own statuses: 404, 409, 410) */
+export async function gapi(url, opt = {}) {
+  if (!signedIn()) throw new AuthError('expired');
+  const r = await fetch(url, { ...opt, headers: { Authorization: 'Bearer ' + token, ...(opt.body ? { 'Content-Type': 'application/json' } : {}), ...(opt.headers || {}) } });
+  if (r.status === 401) { token = null; throw new AuthError('expired'); }
   return r;
 }
 const q = s => "'" + String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";

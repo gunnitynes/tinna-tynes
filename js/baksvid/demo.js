@@ -4,10 +4,10 @@
    with blocking, rehearsals with notes and timings, rooms for an immersive version, a translation and a
    programme; the rooms beside it have ideas, look boards, diary days, submissions and two sounds
    (made here, so nothing is fetched). */
-import * as F from './fountain.js?v=20261211l';
-import { scripts, versions, items, media, uid } from './store.js?v=20261211l';
-import { scenesOf } from './production.js?v=20261211l';
-import { piecesOf } from './translation.js?v=20261211l';
+import * as F from './fountain.js?v=20261211m';
+import { scripts, versions, items, media, uid } from './store.js?v=20261211m';
+import { scenesOf } from './production.js?v=20261211m';
+import { piecesOf } from './translation.js?v=20261211m';
 
 const OLD = `# FYRSTI ÞÁTTUR
 
@@ -207,7 +207,7 @@ export async function makeDemo() {
       hafragrautur: { note: 'Ekta, búinn til fyrir hverja sýningu', source: 'Eldhúsið' },
     },
     cuefx: {
-      SQ1: { sound: sRain.id, vol: .6, loop: true, fade: 3, pan: -.3 },
+      SQ1: { sound: sRain.id, vol: .6, loop: true, fade: 3 },
       SQ2: { sound: sBell.id, vol: .8, fade: 0 },
       SQ3: { sound: sBell.id, vol: .5, fade: 0, dip: .3 },
     },

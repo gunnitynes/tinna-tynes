@@ -4,29 +4,30 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261211l';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261211l';
-import { createEditor, LABEL } from './editor.js?v=20261211l';
-import * as realDrive from './drive.js?v=20261211l';
+import * as F from './fountain.js?v=20261211m';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261211m';
+import { createEditor, LABEL } from './editor.js?v=20261211m';
+import * as realDrive from './drive.js?v=20261211m';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261211l';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num } from './ui.js?v=20261211l';
-import { items, media } from './store.js?v=20261211l';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261211l';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261211l';
-import { renderTranslation } from './translation.js?v=20261211l';
-import { openTableRead } from './tableread.js?v=20261211l';
-import { gate, locked, lockAgain } from './gate.js?v=20261211l';
-import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261211l';
-import { createBoard } from './board.js?v=20261211l';
-import { programmeDlg, packageDlg } from './pages.js?v=20261211l';
-import { runTour } from './tour.js?v=20261211l';
-import * as LX from './layout.js?v=20261211l';
-import { toFDX, fromFDX } from './fdx.js?v=20261211l';
-import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261211l';
-import { openLearn } from './learn.js?v=20261211l';
-import { makeDemo } from './demo.js?v=20261211l';
+import { createSync } from './sync.js?v=20261211m';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num } from './ui.js?v=20261211m';
+import { items, media } from './store.js?v=20261211m';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261211m';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261211m';
+import { renderTranslation } from './translation.js?v=20261211m';
+import { openTableRead } from './tableread.js?v=20261211m';
+import { gate, locked, lockAgain } from './gate.js?v=20261211m';
+import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261211m';
+import { createBoard } from './board.js?v=20261211m';
+import { programmeDlg, packageDlg } from './pages.js?v=20261211m';
+import { runTour } from './tour.js?v=20261211m';
+import * as LX from './layout.js?v=20261211m';
+import { toFDX, fromFDX } from './fdx.js?v=20261211m';
+import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261211m';
+import { openLearn } from './learn.js?v=20261211m';
+import * as GC from './gcal.js?v=20261211m';
+import { daySchedule } from './spaces.js?v=20261211m';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : num(Math.round(p * 10) / 10, p % 1 ? 1 : 0) + L(' bls', ' pp');
@@ -149,8 +150,12 @@ function renderList() {
   const box = $('#bsWorks'); if (!box) return;
   const live = ALL.filter(s => !s.trashed), bin = ALL.filter(s => s.trashed);
   fill(box, ...[
-    ...live.map(s => h('button', { class: 'bs-work' + (SC && s.id === SC.id ? ' is-on' : ''), type: 'button', onclick: () => open(s.id) },
-      h('span', {}, s.id === SC?.id ? (SC.title || L('Án titils', 'Untitled')) : (s.title || L('Án titils', 'Untitled'))), h('small', { class: 'mono' }, when(s.id === SC?.id ? SC.updated : s.updated)))),
+    ...live.map(s => { const on = SC && s.id === SC.id, title = (on ? SC.title : s.title) || L('Án titils', 'Untitled');
+      return h('div', { class: 'bs-workrow' + (on ? ' is-on' : '') },
+        h('button', { class: 'bs-work' + (on ? ' is-on' : ''), type: 'button', onclick: () => open(s.id) },
+          h('span', {}, title), h('small', { class: 'mono' }, when(on ? SC.updated : s.updated))),
+        h('button', { class: 'bs-work__bin', type: 'button', title: L(`Henda „${title}“ (í ruslafötuna)`, `Throw “${title}” away (into the bin)`), 'aria-label': L(`Henda „${title}“`, `Throw “${title}” away`), onclick: () => trashWork(s.id) },
+          h('span', { 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>' }))); }),
     bin.length ? h('details', { class: 'bs-bin' }, h('summary', { class: 'mono' }, L(`Ruslafata (${bin.length})`, `Bin (${bin.length})`)),
       ...bin.map(s => h('div', { class: 'bs-bin__row' }, h('span', {}, s.title || L('Án titils', 'Untitled')),
         h('button', { class: 'bs-link', type: 'button', onclick: async () => { s.trashed = false; await scripts.put(s); ALL = await scripts.all(); renderList(); } }, L('Sækja', 'Restore')),
@@ -158,6 +163,17 @@ function renderList() {
           if (!confirm(L(`Eyða „${s.title}“ fyrir fullt og allt, með öllum vistuðum útgáfum? Það er ekki hægt að afturkalla.`, `Delete “${s.title}” for good, with all its saved versions? This cannot be undone.`))) return;
           await scripts.destroy(s.id); if (SYNC) { SYNC.forget(s.id); changed(500); } ALL = await scripts.all(); renderList();
         } }, L('Eyða alveg', 'Delete forever'))))) : null].filter(Boolean));
+}
+/** a work into the bin (never deleted here: the bin, under the list, brings it back or deletes it for good) */
+async function trashWork(id) {
+  const title = (id === SC?.id ? SC.title : ALL.find(x => x.id === id)?.title) || L('Án titils', 'Untitled');
+  if (!confirm(L(`Setja „${title}“ í ruslafötuna? Þú getur sótt það þangað aftur.`, `Put “${title}” in the bin? You can bring it back from there.`))) return;
+  if (id === SC?.id) await save();
+  const s = await scripts.get(id); s.trashed = true; s.updated = Date.now(); await scripts.put(s);
+  ALL = await scripts.all();
+  if (id === SC?.id) { const next = ALL.find(x => !x.trashed); next ? await open(next.id) : await newScript(); }
+  renderList(); changed(500);
+  status(L(`„${title}“ er í ruslafötunni neðst í listanum`, `“${title}” is in the bin at the bottom of the list`));
 }
 function renderOutline() {
   const box = $('#bsOutline'); if (!box || !SC) return;
@@ -863,15 +879,6 @@ function sidesDlg() {
     printHTML(LX.pagesHTML([...cover, ...doc.pages], doc.o), SC.title + ' — ' + who.value); } }, L('Prenta', 'Print')),
     h('button', { class: 'bs-btn', type: 'button', title: L('Á skjánum: línurnar þeirra faldar, hin birtast', 'On screen: their lines hidden, the others shown'), onclick: () => { d.close(); learn(who.value); } }, L('Læra línurnar', 'Learn the lines'))]);
 }
-async function demoPlay() {
-  await save();
-  status(L('Bý til sýnisverkið…', 'Making the demo play…'), 'is-busy');
-  const id = await makeDemo();
-  ALL = await scripts.all();
-  await open(id); renderList(); if (ROOMSX && ROOMSX.reload) await ROOMSX.reload();
-  changed();
-  show('script'); status(L('Sýnisverkið er komið: skoðaðu Spjöld, Persónur, Kort, Sviðið, Þýðingu og herbergin', 'The demo play is here: look at Cards, Characters, Map, Stage, Translation and the rooms'), 'is-ok');
-}
 const learn = who => { save(); openLearn({ sc: () => SC, types: () => ED.types(), touch, goto: goScript, who }); };
 function moreMenu(btn) {
   const close = () => { m.remove(); removeEventListener('pointerdown', out, true); };
@@ -891,7 +898,6 @@ function moreMenu(btn) {
     item(L('Prenta með ljósa- og hljóðmerkjum…', 'Print with light and sound cues…'), () => printDlg({ cues: true }), L('eintak sýningarstjórans', 'the stage manager’s copy')),
     item(L('Hlutverk handa leikara…', 'Sides for an actor…'), sidesDlg, L('bara þeirra atriði', 'only their scenes')),
     item(L('Læra línurnar…', 'Learn the lines…'), () => learn(), L('þínar faldar, hin birtast', 'yours hidden, the others shown')),
-    item(L('Sýnisverk: allt sem Baksviðs getur', 'Demo play: everything Baksviðs can do'), demoPlay, L('nýtt verk, fullt af dæmum', 'a new work full of examples')),
     item(L('Skýrslur…', 'Reports…'), reportsDlg, L('atriðin og persónurnar, eins og í Final Draft', 'scenes and characters, as in Final Draft')),
     item(L('Leikskrá…', 'Programme…'), () => programmeDlg(SC, { types: ED.types(), touch, print: (html, t) => printHTML(html, t) }), L('persónur, leikendur, aðstandendur, hljóðin', 'characters, cast, team, the sounds')),
     item(L('Atriðið sem drög fyrir vefinn…', 'This scene as a draft for the website…'), sceneToPost, L('bíður í /admin, ekkert birtist', 'waits in /admin, nothing is published')),
@@ -918,12 +924,8 @@ function moreMenu(btn) {
     item((prefs.typewriter ? '✓ ' : '') + L('Ritvélarskrun', 'Typewriter scrolling'), () => { prefs.typewriter = !prefs.typewriter; savePrefs(); ED.typewriter(prefs.typewriter); }, L('línan sem þú skrifar er alltaf í miðjunni', 'the line you write stays in the middle')),
     item((prefs.dark ? '✓ ' : '') + L('Dökk síða', 'Dark page'), () => { prefs.dark = !prefs.dark; savePrefs(); applyPrefs(); }),
     h('hr'),
-    item(L('Henda þessu verki', 'Throw this work away'), async () => {
-      if (!confirm(L(`Setja „${SC.title}“ í ruslafötuna? Þú getur sótt það þangað aftur.`, `Put “${SC.title}” in the bin? You can bring it back from there.`))) return;
-      await save(); const s = await scripts.get(SC.id); s.trashed = true; await scripts.put(s);
-      ALL = await scripts.all(); const next = ALL.find(x => !x.trashed);
-      next ? open(next.id) : newScript();
-    }),
+    drive.configured() ? item((drive.calWanted() ? '✓ ' : '') + L('Google dagatal…', 'Google Calendar…'), calDlg, L('æfingar og skilafrestir, með áminningu', 'rehearsals and deadlines, with reminders')) : null,
+    item(L('Henda þessu verki', 'Throw this work away'), () => trashWork(SC.id)),
     item(L('Hætta í dag…', 'Stop for today…'), stopDay, L('hvar þú hættir, og ein spurning heim', 'where you stopped, and one question home')),
     item(L('Flýtilyklar og hjálp', 'Shortcuts and help'), helpDlg, '?'),
     item(L('Yfirferð um Baksviðs', 'A walk through Baksviðs'), () => tour(), L('stutta kynningin aftur', 'the short tour again')),
@@ -1016,6 +1018,7 @@ function setupDrive() {
       // in Drive: unless she changed something while it was sending (then the next round takes it)
       if (st === 'ok' && roundSeq === pendSeq) { pending = false; localStorage.removeItem('bs.pending'); }
       driveState(st, e); if (st === 'error') console.warn('Drive', e);
+      if (st === 'ok') calSoon();
     },
   });
   const b = h('button', { class: 'bs-drive mono', id: 'bsDrive', type: 'button', onclick: () => drive.signedIn() ? SYNC.now().catch(() => { }) : connect() },
@@ -1041,6 +1044,88 @@ function setupDrive() {
   // closing the page with something not yet in Drive: the browser asks her first
   addEventListener('beforeunload', e => { if (pending && driveOn()) { if (drive.signedIn()) SYNC.now().catch(() => { }); e.preventDefault(); e.returnValue = ''; } });
   setInterval(tick, 60e3);
+}
+
+/* ── Google Calendar: rehearsals and deadlines in a "Baksviðs" calendar of her own (gcal.js says how) ── */
+const calOpts = () => { try { return JSON.parse(localStorage.getItem('bs.calOpts') || '{}'); } catch { return {}; } };
+async function calList() {
+  const works = ALL.filter(s => !s.trashed).map(s => s.id === SC?.id ? SC : s).filter(sc => sc.reh && (sc.reh.days || []).some(d => d.date)).map(sc => {
+    let d = null;
+    const data = () => {
+      if (d) return d;
+      const lines = (sc.text || '').split('\n'), types = sc.id === SC?.id ? ED.types() : F.classify(lines);
+      const scenes = scenesOf(lines, types), names = namesOf(lines, types, sc);
+      return d = { sc, lines, types, scenes, names, presence: presence(lines, types, names, scenes) };
+    };
+    return { sc, schedule: day => { const x = daySchedule(data(), day); return { rows: x.rows.map(r => ({ title: r.s.title || L('Atriði', 'Scene'), from: r.from })), calls: x.calls }; } };
+  });
+  return GC.wanted({ works, subs: await items.all('sub'), L, opts: calOpts(), titleOf: id => { const w = id === SC?.id ? SC : ALL.find(s => s.id === id); return w ? w.title || L('Án titils', 'Untitled') : id; } });
+}
+let calTimer = 0, calBusy = null;
+function calSoon(ms = 1500) { clearTimeout(calTimer); calTimer = setTimeout(() => calNow().catch(() => { }), ms); }
+/** sends what changed (nothing, when nothing did); `force` sends even an unchanged set (after she deleted things in Google) */
+async function calNow({ force = false } = {}) {
+  if (!drive.calWanted() || !drive.calGranted()) return null;
+  if (calBusy) return calBusy;
+  calBusy = (async () => {
+    try {
+      await save(); if (ROOMSX && ROOMSX.flush) await ROOMSX.flush();
+      const list = await calList(), fp = GC.fingerprint(list);
+      if (!force && localStorage.getItem('bs.calFp') === fp) return null;
+      const r = await GC.push({ api: drive, list,
+        getCal: async () => (await items.get('gcal'))?.cal || '',
+        setCal: async cal => { await items.put({ id: 'gcal', kind: 'gcal', cal, updated: Date.now() }); changed(2000); } });
+      localStorage.setItem('bs.calFp', fp);
+      localStorage.setItem('bs.calLast', JSON.stringify({ at: Date.now(), n: list.length }));
+      localStorage.removeItem('bs.calErr');
+      if (r.made || r.changed || r.removed) status(L('Google dagatal: ', 'Google Calendar: ') + [r.made && L(`${r.made} bætt við`, `${r.made} added`), r.changed && L(`${r.changed} breytt`, `${r.changed} changed`), r.removed && L(`${r.removed} tekið út`, `${r.removed} removed`)].filter(Boolean).join(', '), 'is-ok');
+      return r;
+    } catch (e) {
+      localStorage.setItem('bs.calErr', (e && e.message) || 'villa'); console.warn('Calendar', e); throw e;
+    } finally { calBusy = null; }
+  })();
+  return calBusy;
+}
+function calDlg() {
+  const o = calOpts();
+  const chk = (k, label, sub) => h('label', { class: 'bs-check bs-calopt' }, h('input', { type: 'checkbox', checked: o[k] !== false || null, onchange: e => { o[k] = e.target.checked; localStorage.setItem('bs.calOpts', JSON.stringify(o)); calSoon(300); } }), h('span', {}, label, h('small', {}, sub)));
+  const st = h('p', { class: 'bs-hint' });
+  const paint = () => {
+    let last = null; try { last = JSON.parse(localStorage.getItem('bs.calLast') || 'null'); } catch { }
+    const err = localStorage.getItem('bs.calErr');
+    st.textContent = !drive.calWanted() ? L('Ekki tengt.', 'Not connected.')
+      : !drive.calGranted() ? L('Tengingin við Google rann út: smelltu á „Tengja aftur“.', 'The connection to Google ran out: click “Connect again”.')
+      : err ? L('Síðasta tilraun tókst ekki: ', 'The last try did not work: ') + err
+      : last ? L(`Tengt. ${last.n} atburðir í dagatalinu „Baksviðs“ — síðast kl. ${new Date(last.at).toTimeString().slice(0, 5)}.`, `Connected. ${last.n} events in the “Baksviðs” calendar — last at ${new Date(last.at).toTimeString().slice(0, 5)}.`)
+      : L('Tengt.', 'Connected.');
+    foot.replaceChildren(...buttons());
+  };
+  const busy = async fn => { st.textContent = L('Augnablik …', 'One moment …'); try { await fn(); } catch (e) { localStorage.setItem('bs.calErr', (e && e.message) || 'villa'); } paint(); };
+  const buttons = () => !drive.calWanted() || !drive.calGranted() ? [
+    h('button', { class: 'bs-btn is-main', type: 'button', onclick: () => busy(async () => {
+      localStorage.setItem('bs.calOn', '1');
+      await connect();
+      if (!drive.calGranted()) { localStorage.removeItem('bs.calOn'); throw new Error(L('Aðgangur að dagatalinu var ekki veittur', 'Access to the calendar was not given')); }
+      localStorage.removeItem('bs.calFp'); await calNow({ force: true });
+    }) }, drive.calWanted() ? L('Tengja aftur', 'Connect again') : L('Tengja Google dagatal', 'Connect Google Calendar')),
+    drive.calWanted() ? h('button', { class: 'bs-btn', type: 'button', onclick: () => { localStorage.removeItem('bs.calOn'); paint(); } }, L('Aftengja', 'Disconnect')) : null,
+  ].filter(Boolean) : [
+    h('button', { class: 'bs-btn', type: 'button', onclick: () => busy(() => calNow({ force: true })) }, L('Uppfæra núna', 'Update now')),
+    h('a', { class: 'bs-btn', href: GC.CAL_URL, target: '_blank', rel: 'noopener' }, L('Opna Google dagatal ↗', 'Open Google Calendar ↗')),
+    h('button', { class: 'bs-btn', type: 'button', onclick: () => { localStorage.removeItem('bs.calOn'); localStorage.removeItem('bs.calFp'); paint(); status(L('Dagatalið er aftengt. „Baksviðs“ er enn í Google dagatalinu þínu; þar má eyða því.', 'The calendar is disconnected. “Baksviðs” is still in your Google Calendar; you can delete it there.')); } }, L('Aftengja', 'Disconnect')),
+  ];
+  const foot = h('div', { class: 'bs-row' });
+  dialog(L('Google dagatal', 'Google Calendar'), [
+    h('p', { class: 'bs-row' }, L('Það sem hefur dagsetningu fer í dagatal sem heitir „Baksviðs“, og síminn minnir þig á.', 'What has a date goes into a calendar called “Baksviðs”, and your phone reminds you.'),
+      help(L('Baksviðs býr til sitt eigið dagatal í Google dagatalinu þínu og heldur því við: breytirðu æfingu eða fresti hér, breytist það þar. Það sem hverfur hér hverfur þar.', 'Baksviðs makes a calendar of its own in your Google Calendar and keeps it up to date: change a rehearsal or a deadline here and it changes there. What goes away here goes away there.'),
+        L('Það sér ekkert annað í dagatalinu þínu og snertir ekki önnur dagatöl. Það notar sömu Google-tengingu og Drive.', 'It sees nothing else in your calendar and touches no other calendar. It uses the same Google connection as Drive.'),
+        L('Viltu deila æfingunum með leikhópnum? Í Google dagatalinu: Stillingar → „Baksviðs“ → Deila.', 'Want to share the rehearsals with the cast? In Google Calendar: Settings → “Baksviðs” → Share.'))),
+    chk('reh', L('Æfingar', 'Rehearsals'), L('Sviðið → Æfingar: tíminn, staðurinn, atriðin og hvenær hver er boðaður · áminning daginn áður og klukkutíma áður', 'Stage → Rehearsals: the hours, the place, the scenes and when each person is called · reminders the day before and an hour before')),
+    chk('subs', L('Skilafrestir', 'Deadlines'), L('Umsóknir: þar til umsóknin er send · áminning viku fyrir og daginn áður, kl. 9', 'Submissions: until it is sent · reminders a week before and the day before, at 9')),
+    chk('answers', L('Svar væntanlegt', 'Answers expected'), L('Þegar umsókn er send og þú veist hvenær svarið kemur · án áminningar', 'Once a submission is sent and you know when the answer comes · no reminder')),
+    st,
+  ], [foot]);
+  paint();
 }
 
 /* ── the rooms ── */

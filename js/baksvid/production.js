@@ -8,13 +8,13 @@
    And the pages for others: an actor's sides, the cue sheet, the props list.
    Everything is read from the script itself; only what she adds (a costume, a note, a drawing) is kept,
    on the script (sc.plot, sc.props, sc.plans). */
-import * as F from './fountain.js?v=20261211l';
-import * as LX from './layout.js?v=20261211l';
-import { h, fill, L, EN, LANG, LOC, dateLong, help } from './ui.js?v=20261211l';
-import { pickSound, bank, srcOf } from './sounds.js?v=20261211l';
-import { renderSpaces, renderRehearsals } from './spaces.js?v=20261211l';
-import { SYMS, symName, symbolSVG, autoPlan, fromGemini, sceneLines } from './stageplan.js?v=20261211l';
-import { stagePlan, hasKey } from './ask.js?v=20261211l';
+import * as F from './fountain.js?v=20261211m';
+import * as LX from './layout.js?v=20261211m';
+import { h, fill, L, EN, LANG, LOC, dateLong, help } from './ui.js?v=20261211m';
+import { pickSound, bank, srcOf } from './sounds.js?v=20261211m';
+import { renderSpaces, renderRehearsals } from './spaces.js?v=20261211m';
+import { SYMS, symName, symbolSVG, autoPlan, fromGemini, sceneLines } from './stageplan.js?v=20261211m';
+import { stagePlan, hasKey } from './ask.js?v=20261211m';
 
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const nameRe = nm => new RegExp('(^|[^\\p{L}])' + reEsc(nm) + '([^\\p{L}]|$)', 'iu');
@@ -154,10 +154,10 @@ export function createStage(ctx) {
       h('div', { class: 'bs-cards__head' },
         help(L('Settu hlut innan slaufusviga í handritinu, {bolli}, og hann fer á listann. Ef orðið beygist: {bollann|bolli} — það fyrra stendur í textanum, það seinna á listanum. ⌘⇧O setur sviga utan um valið orð.', 'Put a thing in curly brackets in the script, {cup}, and it goes on the list. If the word changes form: {cups|cup} — the first stands in the text, the second on the list. ⌘⇧O puts brackets round the selected word.')),
         list.length ? h('button', { class: 'bs-btn', type: 'button', onclick: () => printDoc('props') }, L('Prenta', 'Print')) : null),
-      list.length ? h('div', { class: 'bs-tablewrap' }, h('table', { class: 'bs-table' },
+      list.length ? h('div', { class: 'bs-tablewrap' }, h('table', { class: 'bs-table bs-propstable' },
         h('thead', {}, h('tr', {}, ...[L('Hlutur', 'Prop'), L('Atriði', 'Scenes'), L('Hver', 'Who'), L('Síðast', 'Last seen'), L('Hvaðan', 'Source'), L('Athugasemd', 'Note')].map(x => h('th', {}, x)))),
         h('tbody', {}, ...list.map(p => h('tr', {},
-          h('th', {}, h('button', { class: 'bs-link', type: 'button', onclick: () => ctx.goto(p.first + 1) }, p.name), h('small', { class: 'mono' }, ' ×' + p.lines.length)),
+          h('th', {}, h('button', { class: 'bs-propname', type: 'button', title: L('Sýna fyrsta staðinn í handritinu', 'Show the first place in the script'), onclick: () => ctx.goto(p.first + 1) }, p.name), h('small', { class: 'mono' }, ' ×' + p.lines.length)),
           h('td', {}, h('span', { class: 'bs-chips' }, ...p.scenes.map(sceneChip))),
           h('td', {}, p.who.join(', ') || '—'),
           h('td', {}, h('button', { class: 'bs-link bs-trunc', type: 'button', title: F.bare(lines[p.last]), onclick: () => ctx.goto(p.last + 1) }, F.bare(lines[p.last]).slice(0, 60))),
@@ -249,10 +249,7 @@ export function createStage(ctx) {
           : chk('stop', L('þaggar fyrri', 'silences earlier'), L('Það sem hljómar fyrir dofnar út þegar merkið kemur', 'What is already playing fades out when the cue comes')),
         f.sound ? chk('carry', L('heldur áfram í næsta atriði', 'carries into the next scene'), L('Hljóð endar annars sjálfkrafa þegar nýtt atriði byrjar', 'Otherwise a sound ends by itself when a new scene starts')) : null,
         h('label', { class: 'bs-fx__chk', title: L('Sekúndur sem hljóðið er að koma inn (og fyrri að fara)', 'Seconds the sound takes to come in (and the earlier one to go)') }, h('input', { type: 'number', min: 0, max: 20, step: .5, value: f.fade || 0, onchange: e => set({ fade: +e.target.value }) }), h('span', {}, 's'))),
-      f.sound ? h('span', { class: 'bs-fx__row' },
-        h('span', { class: 'bs-dimtxt' }, L('vinstri', 'left')),
-        h('input', { type: 'range', class: 'bs-fx__pan', min: -1, max: 1, step: .1, value: f.pan || 0, title: L('Hvaðan hljóðið kemur (miðja = báðir hátalarar); tvísmelltu fyrir miðju', 'Where the sound comes from (middle = both speakers); double-click for the middle'), oninput: e => set({ pan: +e.target.value || undefined }), ondblclick: e => { e.target.value = 0; set({ pan: undefined }); } }),
-        h('span', { class: 'bs-dimtxt' }, L('hægri', 'right')),
+      f.sound && f.dip == null ? h('span', { class: 'bs-fx__row' },
         f.dip == null ? h('button', { class: 'bs-link', type: 'button', title: L('Lætur merkið líka lækka það sem hljómar fyrir', 'Make the cue also turn down what was playing'), onclick: () => { set({ dip: .3 }); redraw(); } }, L('+ lækka hitt', '+ lower the rest')) : null) : null,
       dipRow);
   }

@@ -4,7 +4,7 @@
    gluggi …) become pieces; the characters in the scene stand where the text puts them, and move
    on the lines where a direction moves them. Gemini (ask.js stagePlan) can arrange the same pieces
    better; either way it is a suggestion she takes or leaves. */
-import * as F from './fountain.js?v=20261211l';
+import * as F from './fountain.js?v=20261211m';
 
 /* each symbol: its name, the words that call for it, its size on the plan (1 unit ≈ 2 cm at 1:50),
    where it goes (wall: along the back; seat: around a table; big: the middle), and its lines.
