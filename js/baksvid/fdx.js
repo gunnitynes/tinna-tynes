@@ -4,8 +4,8 @@
    the scene's synopsis as its summary, two speaking at once as DualDialogue, bold / italic / underline.
    Light and sound cues and her own [[notes]] stay out (they live in Baksviðs and in the .fountain file).
    In: the same, back to the script's own marks. */
-import { classify, nameOf, sceneNumbers, SCENE_NO_RE, prefixOf } from './fountain.js?v=20261211k';
-import { runsOf } from './layout.js?v=20261211k';
+import { classify, nameOf, sceneNumbers, SCENE_NO_RE, prefixOf } from './fountain.js?v=20261211l';
+import { runsOf } from './layout.js?v=20261211l';
 
 const x = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const style = r => [r.b && 'Bold', r.i && 'Italic', r.u && 'Underline'].filter(Boolean).join('+');

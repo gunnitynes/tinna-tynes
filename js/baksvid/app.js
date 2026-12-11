@@ -4,29 +4,29 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261211k';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261211k';
-import { createEditor, LABEL } from './editor.js?v=20261211k';
-import * as realDrive from './drive.js?v=20261211k';
+import * as F from './fountain.js?v=20261211l';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261211l';
+import { createEditor, LABEL } from './editor.js?v=20261211l';
+import * as realDrive from './drive.js?v=20261211l';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261211k';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num } from './ui.js?v=20261211k';
-import { items, media } from './store.js?v=20261211k';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261211k';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261211k';
-import { renderTranslation } from './translation.js?v=20261211k';
-import { openTableRead } from './tableread.js?v=20261211k';
-import { gate, locked, lockAgain } from './gate.js?v=20261211k';
-import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261211k';
-import { createBoard } from './board.js?v=20261211k';
-import { programmeDlg, packageDlg } from './pages.js?v=20261211k';
-import { runTour } from './tour.js?v=20261211k';
-import * as LX from './layout.js?v=20261211k';
-import { toFDX, fromFDX } from './fdx.js?v=20261211k';
-import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261211k';
-import { openLearn } from './learn.js?v=20261211k';
-import { makeDemo } from './demo.js?v=20261211k';
+import { createSync } from './sync.js?v=20261211l';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num } from './ui.js?v=20261211l';
+import { items, media } from './store.js?v=20261211l';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261211l';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261211l';
+import { renderTranslation } from './translation.js?v=20261211l';
+import { openTableRead } from './tableread.js?v=20261211l';
+import { gate, locked, lockAgain } from './gate.js?v=20261211l';
+import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261211l';
+import { createBoard } from './board.js?v=20261211l';
+import { programmeDlg, packageDlg } from './pages.js?v=20261211l';
+import { runTour } from './tour.js?v=20261211l';
+import * as LX from './layout.js?v=20261211l';
+import { toFDX, fromFDX } from './fdx.js?v=20261211l';
+import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261211l';
+import { openLearn } from './learn.js?v=20261211l';
+import { makeDemo } from './demo.js?v=20261211l';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : num(Math.round(p * 10) / 10, p % 1 ? 1 : 0) + L(' bls', ' pp');
@@ -1192,15 +1192,26 @@ async function boot() {
   // ⌘⌥G: go to a page (before the editor's own go-to-line takes the keys)
   addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.altKey && e.code === 'KeyG' && prefs.room === 'handrit') { e.preventDefault(); e.stopPropagation(); goPageDlg(); } }, true);
   $('#bsStats').addEventListener('click', () => { if (prefs.room === 'handrit') previewPages(); });
-  $('#bsFile').addEventListener('change', async e => {
-    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const SCRIPTFILE = /\.(fountain|txt|spmd|fdx)$/i;
+  $('#bsOpen').addEventListener('click', () => $('#bsFile').click());
+  $('#bsFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) openFile(f); });
+  // a .fountain or .fdx file dragged into the window (anywhere the room itself does not take files) becomes a new work
+  addEventListener('dragover', e => { if (!e.defaultPrevented && [...(e.dataTransfer?.items || [])].some(i => i.kind === 'file')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+  addEventListener('drop', e => {
+    if (e.defaultPrevented) return;
+    const f = [...(e.dataTransfer?.files || [])].find(f => SCRIPTFILE.test(f.name));
+    e.preventDefault();
+    if (f) openFile(f);
+    else if (e.dataTransfer?.files?.length) status(L('Hér opnast .fountain- og .fdx-skrár', 'Only .fountain and .fdx files open here'));
+  });
+  async function openFile(f) {
     const src = await f.text();
     let got;
     if (/\.fdx$/i.test(f.name) || /^\s*<\?xml[\s\S]{0,400}<FinalDraft/.test(src)) { try { got = fromFDX(src); } catch { return alert(L('Þessi .fdx-skrá opnaðist ekki.', 'This .fdx file did not open.')); } }
     else got = F.fromFountain(src);
     const { text, meta } = got;
-    newScript(text, { ...meta, title: meta.title || f.name.replace(/\.(fountain|txt|spmd|fdx)$/i, '') });
-  });
+    newScript(text, { ...meta, title: meta.title || f.name.replace(SCRIPTFILE, '') });
+  }
   $('#bsBackup').addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
     try { const n = await restore(JSON.parse(await f.text())); ALL = await scripts.all(); renderList(); alert(n ? L(`${n} verk sett inn.`, `${n} works restored.`) : L('Ekkert nýtt í afritinu: allt var þegar hér, jafn nýtt eða nýrra.', 'Nothing new in the backup: everything was already here, as new or newer.')); }
@@ -1209,6 +1220,7 @@ async function boot() {
   addEventListener('keydown', e => {
     if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); save(); }
     if ((e.metaKey || e.ctrlKey) && e.key === 'p') { e.preventDefault(); printScript(); }
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && (e.key === 'o' || e.key === 'O')) { e.preventDefault(); $('#bsFile').click(); }
     if ((e.metaKey || e.ctrlKey) && e.shiftKey && (e.key === 'x' || e.key === 'X') && prefs.view === 'script' && prefs.room === 'handrit') { e.preventDefault(); toScraps(); }
     if (e.key === 'Escape' && document.body.classList.contains('is-asking') && !document.querySelector('dialog[open]')) ASK.toggle(false);
     if (e.key === 'Escape' && document.body.classList.contains('is-focus') && !document.querySelector('dialog[open]')) document.body.classList.remove('is-focus');

@@ -1212,3 +1212,4 @@ html[lang="en"] .bs-paper .cm-line.sl-dual::after { content: "side by side"; }
 .pl-piece .pl-sym__ln { fill: none; stroke: #2a231c; stroke-width: 2; }
 .pl-piece.is-sel .pl-sym__bg { stroke: #8fb8ff; stroke-width: 3; }
 .pp-plan .pl-piece .pl-sym__bg { fill: #eee; } .pp-plan .pl-piece .pl-sym__ln { stroke: #000; fill: none; }
+.bs-newrow { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 8px; }
