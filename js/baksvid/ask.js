@@ -7,8 +7,8 @@
                 (names, ages, time, who knows what) — and only points.
    Gemini runs with her own key from Google AI Studio, kept only in this browser. The answers that
    must be questions come back as a list the page checks: anything that is not a question is dropped. */
-import { $, h, fill, grow, L, EN, LANG } from './ui.js?v=20261210zl';
-import * as F from './fountain.js?v=20261210zl';
+import { $, h, fill, grow, L, EN, LANG } from './ui.js?v=20261211e';
+import * as F from './fountain.js?v=20261211e';
 
 const DECK_EN = {
   'The character': [

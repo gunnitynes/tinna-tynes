@@ -6,10 +6,11 @@
    together with the original as it was when she translated it, so when the original changes
    afterwards the piece says "changed since" and shows exactly what changed.
    Kept on the script: sc.tr = { lang, title, parts: { key: { text, src, at, auto } } } */
-import * as F from './fountain.js?v=20261210zl';
-import { h, fill, L, LANG, dateLong, grow, help } from './ui.js?v=20261210zl';
-import { changedLines } from './production.js?v=20261210zl';
-import { translatePiece, hasKey } from './ask.js?v=20261210zl';
+import * as F from './fountain.js?v=20261211e';
+import * as LX from './layout.js?v=20261211e';
+import { h, fill, L, LANG, dateLong, grow, help } from './ui.js?v=20261211e';
+import { changedLines } from './production.js?v=20261211e';
+import { translatePiece, hasKey } from './ask.js?v=20261211e';
 
 /** the play in pieces: what comes before the first heading, then each act and scene */
 export function piecesOf(lines, types) {
@@ -114,7 +115,7 @@ export function renderTranslation(box, ctx, only) {
           busy = false; renderTranslation(box, ctx, filter);
           if (err) alert(L('Stoppaði: ', 'Stopped: ') + err.message);
         } }, L(`Vélþýða allt óþýtt (${count('todo')})`, `Machine-translate the rest (${count('todo')})`)) : null,
-        h('button', { class: 'bs-btn', type: 'button', onclick: () => ctx.print(F.toHTML(translatedText(sc, types), { ...(sc.meta || {}), title: tr.title || sc.title, draft: [tr.lang, dateLong()].filter(Boolean).join(' · ') }), tr.title || sc.title) }, L('Prenta þýðinguna', 'Print the translation')),
+        h('button', { class: 'bs-btn', type: 'button', onclick: () => { const t2 = translatedText(sc, types), d = LX.scriptDoc({ ...sc, text: t2, lock: null }, F.classify(t2.split('\n')), { meta: { ...(sc.meta || {}), title: tr.title || sc.title, draft: [tr.lang, dateLong()].filter(Boolean).join(' · ') }, words: /^(en|english|enska)/i.test(tr.lang || '') ? { more: 'MORE', cont: 'CONT’D' } : undefined, T: { by: /^(en|english|enska)/i.test(tr.lang || '') ? 'by' : L('eftir', 'by'), cast: '' } }); ctx.print(LX.pagesHTML(d.pages, { paper: d.paper }), tr.title || sc.title); } }, L('Prenta þýðinguna', 'Print the translation')),
         h('button', { class: 'bs-btn', type: 'button', onclick: () => ctx.download((tr.title || sc.title || 'thyding') + (tr.lang ? ' (' + tr.lang + ')' : '') + '.fountain', F.toFountain(translatedText(sc, types), { ...(sc.meta || {}), title: tr.title || sc.title })) }, '.fountain'))),
     count('todo') && done ? h('p', { class: 'bs-hint' }, L('Óþýddir hlutar prentast á frummálinu.', 'Untranslated pieces print in the original.')) : null,
     ...(shown.length ? shown.map(row) : [h('p', { class: 'bs-empty' }, L('Ekkert hér.', 'Nothing here.'))])));

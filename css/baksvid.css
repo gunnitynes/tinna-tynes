@@ -1073,3 +1073,41 @@ body:not([data-view="script"]) .bs-show { visibility: hidden; }
 .bs-pairs li small { margin-left: auto; flex: none; }
 .bs-pairs__n { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .bs-filter { min-width: 0; max-width: 100%; } .bs-filter > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── the script as real pages (layout.js): the sheet is the page, every line where the layout put it ── */
+@media print {
+  .bs-print .pp-pages { display: block; }
+  .bs-print .pp-pg { position: relative; overflow: hidden; break-after: page; page-break-after: always; margin: 0; font: 12pt/1 "Courier Prime", "Courier New", Courier, monospace !important; color: #000; }
+  .bs-print .pp-pg:last-child { break-after: auto; page-break-after: auto; }
+  .bs-print .pp-l { position: absolute; white-space: pre; line-height: 4.2333mm; height: 4.2333mm; }
+  .bs-print .pp-l i { font-style: italic; } .bs-print .pp-l b { font-weight: 700; }
+  .bs-print .pp-star { font-weight: 700; }
+  .bs-print .pp-cuebox { font-weight: 700; text-decoration: underline; }
+  .bs-print .pp-hlbar { position: absolute; background: #e6e6e6; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .bs-print .pp-l.is-hl { font-weight: 700; }
+  .bs-print .pp-wm { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-45deg); font: 700 64pt/1 Helvetica, Arial, sans-serif; color: rgba(0,0,0,.09); white-space: nowrap; letter-spacing: .05em; }
+}
+
+/* ── the editor: where each printed page begins, scene numbers in the margin, two at once ── */
+.bs-paper .cm-line.sl-pg { position: relative; }
+.bs-paper .cm-line.sl-pg::before { content: ""; position: absolute; left: -24px; right: -24px; top: -.55em; border-top: 1px dashed rgba(0,0,0,.16); pointer-events: none; }
+.bs-paper .cm-line.sl-pg::after { content: attr(data-pg) "."; position: absolute; right: -54px; top: -1.15em; font: 500 10px/1 var(--mono, "JetBrains Mono", monospace); color: rgba(0,0,0,.38); pointer-events: none; }
+body.is-darkpaper .bs-paper .cm-line.sl-pg::before { border-top-color: rgba(255,255,255,.14); }
+body.is-darkpaper .bs-paper .cm-line.sl-pg::after { color: rgba(255,255,255,.4); }
+.sl-sno { position: absolute; left: -46px; width: 36px; text-align: right; font: 500 11px/inherit var(--mono, "JetBrains Mono", monospace); color: rgba(0,0,0,.45); pointer-events: none; }
+body.is-darkpaper .sl-sno { color: rgba(255,255,255,.45); }
+.bs-paper .cm-line.sl-scene { position: relative; }
+.bs-paper .cm-line.sl-dual::after { content: "samtímis"; margin-left: 8px; font: 500 9.5px/1 var(--mono, "JetBrains Mono", monospace); letter-spacing: .08em; text-transform: uppercase; color: #fff; background: #8b5cf6; border-radius: 999px; padding: 2px 6px; vertical-align: 2px; }
+html[lang="en"] .bs-paper .cm-line.sl-dual::after { content: "side by side"; }
+
+/* scraps, and the lock in the versions dialog */
+.bs-scraps { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; max-height: 60vh; overflow: auto; }
+.bs-scraps li { border: 1px solid var(--rule); border-radius: 10px; padding: 8px 10px; }
+.bs-scraps pre { margin: 6px 0; white-space: pre-wrap; font: 12.5px/1.45 "Courier Prime", "Courier New", monospace; max-height: 9em; overflow: hidden; }
+.bs-revdot.is-lock { background: var(--cream); box-shadow: inset 0 0 0 2px var(--ink); }
+.bs-lockrow { margin-top: 8px; }
+/* page number and scene number inside the paper's edges, so they show at every width */
+.bs-paper .cm-line.sl-pg::before { left: 0; right: 0; }
+.bs-paper .cm-line.sl-pg::after { right: 0; top: -1.05em; padding: 0 0 0 6px; background: var(--paper, #f6f1e8); }
+.sl-sno { left: 0; width: auto; text-align: left; }
+.bs-paper .cm-line.sl-pg::after { right: 8px; }

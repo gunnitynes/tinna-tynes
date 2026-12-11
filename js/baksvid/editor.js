@@ -18,8 +18,8 @@ const [S, V, C, A, Q] = await Promise.all([
   import(CM + '@codemirror/autocomplete@6.20.4' + D),
   import(CM + '@codemirror/search@6.7.3' + D),
 ]);
-import { classify, prefixOf, nameOf, bare, TAG_RE, tagOf } from './fountain.js?v=20261210zl';
-import { EN, LANG } from './ui.js?v=20261210zl';
+import { classify, prefixOf, nameOf, bare, TAG_RE, tagOf, SCENE_NO_RE } from './fountain.js?v=20261211e';
+import { EN, LANG } from './ui.js?v=20261211e';
 
 const { EditorState, StateField, StateEffect, RangeSetBuilder, Prec, EditorSelection, Compartment, Annotation } = S;
 const fromDrive = Annotation.define();
@@ -30,6 +30,8 @@ let SOUNDS = {}, ON_SOUND = null, ON_END = null;
 const redraw = StateEffect.define();
 /* what she has chosen not to see in the script for now: 'SQ' 'LX' 'AV' (cues), 'note' (comments), 'synopsis', 'boneyard'; only hidden, never removed */
 let HIDE = new Set();
+/* where each printed page begins (0-based line → '12', '12A') and each scene's number (line → '4', '4A'), from layout.js */
+let PG = null, SNO = null;
 const plain = t => String(t || '').toLocaleLowerCase('is').normalize('NFC').replace(/\.(wav|mp3|flac|ogg|aiff?)$/, '').replace(/[^\p{L}\p{N}]+/gu, '');
 const { EditorView, Decoration, ViewPlugin, WidgetType, keymap, drawSelection, placeholder } = V;
 
@@ -58,6 +60,12 @@ export function currentType(st) {
 }
 
 /* ── the look: a class per line, the marks hidden, *emphasis* and [[notes]] shown as what they are ── */
+class SceneNo extends WidgetType {
+  constructor(t) { super(); this.t = t; }
+  eq(o) { return o.t === this.t; }
+  toDOM() { const s = document.createElement('span'); s.className = 'sl-sno'; s.textContent = this.t; s.setAttribute('aria-hidden', 'true'); return s; }
+  ignoreEvent() { return true; }
+}
 class Ghost extends WidgetType {
   constructor(text) { super(); this.text = text; }
   eq(o) { return o.text === this.text; }
@@ -97,6 +105,11 @@ function build(view) {
       const marks = [];
       const off = (a, z) => marks.push([a, z, Decoration.replace({})]);
       if (pre) marks.push([line.from, line.from + pre, Decoration.replace({})]);
+      // a locked scene number at the end of the heading is the margin's business; so is the ^ of two speaking at once
+      if (t === 'scene') { const m = line.text.match(SCENE_NO_RE); if (m) marks.push([line.from + m.index, line.to, Decoration.replace({})]); }
+      if (t === 'scene' && SNO && SNO.has(n - 1)) marks.push([line.from, line.from, Decoration.widget({ widget: new SceneNo(SNO.get(n - 1)), side: -1 })]);
+      const dual = t === 'character' && /\^\s*$/.test(line.text);
+      if (dual) { const k = line.text.lastIndexOf('^'); marks.push([line.from + k, line.to, Decoration.replace({})]); }
       if (n === cursorLine && line.length === pre && GHOST[t]) marks.push([line.to, line.to, Decoration.widget({ widget: new Ghost(GHOST[t]), side: 1 })]);
       else if (n === cursorLine && !line.length && shown === 'dialogue') marks.push([line.to, line.to, Decoration.widget({ widget: new Ghost(GHOST.dialogue), side: 1 })]);
       if (t !== 'boneyard' && line.length > pre) {
@@ -134,7 +147,8 @@ function build(view) {
       }
       // and the empty line after it, when there is an empty line before it too (no double gap)
       const fold = gone || (!line.length && goneBefore && blankBefore && n !== cursorLine);
-      deco.add(line.from, line.from, Decoration.line({ class: 'sl sl-' + (line.length ? t : 'empty sl-' + shown) + (REV && REV.has(n - 1) ? ' sl-rev' : '') + (fold ? ' sl-gone' : '') }));
+      const pg = PG && PG.get(n - 1);
+      deco.add(line.from, line.from, Decoration.line({ class: 'sl sl-' + (line.length ? t : 'empty sl-' + shown) + (REV && REV.has(n - 1) ? ' sl-rev' : '') + (fold ? ' sl-gone' : '') + (dual ? ' sl-dual' : '') + (pg && !fold ? ' sl-pg' : ''), attributes: pg && !fold ? { 'data-pg': pg } : {} }));
       if (fold) goneBefore = true; else { blankBefore = !line.length; goneBefore = false; }
       marks.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
       let last = -1;
@@ -302,6 +316,7 @@ export function createEditor({ parent, doc = '', names = () => [], onChange = ()
         C.history(), drawSelection(), EditorView.lineWrapping,
         A.autocompletion({ override: [completions(names)], icons: false, defaultKeymap: true }),
         Q.search({ top: true }),
+        EN ? [] : EditorState.phrases.of({ 'Find': 'Finna', 'Replace': 'Skipta út fyrir', 'next': 'næsta', 'previous': 'fyrri', 'all': 'allt', 'match case': 'há- og lágstafir', 'regexp': 'reglusegð', 'by word': 'heil orð', 'replace': 'skipta', 'replace all': 'skipta öllu', 'close': 'loka', 'current match': 'þetta', 'replaced $ matches': 'skipti $ sinnum', 'replaced match on line $': 'skipti í línu $', 'on line': 'í línu', 'Go to line': 'Fara í línu', 'go': 'fara' }),
         Prec.high(keymap.of(keys)),
         keymap.of([...C.defaultKeymap, ...C.historyKeymap, ...Q.searchKeymap]),
         tw.of(typewriterExt(false)),
@@ -379,5 +394,18 @@ export function createEditor({ parent, doc = '', names = () => [], onChange = ()
     },
     /** the lines to mark as changed since a revision (a Set of 0-based line numbers, or null) */
     revision: set => { REV = set; view.dispatch({ effects: redraw.of(null) }); },
+    /** printed pages and scene numbers, to show in the margin (Maps of 0-based line → label, or null) */
+    paging: (pages, nums) => { PG = pages; SNO = nums; view.dispatch({ effects: redraw.of(null) }); },
+    /** the find-and-replace bar */
+    find: () => { Q.openSearchPanel(view); return true; },
+    /** two speaking at once: the speech the cursor is in gets (or loses) the ^ that sets it beside the one before */
+    dual: () => {
+      const st = view.state, types = st.field(typesField); let n = st.doc.lineAt(st.selection.main.head).number;
+      while (n > 1 && ['dialogue', 'paren', 'lyric', 'note'].includes(types[n - 1])) n--;
+      if (types[n - 1] !== 'character') return false;
+      const line = st.doc.line(n), m = line.text.match(/\s*\^\s*$/);
+      view.dispatch(m ? { changes: { from: line.from + m.index, to: line.to } } : { changes: { from: line.to, insert: ' ^' } });
+      return true;
+    },
   };
 }

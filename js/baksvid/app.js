@@ -4,25 +4,27 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261210zl';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261210zl';
-import { createEditor, LABEL } from './editor.js?v=20261210zl';
-import * as realDrive from './drive.js?v=20261210zl';
+import * as F from './fountain.js?v=20261211e';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261211e';
+import { createEditor, LABEL } from './editor.js?v=20261211e';
+import * as realDrive from './drive.js?v=20261211e';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261210zl';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help } from './ui.js?v=20261210zl';
-import { items, media } from './store.js?v=20261210zl';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261210zl';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261210zl';
-import { renderTranslation } from './translation.js?v=20261210zl';
-import { openTableRead } from './tableread.js?v=20261210zl';
-import { gate, locked, lockAgain } from './gate.js?v=20261210zl';
-import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261210zl';
-import { createBoard } from './board.js?v=20261210zl';
-import { programmeDlg, packageDlg } from './pages.js?v=20261210zl';
-import { runTour } from './tour.js?v=20261210zl';
-import { createStage, renderMap, sidesHTML, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS } from './production.js?v=20261210zl';
+import { createSync } from './sync.js?v=20261211e';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help } from './ui.js?v=20261211e';
+import { items, media } from './store.js?v=20261211e';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261211e';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261211e';
+import { renderTranslation } from './translation.js?v=20261211e';
+import { openTableRead } from './tableread.js?v=20261211e';
+import { gate, locked, lockAgain } from './gate.js?v=20261211e';
+import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261211e';
+import { createBoard } from './board.js?v=20261211e';
+import { programmeDlg, packageDlg } from './pages.js?v=20261211e';
+import { runTour } from './tour.js?v=20261211e';
+import * as LX from './layout.js?v=20261211e';
+import { toFDX, fromFDX } from './fdx.js?v=20261211e';
+import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS } from './production.js?v=20261211e';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : (Math.round(p * 10) / 10).toLocaleString(LOC) + L(' bls', ' pp');
@@ -157,16 +159,16 @@ function renderOutline() {
   const box = $('#bsOutline'); if (!box || !SC) return;
   const lines = SC.text.split('\n'), types = ED.types(), parts = F.outline(lines, types);
   if (!parts.length) { fill(box, h('p', { class: 'bs-hint' }, L('Atriðin birtast hér um leið og þú skrifar þau (Tab → Atriði).', 'Scenes appear here as soon as you write them (Tab → Scene).'))); return; }
-  let scene = 0;
+  const nums = F.sceneNumbers(lines, types), lay = LAY();
   const here = parts.filter(p => p.line < lineNow).pop();
   fill(box, ...parts.map(p => h('button', {
     class: 'bs-ol bs-ol--' + p.type + (p === here ? ' is-on' : ''), type: 'button', onclick: () => { show('script'); ED.goto(p.line + 1); },
-  }, p.type === 'scene' ? h('span', { class: 'mono bs-ol__n' }, String(++scene)) : null, h('span', { class: 'bs-ol__t' }, p.title || (p.type === 'act' ? L('Þáttur', 'Act') : L('Atriði', 'Scene'))), h('span', { class: 'mono bs-ol__p' }, String(F.pageAt(lines, p.line, types))))));
+  }, p.type === 'scene' ? h('span', { class: 'mono bs-ol__n' }, nums.get(p.line) || '') : null, h('span', { class: 'bs-ol__t' }, p.title || (p.type === 'act' ? L('Þáttur', 'Act') : L('Atriði', 'Scene'))), h('span', { class: 'mono bs-ol__p' }, lay.labelAt(p.line)))));
 }
 function renderStats() {
   if (!SC) return;
-  const m = F.measure(SC.text.split('\n'), ED.types());
-  $('#bsStats').textContent = `${m.words.toLocaleString(LOC)} ${L('orð', 'words')} · ${pages(m.pages)} · ~${mins(m.minutes)}`;
+  const m = F.measure(SC.text.split('\n'), ED.types()), n = LAY().pages.length; m.pages = n;
+  $('#bsStats').textContent = `${m.words.toLocaleString(LOC)} ${L('orð', 'words')} · ${n} ${L('bls', n === 1 ? 'page' : 'pp')} · ~${mins(m.minutes)}`;
   $('#bsStats').title = L(`Áætlað: ${pages(m.pages)} á A4 og um ${mins(m.minutes)} á sviði (talað orð ~130 á mínútu, sviðslýsingar hægar).`, `Estimate: ${pages(m.pages)} on A4 and about ${mins(m.minutes)} on stage (speech ~130 words a minute, stage directions slower).`);
 }
 function renderType() {
@@ -176,6 +178,7 @@ function renderType() {
 let outlineTimer = null;
 function refresh() {
   renderType(); renderStats();
+  clearTimeout(pageTimer); pageTimer = setTimeout(paging, 350);
   clearTimeout(outlineTimer); outlineTimer = setTimeout(renderOutline, 120);
   if (prefs.view === 'cards') renderCards();
   if (prefs.view === 'cast') renderCast();
@@ -203,7 +206,7 @@ function renderCards() {
       const card = h('article', { class: 'bs-card' + (isAct ? ' bs-card--act' : ''), draggable: 'true' },
         h('header', {}, isAct ? null : h('span', { class: 'mono bs-card__n' }, String(++n)),
           h('button', { class: 'bs-card__t', type: 'button', onclick: () => { show('script'); ED.goto(it.line + 1); } }, it.title || (isAct ? L('Þáttur', 'Act') : L('Atriði', 'Scene'))),
-          h('span', { class: 'mono bs-card__p' }, L('bls ', 'p. ') + F.pageAt(lines, it.line, types))),
+          h('span', { class: 'mono bs-card__p' }, L('bls ', 'p. ') + LAY().labelAt(it.line))),
         isAct ? null : h('textarea', {
           class: 'bs-card__syn', rows: 3, placeholder: L('Hvað gerist? Hvað breytist?', 'What happens? What changes?'), spellcheck: 'true', lang: LANG,
           onchange: e => {
@@ -249,6 +252,7 @@ function renderCast() {
         h('div', { class: 'bs-person__bar' }, h('i', { style: `width:${Math.round(x.words / total * 100)}%` })),
         h('textarea', { rows: 2, placeholder: L('Hver eru þau? (fer á persónulistann)', 'Who are they? (goes on the cast list)'), spellcheck: 'true', lang: LANG, oninput: e => { SC.chars[nm] = { ...d, desc: e.target.value }; touch(); } }, d.desc || ''),
         x.speeches ? h('button', { class: 'bs-link', type: 'button', onclick: () => { show('script'); ED.goto(x.first + 1); } }, L('Fyrsta lína →', 'First line →')) : null,
+        h('button', { class: 'bs-link', type: 'button', onclick: () => renameDlg(nm) }, L('Endurnefna…', 'Rename…')),
         !x.speeches ? h('button', { class: 'bs-link is-bad', type: 'button', onclick: () => { delete SC.chars[nm]; touch(); renderCast(); } }, L('Fjarlægja', 'Remove')) : null);
     })));
 }
@@ -336,6 +340,118 @@ async function soundForCue(key, fresh = false, end = false) {
 const MAPS = {};
 function renderMapView() { renderMap($('#bsMap'), { sc: () => SC, types: () => ED.types(), goto: goScript, state: MAPS }); }
 
+/* ── the printed pages (layout.js): counted one way everywhere: the margin, the outline, the cards, paper and PDF ── */
+let pageTimer = null;
+const LAY = () => LX.layoutCached(SC.text, LX.printOpts(SC, ED.types()));
+function paging() {
+  if (!SC || !ED) return;
+  const pg = new Map();
+  LAY().pages.forEach((p, k) => {
+    if (!k || !p.lines.length) return;
+    const first = p.lines.reduce((a, l) => l.y < a.y || (l.y === a.y && l.x < a.x) ? l : a);
+    if (first.src != null && !pg.has(first.src)) pg.set(first.src, p.label);
+  });
+  ED.paging(pg, SC.sceneNums ? F.sceneNumbers(SC.text.split('\n'), ED.types()) : null);
+}
+
+/* ── locking: scene numbers written into the headings (#12#), page starts kept with the text they had ── */
+function lockNumbers() {
+  const lines = SC.text.split('\n'), types = ED.types(), nums = F.sceneNumbers(lines, types), changes = []; let pos = 0;
+  lines.forEach((l, i) => { if (types[i] === 'scene' && !F.SCENE_NO_RE.test(l)) changes.push({ from: pos + l.replace(/\s+$/, '').length, to: pos + l.length, insert: ` #${nums.get(i)}#` }); pos += l.length + 1; });
+  if (changes.length) ED.view.dispatch({ changes });
+  status(L('Númer atriða læst', 'Scene numbers locked'));
+}
+function unlockNumbers() {
+  if (!confirm(L('Opna númerin? Atriðin raðast þá aftur 1, 2, 3 … og númerin á eldri útprentunum passa ekki lengur.', 'Unlock the numbers? The scenes run 1, 2, 3 … again and numbers on older printouts no longer match.'))) return;
+  const lines = SC.text.split('\n'), types = ED.types(), changes = []; let pos = 0;
+  lines.forEach((l, i) => { const m = types[i] === 'scene' && l.match(F.SCENE_NO_RE); if (m) changes.push({ from: pos + m.index, to: pos + l.length }); pos += l.length + 1; });
+  if (changes.length) ED.view.dispatch({ changes });
+}
+function lockPages() {
+  const types = ED.types(), base = LX.printOpts({ ...SC, lock: null }, types);
+  if (SC.sceneNums && !F.lockedNumbers(SC.text)) lockNumbers();
+  SC.lock = { text: SC.text, starts: LX.pageStarts(LX.layout(SC.text, base)), paper: base.paper, at: Date.now() };
+  touch(); paging(); renderStats(); status(L('Síðurnar læstar', 'Pages locked'));
+}
+function unlockPages() {
+  if (!confirm(L('Opna síðurnar? Blaðsíðutölurnar raðast þá upp á nýtt og passa ekki lengur við eintökin sem leikhópurinn er með.', 'Unlock the pages? The page numbers are counted afresh and no longer match the copies the company has.'))) return;
+  delete SC.lock; touch(); paging(); renderStats();
+}
+
+/* ── scraps: what she cuts, kept with the work (Final Draft's scrap pad) ── */
+function toScraps() {
+  const v = ED.view, doc = v.state.doc, sel = v.state.selection.main;
+  let from = sel.from, to = sel.to;
+  if (from === to) {   // nothing chosen: the block the cursor is in (a speech with its name, or a paragraph)
+    let a = doc.lineAt(from).number, b = a;
+    while (a > 1 && doc.line(a - 1).length) a--; while (b < doc.lines && doc.line(b + 1).length) b++;
+    from = doc.line(a).from; to = b < doc.lines ? doc.line(b + 1).from : doc.line(b).to;
+  }
+  const text = v.state.sliceDoc(from, to).replace(/\s+$/, '');
+  if (!text.trim()) return status(L('Veldu það sem á að fara í afganga', 'Choose what goes to the scraps'));
+  const lines = SC.text.split('\n'), parts = F.outline(lines, ED.types()).filter(p => p.type === 'scene' && p.line <= doc.lineAt(from).number - 1);
+  SC.scraps = [{ id: uid(), at: Date.now(), text, scene: parts.length ? parts[parts.length - 1].title : '' }, ...(SC.scraps || [])];
+  v.dispatch({ changes: { from, to }, userEvent: 'delete.cut' });
+  touch(); status(L('Fært í afganga (⋯ → Afgangar)', 'Moved to the scraps (⋯ → Scraps)'));
+}
+function scrapsDlg() {
+  const list = SC.scraps || [];
+  const d = dialog(L('Afgangar', 'Scraps'), [
+    h('p', { class: 'bs-hint' }, L('Það sem þú klipptir út með „→ Afgangar“ (neðst, eða ⌘⇧X). Ekkert af því prentast. Settu það aftur inn þar sem bendillinn er.', 'What you cut with “→ Scraps” (at the bottom, or ⌘⇧X). None of it prints. Put it back where the cursor is.')),
+    list.length ? h('ol', { class: 'bs-scraps' }, ...list.map(x => h('li', {},
+      h('small', { class: 'mono' }, when(x.at) + (x.scene ? ' · ' + x.scene : '')),
+      h('pre', {}, x.text.length > 600 ? x.text.slice(0, 600) + ' …' : x.text),
+      h('div', { class: 'bs-row' },
+        h('button', { class: 'bs-link', type: 'button', onclick: () => {
+          const v = ED.view, at = v.state.doc.lineAt(v.state.selection.main.head);
+          const ins = (at.length ? '\n\n' : '') + x.text + '\n';
+          v.dispatch({ changes: { from: at.to, insert: ins }, selection: { anchor: at.to + ins.length } });
+          d.close(); show('script');
+        } }, L('Setja inn hér', 'Put it back here')),
+        h('button', { class: 'bs-link is-bad', type: 'button', onclick: () => { if (!confirm(L('Henda þessum afgangi?', 'Throw this scrap away?'))) return; SC.scraps = SC.scraps.filter(y => y.id !== x.id); touch(); d.close(); scrapsDlg(); } }, L('Henda', 'Throw away')))))) : h('p', { class: 'bs-empty' }, L('Engir afgangar enn.', 'No scraps yet.')),
+  ]);
+}
+
+/* ── Final Draft ── */
+function fdxOut() {
+  download(fileName('.fdx'), toFDX(SC.text, { ...(SC.meta || {}), title: SC.meta?.title || SC.title }, { sceneNums: !!SC.sceneNums }), 'application/xml');
+  if (/\{(LX|LQ|LJÓS|LJOS|SQ|SND|HLJÓÐ|HLJOD|AV|VIDEO|MYND)\b/iu.test(SC.text)) status(L('Ljósa- og hljóðmerkin urðu eftir hér (.fountain geymir allt)', 'The light and sound cues stayed here (.fountain keeps everything)'));
+}
+
+/* ── a character renamed everywhere: the speeches, and (if she wants) the words, the cast, costumes, notes ── */
+function renameDlg(old) {
+  const lines = SC.text.split('\n'), types = ED.types();
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])${old.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'giu');
+  const heads = lines.filter((l, i) => types[i] === 'character' && F.nameOf(l) === old).length;
+  const inText = lines.reduce((n, l, i) => n + (['direction', 'dialogue', 'paren', 'lyric', 'scene', 'synopsis', 'act', 'transition'].includes(types[i]) ? (l.match(re) || []).length : 0), 0);
+  const nm = h('input', { type: 'text', value: old, spellcheck: 'false' });
+  let everywhere = true;
+  const d = dialog(L(`Endurnefna ${old}`, `Rename ${old}`), [
+    h('label', { class: 'bs-f' }, h('span', {}, L('Nýtt nafn', 'New name')), nm),
+    h('p', { class: 'bs-hint' }, L(`${heads} replikur bera nafnið.`, `${heads} speeches carry the name.`)),
+    inText ? h('label', { class: 'bs-check' }, h('input', { type: 'checkbox', checked: true, onchange: e => everywhere = e.target.checked }), L(`Líka þar sem nafnið stendur í textanum (${inText} sinnum)`, `Also where the name stands in the text (${inText} times)`)) : null,
+    h('p', { class: 'bs-hint' }, L('Lýsingin, leikarinn, búningarnir og glósurnar fylgja nýja nafninu.', 'The description, the actor, the costumes and the notes go with the new name.')),
+  ], [h('button', { class: 'bs-btn is-main', type: 'button', onclick: () => {
+    const nu = nm.value.trim().toLocaleUpperCase(LOC);
+    if (!nu || nu === old) return d.close();
+    const cap = w => w.charAt(0).toLocaleUpperCase(LOC) + w.slice(1).toLocaleLowerCase(LOC);
+    const changes = []; let pos = 0;
+    lines.forEach((l, i) => {
+      let nl = l;
+      if (types[i] === 'character' && F.nameOf(l) === old) nl = l.replace(re, nu);
+      else if (everywhere && ['direction', 'dialogue', 'paren', 'lyric', 'scene', 'synopsis', 'act', 'transition'].includes(types[i])) nl = l.replace(re, m => m === m.toLocaleUpperCase(LOC) ? nu : m === m.toLocaleLowerCase(LOC) ? nu.toLocaleLowerCase(LOC) : cap(nu));
+      if (nl !== l) changes.push({ from: pos, to: pos + l.length, insert: nl });
+      pos += l.length + 1;
+    });
+    const move = o => { if (o && o[old] !== undefined && o[nu] === undefined) { o[nu] = o[old]; delete o[old]; } };
+    move(SC.chars); move(SC.plot); if (SC.reh) { move(SC.reh.cast); (SC.reh.notes || []).forEach(n => { n.who = (n.who || []).map(w => w === old ? nu : w); }); }
+    if (SC.imm) (SC.imm.blocks || []).forEach(b => { if (b.who) b.who = b.who.map(w => w === old ? nu : w); });
+    if (changes.length) ED.view.dispatch({ changes });
+    touch(); d.close(); renderCast(); status(L(`${old} heitir nú ${nu}`, `${old} is now ${nu}`));
+  } }, L('Endurnefna', 'Rename'))]);
+  nm.select();
+}
+
 /* ── revisions: what changed since a version she picks, starred in the margin and on paper ── */
 let REVBASE = null, REVSET = null, revTimer = null;
 async function applyRev(now) {
@@ -384,8 +500,14 @@ async function versionsDlg() {
     SC.rev ? h('div', { class: 'bs-revnow' },
       h('span', { class: 'bs-revdot', style: `background:${REV_COLOURS[SC.rev.colour % REV_COLOURS.length][2]}` }),
       h('p', {}, h('b', {}, L(`${revName(SC.rev)} endurskoðun`, `${revName(SC.rev)} revision`)), L(` — breytingar síðan „${SC.rev.name}“ eru merktar með stjörnu á spássíunni${REVSET ? ` (${REVSET.size} línur)` : ''}.`, ` — changes since “${SC.rev.name}” are starred in the margin${REVSET ? ` (${REVSET.size} lines)` : ''}.`)),
-      h('button', { class: 'bs-link', type: 'button', onclick: () => printScript({ onlyChanged: true }) }, L('Prenta breyttu atriðin', 'Print the changed scenes')),
+      h('button', { class: 'bs-link', type: 'button', onclick: () => { d.close(); printDlg({ onlyChanged: true }); } }, L('Prenta breyttu síðurnar…', 'Print the changed pages…')),
       h('button', { class: 'bs-link', type: 'button', onclick: () => { delete SC.rev; touch(); applyRev(true); d.close(); versionsDlg(); } }, L('Hætta að merkja', 'Stop marking'))) : null,
+    h('div', { class: 'bs-revnow bs-lockrow' },
+      h('span', { class: 'bs-revdot' + (SC.lock ? ' is-lock' : '') }),
+      h('p', {}, SC.lock
+        ? [h('b', {}, L('Síðurnar eru læstar', 'The pages are locked')), L(` síðan ${dateLong(new Date(SC.lock.at))}. Blaðsíðutölurnar haldast: það sem bætist við fær 12A, 12B, og þar sem eitthvað hverfur stendur „12–13“.`, ` since ${dateLong(new Date(SC.lock.at))}. The page numbers stay: what is added gets 12A, 12B, and where something goes away the page reads “12–13”.`)]
+        : [h('b', {}, L('Læsa síðum', 'Lock the pages')), L(' þegar handritið er farið til leikhópsins: þá er síða 23 alltaf síða 23, og bara breyttu síðurnar eru prentaðar aftur.', ' once the script has gone to the company: then page 23 stays page 23, and only the changed pages are printed again.')]),
+      h('button', { class: 'bs-link', type: 'button', onclick: () => { SC.lock ? unlockPages() : lockPages(); d.close(); versionsDlg(); } }, SC.lock ? L('Opna síðurnar', 'Unlock the pages') : L('Læsa', 'Lock'))),
     h('div', { class: 'bs-row' }, name, h('button', { class: 'bs-btn is-main', type: 'button', onclick: async () => {
       await versions.add({ script: SC.id, name: name.value.trim() || L('Útgáfa ', 'Version ') + when(Date.now()), text: SC.text });
       d.close(); versionsDlg();
@@ -480,6 +602,10 @@ function printHTML(html, title, go = true) {
   if (go) save();
   $('#bsPrint').innerHTML = html;
   $('#bsPrint').dataset.font = prefs.font;
+  // the script's own pages carry their margins: the browser adds none (and the paper size is theirs)
+  const paper = (html.match(/class="pp-pages" data-paper="(\w+)"/) || [])[1];
+  let st = $('#bsPageCss'); if (st) st.remove();
+  if (paper) document.head.append(h('style', { id: 'bsPageCss' }, LX.pageCSS(paper)));
   if (!go) return;
   PRINTING = true;
   document.title = title || SC.title || L('Handrit', 'Script');
@@ -489,28 +615,58 @@ function printHTML(html, title, go = true) {
 /* the browser's own Print (its menu, or the share sheet on a tablet) gets the plain script, never what was printed last
    (a stage manager's copy with its cues, a cue sheet); and nothing is left behind after printing */
 addEventListener('beforeprint', () => { if (!PRINTING && SC && ED) printScript({ go: false }); });
-addEventListener('afterprint', () => { PRINTING = false; setTimeout(() => { if (!PRINTING) $('#bsPrint').innerHTML = ''; }, 500); });
-function printScript({ onlyChanged = false, cues = false, go = true } = {}) {
-  const lines = SC.text.split('\n'), types = ED.types();
-  const castList = SC.printCast === false || onlyChanged ? [] : (() => {
+addEventListener('afterprint', () => { PRINTING = false; setTimeout(() => { if (!PRINTING) { $('#bsPrint').innerHTML = ''; const st = $('#bsPageCss'); if (st) st.remove(); } }, 500); });
+const PR = () => ({ paper: 'a4', title: true, cast: SC.printCast !== false, wm: '', ...(SC.print || {}) });
+/** the play as pages to print or save: front pages, revision stars, cues for the stage manager, only the changed pages */
+function scriptDoc({ onlyChanged = false, cues = false, keep = null, hl = null, front = true } = {}) {
+  const lines = SC.text.split('\n'), types = ED.types(), pr = PR();
+  const castList = !pr.cast || onlyChanged || !front ? [] : (() => {
     const c = F.cast(lines);
     const names = [...new Set([...c.map(x => x.name), ...Object.keys(SC.chars || {})])];
     return names.map(n => ({ name: n, desc: (SC.chars?.[n] || {}).desc || '' }));
   })();
-  const meta = { ...(SC.meta || {}), title: SC.meta?.title || SC.title };
-  const opt = { castList, labels: { by: L('eftir', 'by'), cast: L('Persónur', 'Characters') }, cues: cues && (EN ? true : { LX: 'LJÓS', SQ: 'HLJÓÐ', AV: 'MYND' }) };
-  if (SC.rev && REVSET) {
-    opt.changed = REVSET;
-    meta.draft = [meta.draft, L(`${revName(SC.rev)} endurskoðun, `, `${revName(SC.rev)} revision, `) + dateLong()].filter(Boolean).join(' · ');
-  }
-  if (onlyChanged) {
-    if (!REVSET || !REVSET.size) return alert(L('Ekkert hefur breyst enn síðan útgáfan sem þú merktir frá.', 'Nothing has changed yet since the version you marked from.'));
-    const keep = scenesOf(lines, types).filter(p => [...REVSET].some(i => i >= p.line && i < p.end)).map(p => [p.line, p.end]);
-    if ([...REVSET].some(i => !keep.some(([x, z]) => i >= x && i < z))) keep.unshift([0, (scenesOf(lines, types)[0] || { line: lines.length }).line]);
-    opt.keep = keep; opt.pageOf = i => F.pageAt(lines, i, types); opt.pageLabel = L('bls. ', 'p. ');
-    return printHTML(`<header class="pp-dochead"><h1>${F.inline(meta.title || '')}</h1><p>${F.inline(L(`Breytt atriði — ${revName(SC.rev).toLowerCase()} endurskoðun, ${dateLong()}. Stjarna merkir breytta línu.`, `Changed scenes — ${revName(SC.rev).toLowerCase()} revision, ${dateLong()}. A star marks a changed line.`))}</p></header>` + F.toHTML(SC.text, {}, opt));
-  }
-  printHTML(F.toHTML(SC.text, meta, opt), null, go);
+  const meta = pr.title && front && !onlyChanged ? { ...(SC.meta || {}), title: SC.meta?.title || SC.title } : {};
+  const rev = SC.rev && REVSET ? { label: L(`${revName(SC.rev)} endurskoðun · ${dateLong()}`, `${revName(SC.rev)} revision · ${dateLong()}`) } : null;
+  const doc = LX.scriptDoc(SC, types, {
+    meta, castList, T: { by: L('eftir', 'by'), cast: L('Persónur', 'Characters') }, words: { more: L('MEIRA', 'MORE'), cont: L('FRAMH.', 'CONT’D') },
+    cues: cues && (EN ? { LX: 'LX', SQ: 'SQ', AV: 'AV' } : { LX: 'LJÓS', SQ: 'HLJÓÐ', AV: 'MYND' }), changed: rev ? REVSET : null, onlyChanged, keep, hl,
+  });
+  return { ...doc, o: { paper: doc.paper, watermark: (pr.wm || '').trim(), rev } };
+}
+function printScript({ onlyChanged = false, cues = false, go = true } = {}) {
+  if (onlyChanged && (!REVSET || !REVSET.size)) return alert(L('Ekkert hefur breyst enn síðan útgáfan sem þú merktir frá.', 'Nothing has changed yet since the version you marked from.'));
+  const d = scriptDoc({ onlyChanged, cues });
+  printHTML(LX.pagesHTML(d.pages, d.o), (SC.title || '') + (onlyChanged ? L(' — breyttar síður', ' — changed pages') : ''), go);
+}
+function pdfScript(o = {}) {
+  const d = scriptDoc(o);
+  download(fileName((o.onlyChanged ? L(' — breyttar síður', ' — changed pages') : o.cues ? L(' — sýningarstjóri', ' — stage manager') : '') + '.pdf'), LX.pagesPDF(d.pages, { ...d.o, title: SC.title }), 'application/pdf');
+}
+/** Prenta…: paper, what goes in front, a watermark; then print it, or save it as a PDF file */
+function printDlg(start = {}) {
+  const pr = PR(), set = (k, v) => { SC.print = { ...PR(), [k]: v }; touch(); };
+  let cues = !!start.cues, only = !!start.onlyChanged;
+  const chk = (label, on, fn, hint) => h('label', { class: 'bs-check', title: hint || '' }, h('input', { type: 'checkbox', checked: on, onchange: e => fn(e.target.checked) }), label);
+  const paper = h('select', { onchange: e => { set('paper', e.target.value); count(); }, disabled: !!SC.lock },
+    h('option', { value: 'a4', selected: pr.paper === 'a4' }, 'A4'), h('option', { value: 'letter', selected: pr.paper === 'letter' }, L('US Letter (Bandaríkin, Kanada)', 'US Letter (USA, Canada)')));
+  const n = h('span', { class: 'mono bs-hint' });
+  const count = () => { const d = scriptDoc({ onlyChanged: only, cues }); n.textContent = L(`${d.pages.length} ${d.pages.length % 10 === 1 && d.pages.length % 100 !== 11 ? 'síða' : 'síður'}`, `${d.pages.length} ${d.pages.length === 1 ? 'page' : 'pages'}`) + (only ? '' : L(` (handritið sjálft ${d.count})`, ` (the play itself ${d.count})`)); };
+  const wm = h('input', { type: 'text', value: pr.wm || '', placeholder: L('t.d. DRÖG eða nafnið þitt', 'e.g. DRAFT or your name'), oninput: e => set('wm', e.target.value), spellcheck: 'false' });
+  const d = dialog(L('Prenta og vista', 'Print and save'), [
+    h('label', { class: 'bs-f' }, h('span', {}, L('Pappír', 'Paper')), paper),
+    SC.lock ? h('p', { class: 'bs-hint' }, L('Síðurnar eru læstar, svo pappírinn er sá sem þær voru læstar á.', 'The pages are locked, so the paper is the one they were locked on.')) : null,
+    chk(L('Titilsíða', 'Title page'), pr.title, v => { set('title', v); count(); }),
+    chk(L('Persónulisti', 'Cast list'), pr.cast, v => { set('cast', v); SC.printCast = v; count(); }),
+    chk(L('Númer atriða á spássíunum', 'Scene numbers in the margins'), !!SC.sceneNums, v => { SC.sceneNums = v; touch(); paging(); renderOutline(); count(); }),
+    chk(L('Eintak sýningarstjórans: með ljósa- og hljóðmerkjum', 'Stage manager’s copy: with light and sound cues'), cues, v => { cues = v; count(); }),
+    SC.rev ? chk(L(`Bara síðurnar sem breyttust (${revName(SC.rev).toLowerCase()} endurskoðun)`, `Only the pages that changed (${revName(SC.rev).toLowerCase()} revision)`), only, v => { only = v; count(); }) : null,
+    h('label', { class: 'bs-f' }, h('span', {}, L('Vatnsmerki (valfrjálst)', 'Watermark (optional)')), wm),
+    n,
+  ], [
+    h('button', { class: 'bs-btn', type: 'button', onclick: () => { d.close(); pdfScript({ onlyChanged: only, cues }); } }, L('Sækja PDF', 'Download PDF')),
+    h('button', { class: 'bs-btn is-main', type: 'button', onclick: () => { d.close(); printScript({ onlyChanged: only, cues }); } }, L('Prenta', 'Print')),
+  ]);
+  count();
 }
 function printDoc(kind, o = {}) {
   const t = ED.types();
@@ -587,7 +743,10 @@ function sidesDlg() {
     h('p', { class: 'bs-hint' }, L('Prentar bara það sem leikarinn þarf, með blaðsíðutölum úr öllu handritinu svo allir tali um sömu síðu. Línurnar þeirra eru merktar.', 'Prints only what the actor needs, with page numbers from the whole script so everyone talks about the same page. Their lines are marked.')),
     h('label', { class: 'bs-f' }, h('span', {}, L('Persóna', 'Character')), who),
     h('label', { class: 'bs-f' }, h('span', {}, L('Hvað', 'What')), mode),
-  ], [h('button', { class: 'bs-btn is-main', type: 'button', onclick: () => { d.close(); printHTML(sidesHTML(SC, types, who.value, mode.value), SC.title + ' — ' + who.value); } }, L('Prenta', 'Print'))]);
+  ], [h('button', { class: 'bs-btn is-main', type: 'button', onclick: () => { d.close(); if (mode.value === 'cues') return printHTML(sidesHTML(SC, types, who.value, mode.value), SC.title + ' — ' + who.value);
+    const doc = scriptDoc({ keep: sidesKeep(SC, types, who.value), hl: who.value, front: false });
+    const cover = LX.frontPages({ title: SC.meta?.title || SC.title, credit: L('Hlutverk', 'Sides for'), author: who.value, draft: dateLong() }, [], LX.PAPER[doc.paper], { by: '', cast: '' });
+    printHTML(LX.pagesHTML([...cover, ...doc.pages], doc.o), SC.title + ' — ' + who.value); } }, L('Prenta', 'Print'))]);
 }
 function moreMenu(btn) {
   const close = () => { m.remove(); removeEventListener('pointerdown', out, true); };
@@ -595,8 +754,14 @@ function moreMenu(btn) {
   const item = (label, fn, sub) => h('button', { type: 'button', role: 'menuitem', onclick: () => { close(); fn(); } }, h('span', {}, label), sub ? h('small', {}, sub) : null);
   const m = h('div', { class: 'bs-menu', role: 'menu' },
     item(L('Titilsíða…', 'Title page…'), titleDlg),
-    item(L('Prenta / vista sem PDF', 'Print / save as PDF'), () => printScript(), '⌘P'),
-    item(L('Prenta með ljósa- og hljóðmerkjum', 'Print with light and sound cues'), () => printScript({ cues: true }), L('eintak sýningarstjórans', 'the stage manager’s copy')),
+    item(L('Finna og skipta út…', 'Find and replace…'), () => { show('script'); ED.find(); }, '⌘F'),
+    item((SC.sceneNums ? '✓ ' : '') + L('Númer atriða', 'Scene numbers'), () => { SC.sceneNums = !SC.sceneNums; touch(); paging(); renderOutline(); }, L('á spássíunni og á prenti', 'in the margin and in print')),
+    SC.sceneNums ? (F.lockedNumbers(SC.text)
+      ? item(L('Opna númer atriða…', 'Unlock scene numbers…'), unlockNumbers, L('þau raðast aftur 1, 2, 3 …', 'they run 1, 2, 3 … again'))
+      : item(L('Læsa númerum atriða', 'Lock scene numbers'), lockNumbers, L('ný atriði fá 12A, 12B …', 'new scenes get 12A, 12B …'))) : null,
+    item(L('Afgangar…', 'Scraps…') + ((SC.scraps || []).length ? ` (${SC.scraps.length})` : ''), scrapsDlg, L('það sem þú klipptir út, geymt', 'what you cut, kept')),
+    item(L('Prenta eða vista PDF…', 'Print or save a PDF…'), () => printDlg(), L('⌘P prentar strax · pappír, vatnsmerki', '⌘P prints at once · paper, watermark')),
+    item(L('Prenta með ljósa- og hljóðmerkjum…', 'Print with light and sound cues…'), () => printDlg({ cues: true }), L('eintak sýningarstjórans', 'the stage manager’s copy')),
     item(L('Hlutverk handa leikara…', 'Sides for an actor…'), sidesDlg, L('bara þeirra atriði', 'only their scenes')),
     item(L('Leikskrá…', 'Programme…'), () => programmeDlg(SC, { types: ED.types(), touch, print: (html, t) => printHTML(html, t) }), L('persónur, leikendur, aðstandendur, hljóðin', 'characters, cast, team, the sounds')),
     item(L('Atriðið sem drög fyrir vefinn…', 'This scene as a draft for the website…'), sceneToPost, L('bíður í /admin, ekkert birtist', 'waits in /admin, nothing is published')),
@@ -604,7 +769,8 @@ function moreMenu(btn) {
     item(L('Samlestur: lesið upphátt', 'Table read: read aloud'), () => { show('script'); openTableRead({ sc: () => SC, types: () => ED.types(), touch, goto: l => ED.goto(l), cursor: () => lineNow }); }, L('rödd fyrir hverja persónu, og tíminn', 'a voice per character, and the time')),
     h('hr'),
     item(L('Sækja sem .fountain', 'Download as .fountain'), () => download(fileName('.fountain'), F.toFountain(SC.text, { ...(SC.meta || {}), title: SC.meta?.title || SC.title })), L('opnast í Highland, Final Draft …', 'opens in Highland, Final Draft …')),
-    item(L('Opna .fountain-skrá…', 'Open a .fountain file…'), () => $('#bsFile').click(), L('verður nýtt verk', 'becomes a new work')),
+    item(L('Sækja sem Final Draft (.fdx)', 'Download as Final Draft (.fdx)'), fdxOut, L('ljósa- og hljóðmerki fylgja ekki', 'light and sound cues stay here')),
+    item(L('Opna .fountain- eða .fdx-skrá…', 'Open a .fountain or .fdx file…'), () => $('#bsFile').click(), L('verður nýtt verk', 'becomes a new work')),
     h('hr'),
     ...(SYNC ? [
       drive.signedIn() || localStorage.getItem('bs.driveOn')
@@ -885,6 +1051,8 @@ async function boot() {
   $$('.bs-el [data-t]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); ED.setType(b.dataset.t); elMenu(false); }));
   $$('.bs-el [data-tag]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); elMenu(false); if (b.dataset.tag === 'SQend') endHere(); else ED.tag(b.dataset.tag); }));
   $$('.bs-el [data-wrap]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); elMenu(false); ED.wrap('[[', ']]'); }));
+  $$('.bs-el [data-dual]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); elMenu(false); if (!ED.dual()) status(L('Settu bendilinn í seinni replikuna: hún fer við hlið þeirrar á undan', 'Put the cursor in the second speech: it goes beside the one before')); }));
+  $$('.bs-el [data-scrap]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); elMenu(false); toScraps(); }));
   $('#bsType').addEventListener('click', () => elMenu(!$('.bs-el').classList.contains('is-open')));
   ED.hide?.(prefs.hide || []);
   showLabel();
@@ -893,8 +1061,12 @@ async function boot() {
   addEventListener('keydown', e => { if (e.key === 'Escape') elMenu(false); });
   $('#bsFile').addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-    const { text, meta } = F.fromFountain(await f.text());
-    newScript(text, { ...meta, title: meta.title || f.name.replace(/\.(fountain|txt|spmd)$/i, '') });
+    const src = await f.text();
+    let got;
+    if (/\.fdx$/i.test(f.name) || /^\s*<\?xml[\s\S]{0,400}<FinalDraft/.test(src)) { try { got = fromFDX(src); } catch { return alert(L('Þessi .fdx-skrá opnaðist ekki.', 'This .fdx file did not open.')); } }
+    else got = F.fromFountain(src);
+    const { text, meta } = got;
+    newScript(text, { ...meta, title: meta.title || f.name.replace(/\.(fountain|txt|spmd|fdx)$/i, '') });
   });
   $('#bsBackup').addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -904,6 +1076,7 @@ async function boot() {
   addEventListener('keydown', e => {
     if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); save(); }
     if ((e.metaKey || e.ctrlKey) && e.key === 'p') { e.preventDefault(); printScript(); }
+    if ((e.metaKey || e.ctrlKey) && e.shiftKey && (e.key === 'x' || e.key === 'X') && prefs.view === 'script' && prefs.room === 'handrit') { e.preventDefault(); toScraps(); }
     if (e.key === 'Escape' && document.body.classList.contains('is-asking') && !document.querySelector('dialog[open]')) ASK.toggle(false);
     if (e.key === 'Escape' && document.body.classList.contains('is-focus') && !document.querySelector('dialog[open]')) document.body.classList.remove('is-focus');
     if (e.key === '?' && !e.target.closest('input, textarea, .cm-content, dialog')) helpDlg();

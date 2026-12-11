@@ -7,10 +7,11 @@
      Her words about the work are kept on the script (sc.pitch = { logline, synopsis, needs }) so the next application
      starts from them; her bio is kept on this computer (bs.bio), and what went into each package on the submission (x.pack).
    Nothing here is written for her: every text is hers, the rest is counted from the script. */
-import * as F from './fountain.js?v=20261210zl';
-import { h, dialog, grow, L, LANG, dateLong } from './ui.js?v=20261210zl';
-import { bank } from './sounds.js?v=20261210zl';
-import { scenesOf, namesOf } from './production.js?v=20261210zl';
+import * as F from './fountain.js?v=20261211e';
+import * as LX from './layout.js?v=20261211e';
+import { h, dialog, grow, L, LANG, dateLong } from './ui.js?v=20261211e';
+import { bank } from './sounds.js?v=20261211e';
+import { scenesOf, namesOf } from './production.js?v=20261211e';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const para = s => String(s || '').trim().split(/\n\s*\n/).filter(Boolean).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
@@ -25,6 +26,7 @@ const check = (o, k, label, def = true) => h('label', { class: 'bs-fx__chk' }, h
 function facts(sc, types) {
   const lines = sc.text.split('\n'); types = types || F.classify(lines);
   const scenes = scenesOf(lines, types), names = namesOf(lines, types, sc), m = F.measure(lines, types);
+  m.pages = LX.layoutCached(sc.text, LX.printOpts(sc, types)).pages.length;
   const cast = (sc.reh && sc.reh.cast) || {};
   const read = (sc.reads || []).find(r => r.whole);
   return { lines, types, scenes, names, m, cast, read,

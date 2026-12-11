@@ -106,8 +106,28 @@ export function tagOf(inner) {
 /** a line with its marks read: cues gone, props as their word */
 const untag = s => String(s).replace(TAG_RE, (_, x) => { const g = tagOf(x); return g.kind === 'cue' ? '' : g.word; }).replace(/[ \t]{2,}/g, ' ');
 
+/* ── scene numbers: Fountain keeps a locked number at the end of the heading, #12# or #12A# ── */
+export const SCENE_NO_RE = /\s*#([\p{L}\p{N}.\-]+)#\s*$/u;
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+/** every scene heading's number (line → '12', '12A'): in order while none is locked; once they are, a new scene
+    takes the number before it and a letter (12A, 12B), and one before the first takes A1 */
+export function sceneNumbers(lines, types = classify(lines)) {
+  const out = new Map(), at = [];
+  types.forEach((t, i) => { if (t === 'scene') at.push(i); });
+  const fixed = at.map(i => (lines[i].match(SCENE_NO_RE) || [])[1] || null);
+  if (!fixed.some(Boolean)) { at.forEach((i, k) => out.set(i, String(k + 1))); return out; }
+  const first = fixed.find(Boolean); let base = null, k = 0, pre = 0;
+  at.forEach((i, n) => {
+    if (fixed[n]) { base = fixed[n]; k = 0; out.set(i, base); }
+    else if (base == null) out.set(i, LETTERS[pre++ % 26] + first);
+    else out.set(i, base + LETTERS[k++ % 26]);
+  });
+  return out;
+}
+export const lockedNumbers = text => SCENE_NO_RE.test(text) && text.split('\n').some(l => /^\..*#[\p{L}\p{N}.\-]+#\s*$/u.test(l));
+
 /** what is said or shown, without marks: for counting words */
-export const bare = s => untag(s).replace(/\[\[[\s\S]*?\]\]/g, '').replace(/\[\[[\s\S]*$/, '').replace(/[*_]/g, '').replace(/^[@.!#=>~\s]+/, '').replace(/<\s*$/, '').trim();
+export const bare = s => untag(s).replace(SCENE_NO_RE, '').replace(/\[\[[\s\S]*?\]\]/g, '').replace(/\[\[[\s\S]*$/, '').replace(/[*_]/g, '').replace(/^[@.!#=>~\s]+/, '').replace(/<\s*$/, '').trim();
 const words = s => (bare(s).match(/[\p{L}\p{N}'’-]+/gu) || []).length;
 
 /** acts and scenes, with where they start and how long they are */
@@ -211,7 +231,7 @@ export function fromFountain(src) {
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 /** *italic*, **bold**, _underline_; notes and the cut parts left out */
 export function inline(s, cues = false) {
-  let src = String(s).replace(/\[\[[\s\S]*?\]\]/g, '').replace(/\[\[[\s\S]*$/, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  let src = String(s).replace(/\[\[[\s\S]*?\]\]/g, '').replace(/\[\[[\s\S]*$/, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(SCENE_NO_RE, '');
   const keep = [];
   src = src.replace(TAG_RE, (_, x) => { const g = tagOf(x); if (g.kind === 'prop') return g.word; if (!cues) return ''; keep.push(g); return '\u0001' + (keep.length - 1) + '\u0001'; }).replace(/[ \t]{2,}/g, ' ');
   return inlineMarks(src).replace(/\u0001(\d+)\u0001/g, (_, k) => `<span class="pp-cue pp-cue--${keep[k].dept}">${esc((cues[keep[k].dept] || keep[k].dept) + ' ' + keep[k].num + (keep[k].end ? ' ' + (cues.SQ === 'HLJÓÐ' ? 'ÚT' : 'OUT') : ''))}</span>`);
