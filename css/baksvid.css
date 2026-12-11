@@ -236,7 +236,7 @@ body.is-focus .bs-paper { box-shadow: none; }
 .bs-keys { display: grid; gap: 2px; margin-bottom: 14px; }
 .bs-key { display: grid; grid-template-columns: 150px 1fr; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--rule); font-size: 13px; }
 .bs-key .mono { color: var(--accent); font-size: 11px; padding-top: 2px; }
-.bs-menu { position: fixed; z-index: 50; background: var(--ink-2); border: 1px solid var(--rule); border-radius: 12px; padding: 6px; min-width: 260px; box-shadow: 0 24px 60px rgba(0,0,0,.55); }
+.bs-menu { position: fixed; z-index: 50; overflow-y: auto; overscroll-behavior: contain; background: var(--ink-2); border: 1px solid var(--rule); border-radius: 12px; padding: 6px; min-width: 260px; box-shadow: 0 24px 60px rgba(0,0,0,.55); }
 .bs-menu button { display: grid; width: 100%; text-align: left; background: none; border: 0; border-radius: 8px; padding: 7px 10px; font-size: 13.5px; }
 .bs-menu button:hover { background: var(--ink-3); }
 .bs-menu small { color: var(--dim); font-size: 11px; }
