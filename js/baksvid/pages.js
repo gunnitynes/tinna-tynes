@@ -7,11 +7,11 @@
      Her words about the work are kept on the script (sc.pitch = { logline, synopsis, needs }) so the next application
      starts from them; her bio is kept on this computer (bs.bio), and what went into each package on the submission (x.pack).
    Nothing here is written for her: every text is hers, the rest is counted from the script. */
-import * as F from './fountain.js?v=20261211e';
-import * as LX from './layout.js?v=20261211e';
-import { h, dialog, grow, L, LANG, dateLong } from './ui.js?v=20261211e';
-import { bank } from './sounds.js?v=20261211e';
-import { scenesOf, namesOf } from './production.js?v=20261211e';
+import * as F from './fountain.js?v=20261211f';
+import * as LX from './layout.js?v=20261211f';
+import { h, dialog, grow, L, LANG, dateLong, num } from './ui.js?v=20261211f';
+import { bank } from './sounds.js?v=20261211f';
+import { scenesOf, namesOf } from './production.js?v=20261211f';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const para = s => String(s || '').trim().split(/\n\s*\n/).filter(Boolean).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
@@ -110,7 +110,7 @@ export function packageHTML(sub, sc, bio) {
 <div><dt>${L('Lengd', 'Length')}</dt><dd>${esc(timed ? mins(timed) + L(' (tímamælt í samlestri)', ' (timed at a table read)') : mins(fx.m.minutes) + L(' (áætlað)', ' (estimated)'))}</dd></div>
 <div><dt>${L('Persónur', 'Characters')}</dt><dd>${fx.names.length}${fx.actors < fx.names.length ? esc(L(` — ${fx.actors} leikarar`, ` — ${fx.actors} actors`)) : ''}</dd></div>
 <div><dt>${L('Atriði', 'Scenes')}</dt><dd>${fx.scenes.length}</dd></div>
-<div><dt>${L('Handrit', 'Script')}</dt><dd>${esc(L(`um ${Math.max(1, Math.round(fx.m.pages))} bls. · ${fx.m.words.toLocaleString('is')} orð`, `about ${Math.max(1, Math.round(fx.m.pages))} pages · ${fx.m.words.toLocaleString('en')} words`))}</dd></div>
+<div><dt>${L('Handrit', 'Script')}</dt><dd>${esc(L(`um ${Math.max(1, Math.round(fx.m.pages))} bls. · ${num(fx.m.words)} orð`, `about ${Math.max(1, Math.round(fx.m.pages))} pages · ${num(fx.m.words)} words`))}</dd></div>
 ${P.needs && pt.needs ? `<div><dt>${L('Uppsetning', 'Staging')}</dt><dd>${esc(pt.needs)}</dd></div>` : ''}</dl></section>`);
   else if (P.needs && pt.needs) out.push(`<section><h2>${L('Hvað uppsetningin þarf', 'What a production needs')}</h2>${para(pt.needs)}</section>`);
   if (P.chars && fx.chars.length) out.push(`<section><h2>${L('Persónur', 'Characters')}</h2><dl class="pp-pack__chars">${fx.chars.map(c => `<div><dt>${esc(c.name)}</dt><dd>${esc(c.desc)}</dd></div>`).join('')}</dl></section>`);

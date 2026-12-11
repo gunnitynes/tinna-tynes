@@ -2,7 +2,7 @@
    A light falls on one thing at a time (the rest dims), a small card beside it says what it is.
    → / Enter: next · ← : back · Esc or "Sleppa": stop. It can be taken again from the ⋯ menu.
    steps: [{ at: selector | () => element | null (a card in the middle), title, text, before?: () => void }] */
-import { h, L } from './ui.js?v=20261211e';
+import { h, L } from './ui.js?v=20261211f';
 
 export function runTour(steps, { done = () => { } } = {}) {
   // a step whose button this screen does not show (it lives in a menu here) is left out

@@ -6,7 +6,7 @@
      scene numbers in both margins, revision stars in the right one, a revision line in the header
      locked pages: after locking, the page numbers stay; what grows becomes 12A, 12B, what goes away makes "12–13"
    One layout, two ways out: HTML for the browser's print, and a PDF file written here, byte by byte. Pure: no page, no storage. */
-import { classify, nameOf, tagOf, TAG_RE, sceneNumbers, SCENE_NO_RE } from './fountain.js?v=20261211e';
+import { classify, nameOf, tagOf, TAG_RE, sceneNumbers, SCENE_NO_RE } from './fountain.js?v=20261211f';
 
 export const PAPER = {
   a4: { w: 210, h: 297, ml: 31, mr: 24, mt: 25, mb: 22, cols: 61 },
@@ -328,14 +328,14 @@ export function pagesHTML(pages, o = {}) {
     for (const l of p.lines) {
       const w = lenOf(l.runs);
       if (l.hl) parts.push(`<div class="pp-hlbar" style="top:${Y(l.y)};left:${X(l.x - 1.2)};width:${mm((w + 0.4) * CW + 1.2 * CW)};height:${mm(LH)}"></div>`);
-      parts.push(`<div class="pp-l${l.hl ? ' is-hl' : ''}" style="top:${Y(l.y)};left:${X(l.x)}">${l.runs.map(runHTML).join('')}</div>`);
+      parts.push(`<div class="pp-l${l.hl ? ' is-hl' : ''}"${l.src != null ? ` data-src="${l.src}"` : ''} style="top:${Y(l.y)};left:${X(l.x)}">${l.runs.map(runHTML).join('')}</div>`);
       if (l.star) parts.push(`<div class="pp-l pp-star" style="top:${Y(l.y)};left:${X(W + 2)}">*</div>`);
       if (l.sceneNo) {
         parts.push(`<div class="pp-l" style="top:${Y(l.y)};left:${X(-(l.sceneNo.length + 4))}">${esc(l.sceneNo)}</div>`);
         parts.push(`<div class="pp-l" style="top:${Y(l.y)};left:${X(W + 4)}">${esc(l.sceneNo)}</div>`);
       }
     }
-    return `<section class="pp-pg" style="width:${mm(P.w)};height:${mm(P.h)}">${parts.join('')}</section>`;
+    return `<section class="pp-pg"${p.label ? ` data-label="${esc(p.label)}"` : ''} style="width:${mm(P.w)};height:${mm(P.h)}">${parts.join('')}</section>`;
   }).join('') + `</div>`;
 }
 

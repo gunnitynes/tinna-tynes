@@ -10,10 +10,10 @@
    A kept sound is an item { kind:'sound', title, media:[id] (none for a BBC link), src:'openverse'|'own'|'bbc',
    by, license, licenseUrl, page, credit, tags, note, work, secs, nc } — it syncs to Drive like the rest.
    The cue player below plays them for the table read: a sound on {HLJÓÐ 2: …}, a tint on {LJÓS 4: …}. */
-import { h, fill, L, EN, LANG, dialog, grow, help } from './ui.js?v=20261211e';
-import { items, media, uid } from './store.js?v=20261211e';
-import * as M from './media.js?v=20261211e';
-import { hasKey, soundWords } from './ask.js?v=20261211e';
+import { h, fill, L, EN, LANG, dialog, grow, help, when } from './ui.js?v=20261211f';
+import { items, media, uid } from './store.js?v=20261211f';
+import * as M from './media.js?v=20261211f';
+import { hasKey, soundWords } from './ask.js?v=20261211f';
 
 /* shelves to start from: Icelandic names, English searches (the libraries are in English) */
 export const SHELVES = [
@@ -153,7 +153,7 @@ export function createSoundRoom(ctx) {
     const file = h('input', { type: 'file', accept: 'audio/*', multiple: true, hidden: true, onchange: async () => { for (const f of file.files) await addOwn(f, f.name); render(); } });
     let rec = null, timer = null;
     const mic = h('button', { class: 'bs-btn', type: 'button', hidden: !M.canRecord(), onclick: async () => {
-      if (rec) { const r = await rec.stop(); clearInterval(timer); rec = null; await addOwn(r.blob, L('Upptaka ', 'Recording ') + new Date().toLocaleString(EN ? 'en-GB' : 'is-IS').slice(0, 17)); render(); return; }
+      if (rec) { const r = await rec.stop(); clearInterval(timer); rec = null; await addOwn(r.blob, L('Upptaka ', 'Recording ') + when(Date.now()).slice(0, 17)); render(); return; }
       try { rec = await M.record({}); mic.classList.add('is-rec'); timer = setInterval(() => { mic.textContent = '■ ' + rec.seconds() + ' s'; }, 500); }
       catch { alert(L('Fékk ekki aðgang að hljóðnemanum.', 'Could not get the microphone.')); }
     } }, L('Taka upp', 'Record'));

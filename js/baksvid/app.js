@@ -4,30 +4,30 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261211e';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261211e';
-import { createEditor, LABEL } from './editor.js?v=20261211e';
-import * as realDrive from './drive.js?v=20261211e';
+import * as F from './fountain.js?v=20261211f';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261211f';
+import { createEditor, LABEL } from './editor.js?v=20261211f';
+import * as realDrive from './drive.js?v=20261211f';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261211e';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help } from './ui.js?v=20261211e';
-import { items, media } from './store.js?v=20261211e';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261211e';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261211e';
-import { renderTranslation } from './translation.js?v=20261211e';
-import { openTableRead } from './tableread.js?v=20261211e';
-import { gate, locked, lockAgain } from './gate.js?v=20261211e';
-import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261211e';
-import { createBoard } from './board.js?v=20261211e';
-import { programmeDlg, packageDlg } from './pages.js?v=20261211e';
-import { runTour } from './tour.js?v=20261211e';
-import * as LX from './layout.js?v=20261211e';
-import { toFDX, fromFDX } from './fdx.js?v=20261211e';
-import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS } from './production.js?v=20261211e';
+import { createSync } from './sync.js?v=20261211f';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num } from './ui.js?v=20261211f';
+import { items, media } from './store.js?v=20261211f';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261211f';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261211f';
+import { renderTranslation } from './translation.js?v=20261211f';
+import { openTableRead } from './tableread.js?v=20261211f';
+import { gate, locked, lockAgain } from './gate.js?v=20261211f';
+import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261211f';
+import { createBoard } from './board.js?v=20261211f';
+import { programmeDlg, packageDlg } from './pages.js?v=20261211f';
+import { runTour } from './tour.js?v=20261211f';
+import * as LX from './layout.js?v=20261211f';
+import { toFDX, fromFDX } from './fdx.js?v=20261211f';
+import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS } from './production.js?v=20261211f';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
-const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : (Math.round(p * 10) / 10).toLocaleString(LOC) + L(' bls', ' pp');
+const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : num(Math.round(p * 10) / 10, p % 1 ? 1 : 0) + L(' bls', ' pp');
 
 /* ── preferences (this browser) ── */
 const PREF_KEY = 'bs.prefs';
@@ -168,8 +168,8 @@ function renderOutline() {
 function renderStats() {
   if (!SC) return;
   const m = F.measure(SC.text.split('\n'), ED.types()), n = LAY().pages.length; m.pages = n;
-  $('#bsStats').textContent = `${m.words.toLocaleString(LOC)} ${L('orð', 'words')} · ${n} ${L('bls', n === 1 ? 'page' : 'pp')} · ~${mins(m.minutes)}`;
-  $('#bsStats').title = L(`Áætlað: ${pages(m.pages)} á A4 og um ${mins(m.minutes)} á sviði (talað orð ~130 á mínútu, sviðslýsingar hægar).`, `Estimate: ${pages(m.pages)} on A4 and about ${mins(m.minutes)} on stage (speech ~130 words a minute, stage directions slower).`);
+  $('#bsStats').textContent = `${num(m.words)} ${L('orð', 'words')} · ${n} ${L('bls', n === 1 ? 'page' : 'pp')} · ~${mins(m.minutes)}`;
+  $('#bsStats').title = L(`${n} ${n % 10 === 1 && n % 100 !== 11 ? 'síða' : 'síður'} eins og handritið prentast (${PR().paper === 'letter' ? 'US Letter' : 'A4'}): smelltu til að skoða þær. Um ${mins(m.minutes)} á sviði (talað orð ~130 á mínútu, sviðslýsingar hægar).`, `${n} ${n === 1 ? 'page' : 'pages'} as the script prints (${PR().paper === 'letter' ? 'US Letter' : 'A4'}): click to see them. About ${mins(m.minutes)} on stage (speech ~130 words a minute, directions slower).`);
 }
 function renderType() {
   $('#bsType').textContent = LABEL[typeNow] || L('Sviðslýsing', 'Stage direction');
@@ -410,6 +410,63 @@ function scrapsDlg() {
         } }, L('Setja inn hér', 'Put it back here')),
         h('button', { class: 'bs-link is-bad', type: 'button', onclick: () => { if (!confirm(L('Henda þessum afgangi?', 'Throw this scrap away?'))) return; SC.scraps = SC.scraps.filter(y => y.id !== x.id); touch(); d.close(); scrapsDlg(); } }, L('Henda', 'Throw away')))))) : h('p', { class: 'bs-empty' }, L('Engir afgangar enn.', 'No scraps yet.')),
   ]);
+}
+
+/* ── the pages on screen, as they will print; and going to a page by its number ── */
+/** the first line of a page, by its label ('23', '12a', or one end of '12–13') */
+function lineOfPage(label) {
+  const want = String(label).trim().toLocaleLowerCase(LOC).replace(/\.$/, '');
+  if (!want) return null;
+  const p = LAY().pages.find(p => p.label.toLocaleLowerCase(LOC) === want || p.label.split('–').includes(want));
+  if (!p || !p.lines.length) return null;
+  return p.lines.reduce((a, l) => l.y < a.y || (l.y === a.y && l.x < a.x) ? l : a).src;
+}
+function goPageDlg() {
+  show('script');
+  const n = LAY().pages.length, here = LAY().labelAt(lineNow - 1);
+  const inp = h('input', { type: 'text', inputmode: 'text', value: '', placeholder: here, spellcheck: 'false', autocomplete: 'off' });
+  const msg = h('p', { class: 'bs-hint' }, L(`Þú ert á síðu ${here} af ${n}.`, `You are on page ${here} of ${n}.`));
+  const go = () => {
+    const line = lineOfPage(inp.value || here);
+    if (line == null) { msg.textContent = L(`Engin síða „${inp.value}“. Síðurnar eru ${LAY().pages.map(p => p.label).slice(0, 12).join(', ')}${n > 12 ? ' …' : ''}`, `No page “${inp.value}”. The pages are ${LAY().pages.map(p => p.label).slice(0, 12).join(', ')}${n > 12 ? ' …' : ''}`); msg.classList.add('is-warn'); return; }
+    d.close(); ED.goto(line + 1); status(L(`Síða ${inp.value || here}`, `Page ${inp.value || here}`));
+  };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+  const d = dialog(L('Fara á síðu', 'Go to page'), [h('label', { class: 'bs-f' }, h('span', {}, L('Síða', 'Page')), inp), msg],
+    [h('button', { class: 'bs-btn is-main', type: 'button', onclick: go }, L('Fara', 'Go'))]);
+  inp.focus();
+}
+function previewPages() {
+  save();
+  const doc = scriptDoc(), html = LX.pagesHTML(doc.pages, doc.o), P = LX.PAPER[doc.paper];
+  const box = h('div', { class: 'bs-prev__pages', html });
+  const fit = () => { const px = P.w * 96 / 25.4, w = box.clientWidth - 32; box.style.setProperty('--z', Math.min(1.25, Math.max(.3, w / px)).toFixed(3)); };
+  const close = () => { o.remove(); removeEventListener('keydown', key, true); removeEventListener('resize', fit); };
+  const jump = v => {
+    const pg = [...box.querySelectorAll('.pp-pg[data-label]')].find(e => e.dataset.label.toLocaleLowerCase(LOC) === String(v).trim().toLocaleLowerCase(LOC) || e.dataset.label.split('–').includes(String(v).trim()));
+    if (pg) pg.scrollIntoView({ block: 'start' }); return !!pg;
+  };
+  const inp = h('input', { type: 'text', class: 'bs-prev__go', placeholder: L('síða', 'page'), 'aria-label': L('Fara á síðu', 'Go to page'), spellcheck: 'false', onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); if (!jump(inp.value)) inp.classList.add('is-bad'); else inp.classList.remove('is-bad'); } } });
+  const o = h('div', { class: 'bs-prev', role: 'dialog', 'aria-modal': 'true', 'aria-label': L('Síðurnar', 'The pages') },
+    h('header', {},
+      h('b', {}, L('Síðurnar', 'The pages')),
+      h('span', { class: 'mono bs-prev__n' }, L(`${doc.count} ${doc.count % 10 === 1 && doc.count % 100 !== 11 ? 'síða' : 'síður'}`, `${doc.count} ${doc.count === 1 ? 'page' : 'pages'}`) + ' · ' + (doc.paper === 'letter' ? 'US Letter' : 'A4') + (SC.lock ? L(' · læstar', ' · locked') : '')),
+      help(L('Svona prentast handritið, síða fyrir síðu, og svona verður PDF-skráin. Smelltu á línu til að fara þangað í handritinu. Pappír, titilsíða og vatnsmerki: Stillingar.', 'This is how the script prints, page by page, and how the PDF comes out. Click a line to go there in the script. Paper, title page and watermark: Settings.')),
+      inp,
+      h('button', { class: 'bs-btn', type: 'button', onclick: () => { close(); printDlg(); } }, L('Stillingar…', 'Settings…')),
+      h('button', { class: 'bs-btn', type: 'button', onclick: () => pdfScript() }, L('Sækja PDF', 'Download PDF')),
+      h('button', { class: 'bs-btn is-main', type: 'button', onclick: () => { close(); printScript(); } }, L('Prenta', 'Print')),
+      h('button', { class: 'bs-x', type: 'button', 'aria-label': L('Loka', 'Close'), onclick: close }, '✕')),
+    box);
+  box.addEventListener('click', e => {
+    const l = e.target.closest('.pp-l[data-src]'); if (!l) return;
+    close(); show('script'); ED.goto(+l.dataset.src + 1);
+  });
+  const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
+  addEventListener('keydown', key, true); addEventListener('resize', fit);
+  document.body.append(o); fit();
+  // open where she is writing
+  requestAnimationFrame(() => jump(LAY().labelAt(lineNow - 1)));
 }
 
 /* ── Final Draft ── */
@@ -663,6 +720,7 @@ function printDlg(start = {}) {
     h('label', { class: 'bs-f' }, h('span', {}, L('Vatnsmerki (valfrjálst)', 'Watermark (optional)')), wm),
     n,
   ], [
+    h('button', { class: 'bs-btn', type: 'button', onclick: () => { d.close(); previewPages(); } }, L('Skoða', 'Preview')),
     h('button', { class: 'bs-btn', type: 'button', onclick: () => { d.close(); pdfScript({ onlyChanged: only, cues }); } }, L('Sækja PDF', 'Download PDF')),
     h('button', { class: 'bs-btn is-main', type: 'button', onclick: () => { d.close(); printScript({ onlyChanged: only, cues }); } }, L('Prenta', 'Print')),
   ]);
@@ -704,7 +762,7 @@ async function stopDay() {
     h('button', { class: 'bs-link', type: 'button', onclick: () => { fill(qBox, h('span', { class: 'bs-ask__wait mono' }, '…')); draw(); } }, L('Önnur spurning', 'Another question')),
   ], [h('button', { class: 'bs-btn is-main', type: 'button', onclick: async e => {
     e.target.disabled = true;
-    const at = new Date().toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit', hour12: false });
+    const at = new Date().toTimeString().slice(0, 5);
     const lines = [L(`Hætti kl. ${at}`, `Stopped at ${at}`) + (words != null && words !== 0 ? ` (${words > 0 ? '+' : ''}${words} ${L('orð', 'words')})` : '') + '.'];
     if (where.value.trim()) lines.push(where.value.trim());
     if (q) lines.push(L('Spurning til morguns: ', 'A question for tomorrow: ') + q);
@@ -760,6 +818,8 @@ function moreMenu(btn) {
       ? item(L('Opna númer atriða…', 'Unlock scene numbers…'), unlockNumbers, L('þau raðast aftur 1, 2, 3 …', 'they run 1, 2, 3 … again'))
       : item(L('Læsa númerum atriða', 'Lock scene numbers'), lockNumbers, L('ný atriði fá 12A, 12B …', 'new scenes get 12A, 12B …'))) : null,
     item(L('Afgangar…', 'Scraps…') + ((SC.scraps || []).length ? ` (${SC.scraps.length})` : ''), scrapsDlg, L('það sem þú klipptir út, geymt', 'what you cut, kept')),
+    item(L('Skoða síðurnar', 'See the pages'), previewPages, L('eins og þær prentast', 'as they will print')),
+    item(L('Fara á síðu…', 'Go to page…'), goPageDlg, '⌘⌥G'),
     item(L('Prenta eða vista PDF…', 'Print or save a PDF…'), () => printDlg(), L('⌘P prentar strax · pappír, vatnsmerki', '⌘P prints at once · paper, watermark')),
     item(L('Prenta með ljósa- og hljóðmerkjum…', 'Print with light and sound cues…'), () => printDlg({ cues: true }), L('eintak sýningarstjórans', 'the stage manager’s copy')),
     item(L('Hlutverk handa leikara…', 'Sides for an actor…'), sidesDlg, L('bara þeirra atriði', 'only their scenes')),
@@ -831,7 +891,7 @@ function driveState(st, err) {
   // green only while the pass is good: a pass that ran out since the last round is red at once
   if ((st === 'off' || st === 'ok') && driveOn() && !drive.signedIn()) st = 'auth';
   const last = SYNC && SYNC.book().last;
-  const at = last ? new Date(last).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+  const at = last ? new Date(last).toTimeString().slice(0, 5) : '';
   const T = {
     off: ['', L('Tengja Google Drive: þá er allt líka geymt í Drive-inu þínu', 'Connect Google Drive: then everything is kept in your Drive too')],
     auth: [pending ? L('Ekki í Drive enn', 'Not in Drive yet') : L('Tengja Drive', 'Connect Drive'),
@@ -1059,6 +1119,9 @@ async function boot() {
   $('#bsShow').addEventListener('click', e => showMenu(e.currentTarget));
   document.addEventListener('pointerdown', e => { if (!e.target.closest('.bs-el, #bsType')) elMenu(false); });
   addEventListener('keydown', e => { if (e.key === 'Escape') elMenu(false); });
+  // ⌘⌥G: go to a page (before the editor's own go-to-line takes the keys)
+  addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.altKey && e.code === 'KeyG' && prefs.room === 'handrit') { e.preventDefault(); e.stopPropagation(); goPageDlg(); } }, true);
+  $('#bsStats').addEventListener('click', () => { if (prefs.room === 'handrit') previewPages(); });
   $('#bsFile').addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
     const src = await f.text();

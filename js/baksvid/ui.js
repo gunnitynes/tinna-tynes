@@ -20,20 +20,33 @@ export const h = (tag, attrs = {}, ...kids) => {
   return el;
 };
 export const fill = (box, ...kids) => box.replaceChildren(...kids.flat().filter(x => x != null && x !== false));
+/* dates and numbers written out here, the same in every browser (some have no Icelandic of their own and fall back to English) */
+const MON = { is: ['janúar', 'febrúar', 'mars', 'apríl', 'maí', 'júní', 'júlí', 'ágúst', 'september', 'október', 'nóvember', 'desember'], en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] };
+const MON_S = { is: ['jan.', 'feb.', 'mar.', 'apr.', 'maí', 'jún.', 'júl.', 'ágú.', 'sep.', 'okt.', 'nóv.', 'des.'], en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] };
+const WEEK = { is: ['sunnudagur', 'mánudagur', 'þriðjudagur', 'miðvikudagur', 'fimmtudagur', 'föstudagur', 'laugardagur'], en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] };
+const two = n => String(n).padStart(2, '0');
+/** 1.157 / 1,157 (and 2,5 / 2.5) */
+export const num = (n, dec = 0) => {
+  const v = Number(n) || 0, f = Math.abs(v).toFixed(dec), [a, b] = f.split('.');
+  const g = a.replace(/\B(?=(\d{3})+(?!\d))/g, EN ? ',' : '.');
+  return (v < 0 ? '−' : '') + g + (b ? (EN ? '.' : ',') + b : '');
+};
 export const when = t => {
   const d = new Date(t), now = new Date(), day = 864e5;
-  const hm = d.toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit', hour12: false });
+  const hm = two(d.getHours()) + ':' + two(d.getMinutes());
   if (now - d < day && d.getDate() === now.getDate()) return L('í dag ', 'today ') + hm;
   if (now - d < 2 * day && new Date(now - day).getDate() === d.getDate()) return L('í gær ', 'yesterday ') + hm;
-  return d.toLocaleDateString(LOC, { day: 'numeric', month: 'short', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' }) + ' ' + hm;
+  const y = d.getFullYear() === now.getFullYear() ? '' : ' ' + d.getFullYear();
+  return (EN ? `${d.getDate()} ${MON_S.en[d.getMonth()]}${y}` : `${d.getDate()}. ${MON_S.is[d.getMonth()]}${y}`) + ' ' + hm;
 };
 export const dayName = day => {
   const d = new Date(day + 'T12:00'), today = new Date().toISOString().slice(0, 10);
   if (day === today) return L('Í dag', 'Today');
-  return d.toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'long', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }).replace(/^./, c => c.toUpperCase());
+  const y = d.getFullYear() === new Date().getFullYear() ? '' : ' ' + d.getFullYear();
+  const s = EN ? `${WEEK.en[d.getDay()]} ${d.getDate()} ${MON.en[d.getMonth()]}${y}` : `${WEEK.is[d.getDay()]} ${d.getDate()}. ${MON.is[d.getMonth()]}${y}`;
+  return s.replace(/^./, c => c.toUpperCase());
 };
 /** a date written out, the same in every browser: 9. desember 2026 / 9 December 2026 */
-const MON = { is: ['janúar', 'febrúar', 'mars', 'apríl', 'maí', 'júní', 'júlí', 'ágúst', 'september', 'október', 'nóvember', 'desember'], en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] };
 export const dateLong = (t = Date.now()) => { const d = new Date(t); return EN ? `${d.getDate()} ${MON.en[d.getMonth()]} ${d.getFullYear()}` : `${d.getDate()}. ${MON.is[d.getMonth()]} ${d.getFullYear()}`; };
 export const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 

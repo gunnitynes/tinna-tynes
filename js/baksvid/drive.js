@@ -1,4 +1,4 @@
-import { L } from './ui.js?v=20261211e';
+import { L } from './ui.js?v=20261211f';
 /* Baksviðs ↔ her Google Drive: the sign-in and the few Drive calls the sync needs.
    Sign-in is Google's own window (Google Identity Services); the site only ever holds a one-hour
    pass, kept in this tab, never stored on the server. The permission asked for is the narrowest
