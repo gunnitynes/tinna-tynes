@@ -304,17 +304,40 @@
       if (!items.length) return '';
       // her showreel, if she has one: it plays right here
       const reel = w.reel && window.TTC && TTC.video(w.reel) ? `<a class="pill work__reel" href="${esc(w.reel)}" data-video data-fade><span class="work__play" aria-hidden="true">▶</span> ${esc(w.reelLabel || T('Sýnishorn', 'Showreel'))}</a>` : '';
-      const rows = items.map(i => {
-        const page = hasPage(i, d), prog = !page && i.programme && i.programme.on, vid = !page && !prog && i.video && window.TTC && TTC.video(i.video);
-        const href = page ? workUrl(progSlug(i)) : prog ? progUrl(progSlug(i)) : vid ? i.video : i.link;
+      // each work opens in place: what it was, her part, pictures, credits, what was said; a link away from the site only at the very end
+      const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
+      const plus = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+      const rows = items.map((i, n) => {
+        const page = hasPage(i, d), prog = i.programme && i.programme.on, vid = i.video && window.TTC && TTC.video(i.video);
+        const ext = /^https?:/i.test(i.link || '') && !/(^|\.)tinnatynes\.com$/i.test(host(i.link)) ? i.link : '';
+        const id = 'verk-' + progSlug(i);
         const plainT = esc(String(i.title).replace(/\*/g, ''));
         const runOne = `<span>${plainT}</span><i>${esc(i.role || i.year || '')}</i>`;
+        const P = i.programme || {};
+        const text = String(i.text || '').trim() || (prog ? String(P.text || '').trim() : '');
+        const photos = (P.photos || []).filter(Boolean).slice(0, 6);
+        const credits = (P.credits || []).filter(c => c && (c.role || c.name));
+        const said = (((d || {}).reviews || {}).items || []).filter(r => r && r.work && slug(r.work) === slug(i.title) && String(r.quote || '').trim());
+        const facts = [[T('Ár', 'Year'), i.year], [T('Hlutverk', 'Role'), i.role], [T('Hvar', 'Where'), i.place]].filter(f => String(f[1] || '').trim());
+        const pop = `<section class="work__pop" id="${esc(id)}-pop" aria-labelledby="${esc(id)}-btn"><div class="work__popin"><div class="work__popbody">
+          <dl class="work__facts">${facts.map(([k, v]) => `<div><dt class="mono">${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+          ${text ? `<div class="work__text">${paras(text).replace(/\*([^*]+)\*/g, '<em>$1</em>')}</div>` : ''}
+          ${photos.length ? `<div class="work__pics">${photos.map(src => `<img src="${esc(src)}" alt="" loading="lazy" decoding="async">`).join('')}</div>` : ''}
+          ${credits.length ? `<dl class="work__credits">${credits.map(c => `<div><dt class="mono">${esc(c.role || '')}</dt><dd>${esc(c.name || '')}</dd></div>`).join('')}</dl>` : ''}
+          ${said.map(r => `<blockquote class="work__said"><p>${esc(r.quote)}</p>${r.source || r.by ? `<cite class="mono">${esc(r.source || r.by)}</cite>` : ''}</blockquote>`).join('')}
+          <div class="work__links">
+            ${vid ? `<a class="pill" href="${esc(i.video)}" data-video><span class="work__play" aria-hidden="true">▶</span> ${T('Horfa', 'Watch')}</a>` : ''}
+            ${prog ? `<a class="pill" href="${esc(progUrl(progSlug(i)))}"><span>${T('Leikskrá', 'Programme')}</span></a>` : ''}
+            ${page && !prog ? `<a class="pill" href="${esc(workUrl(progSlug(i)))}"><span>${T('Öll síðan um verkið', 'The whole page')}</span></a>` : ''}
+          </div>
+          ${ext ? `<a class="work__out" href="${esc(ext)}" target="_blank" rel="noopener"><span class="mono">${esc(goWord(ext))} · ${esc(host(ext))}</span><span class="work__outarr" aria-hidden="true">↗</span></a>` : ''}
+        </div></div></section>`;
         const inner = `<span class="work__year">${esc(i.year)}</span>
           <span class="work__title">${rich(i.title)}</span>
           <span class="work__meta"><span class="work__role">${esc(i.role)}</span><span class="work__place">${esc(i.place)}</span></span>
-          ${href ? `<span class="work__go" data-magnet><span class="work__golabel">${esc(page ? T('Skoða', 'View') : prog ? T('Leikskrá', 'Programme') : vid ? T('Horfa', 'Watch') : goWord(i.link))}</span><span class="work__gocirc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></span></span>` : '<span></span>'}
+          <span class="work__go" data-magnet><span class="work__golabel">${T('Opna', 'Open')}</span><span class="work__gocirc">${plus}</span></span>
           <span class="work__run" aria-hidden="true"><span class="work__runin">${runOne.repeat(6)}</span></span>`;
-        return `<li class="work__row">${href ? `<a href="${esc(href)}"${page || prog ? '' : vid ? ' data-video' : ' target="_blank" rel="noopener"'}>${inner}</a>` : `<div>${inner}</div>`}</li>`;
+        return `<li class="work__row" id="${esc(id)}"><button type="button" class="work__open" id="${esc(id)}-btn" aria-expanded="false" aria-controls="${esc(id)}-pop">${inner}</button>${pop}</li>`;
       }).join('');
       return `<section class="sec" id="work" data-sec>
         ${cueHtml(w, 'Q2')}
@@ -1133,6 +1156,28 @@
     });
   }
 
+  // Verk: a row opens its own panel in place; one open at a time; #verk-… opens (and shows) that one
+  let popsOn = false;
+  function workPops() {
+    const setOpen = (row, on) => {
+      const btn = row.querySelector('.work__open'); if (!btn) return;
+      row.classList.toggle('is-open', on); btn.setAttribute('aria-expanded', String(on)); const lab = btn.querySelector('.work__golabel'); if (lab) lab.textContent = on ? T('Loka', 'Close') : T('Opna', 'Open');
+      if (window.ScrollTrigger) setTimeout(() => ScrollTrigger.refresh(), 700);
+    };
+    if (!popsOn) {
+      popsOn = true;
+      document.addEventListener('click', e => {
+        const btn = e.target.closest('.work__open'); if (!btn) return;
+        const row = btn.closest('.work__row'), on = !row.classList.contains('is-open');
+        $$('.work__row.is-open').forEach(r => r !== row && setOpen(r, false));
+        setOpen(row, on);
+        if (on) history.replaceState(null, '', '#' + row.id); else if (location.hash === '#' + row.id) history.replaceState(null, '', location.pathname + location.search);
+      });
+    }
+    const m = location.hash && /^#verk-/.test(location.hash) && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (m && m.classList.contains('work__row')) { setOpen(m, true); setTimeout(() => m.scrollIntoView({ block: 'start', behavior: 'smooth' }), 400); }
+  }
+
   // phones have no hover: a still line across the middle of the screen lights the work it passes through
   let focusOff = null;
   function workFocus() {
@@ -1378,7 +1423,7 @@
     RAW = d;
     if (ctx) { ctx.revert(); ctx = null; }
     render(d);
-    loadEvents(); lazyFrames(); audioPlayers(); calmSwitch(); contactForm(); booking(); cvButton(); showNight(); notifyForm(); workFocus();
+    loadEvents(); lazyFrames(); audioPlayers(); calmSwitch(); contactForm(); booking(); cvButton(); showNight(); notifyForm(); workFocus(); workPops();
     if (!booted) {
       booted = true;
       smooth(); magnets(); links(); backstage();

@@ -276,7 +276,7 @@
       group('Listinn', list('work.items', {
         title: i => i.title, sub: i => [i.year, i.role].filter(Boolean).join(' · '),
         blank: () => ({ year: String(new Date().getFullYear()), title: '', role: '', place: '', link: '' }), addLabel: 'Bæta við verki',
-        fields: (p, item, redraw) => [text(p + '.title', 'Heiti verks'), text(p + '.year', 'Ár'), text(p + '.role', 'Hlutverk þitt'), text(p + '.place', 'Staður / leikhús'), text(p + '.link', 'Hlekkur (valfrjálst)', { type: 'url', placeholder: 'https://' }),
+        fields: (p, item, redraw) => [text(p + '.title', 'Heiti verks'), text(p + '.year', 'Ár'), text(p + '.role', 'Hlutverk þitt'), text(p + '.place', 'Staður / leikhús'), text(p + '.link', 'Hlekkur (valfrjálst)', { type: 'url', placeholder: 'https://', hint: 'Verkið opnast á síðunni þegar smellt er á það; hlekkurinn er neðst í því.' }),
           text(p + '.video', 'Myndband (valfrjálst)', { type: 'url', placeholder: 'https://youtu.be/…', hint: 'YouTube eða Vimeo: „Horfa“ spilar það beint á síðunni (og í leikskránni ef hún er á).' }),
           flag(p + '.hidden', 'Fela í Verk-listanum', { hint: 'Verkið sést þá ekki í listanum, en leikskráin þess virkar áfram (t.d. fyrir sýningu sem er ekki komin upp).' }),
           text(p + '.from', 'Birta frá (valfrjálst)', { type: 'date', hint: 'Verkið birtist í Verk þennan dag, t.d. daginn sem það er tilkynnt. Forskoðunin sýnir það alltaf. Ekki leyndarmál: það er samt í gögnum síðunnar.' }),
