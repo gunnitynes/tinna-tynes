@@ -8,10 +8,10 @@
    Æfingar   rehearsals: who plays whom, the days and who is free, and which scenes can be rehearsed on each day
              (everyone in them is free). A call sheet per day, with the time each person is needed.
              Kept on the script: sc.reh = { cast:{NAME:'actor'}, factor, days:[{id,date,from,to,place,note,free:{person:'n'|'m'},scenes:[key]}] } */
-import * as F from './fountain.js?v=20261211f';
-import { h, fill, L, EN, dateLong, help } from './ui.js?v=20261211f';
-import { uid } from './store.js?v=20261211f';
-import { renderNotes } from './notes.js?v=20261211f';
+import * as F from './fountain.js?v=20261211h';
+import { h, fill, L, EN, dateLong, help } from './ui.js?v=20261211h';
+import { uid } from './store.js?v=20261211h';
+import { renderNotes } from './notes.js?v=20261211h';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const COLORS = ['#ff5a36', '#5aa9ff', '#f2c46b', '#9be3a8', '#c98bff', '#ff8fc4', '#61d6d0', '#e8e2d6'];
@@ -238,6 +238,8 @@ export function rehOf(sc) { return sc.reh = sc.reh || { cast: {}, factor: 4, day
 const personOf = (reh, name) => (reh.cast[name] || '').trim() || name;
 /** stage minutes of a scene: the last table read if it timed it, otherwise the estimate from the words */
 function stageMins(d, s) {
+  const run = (d.sc.runs || []).find(r => r.scenes && r.scenes[s.key]);
+  if (run) return run.scenes[s.key] / 60;
   const r = (d.sc.reads || [])[0];
   if (r && r.scenes && r.scenes[s.key]) return r.scenes[s.key] / 60;
   return F.measure(d.lines.slice(s.line, s.end), d.types.slice(s.line, s.end)).minutes || 1;
@@ -312,8 +314,66 @@ export function renderRehearsals(box, ctx, d, state) {
   fill(box, h('div', { class: 'bs-reh' },
     help(L('Skrifaðu hver leikur hvern og hvaða daga er æft. Merktu hver kemst ekki, þá sést hvaða atriði má æfa þann dag (allir í þeim eru lausir). Boðunin segir hverjum hvenær hann á að mæta.', 'Write who plays whom and which days you rehearse. Mark who cannot come, and it shows which scenes can be rehearsed that day (everyone in them is free). The call sheet tells each person when to come.')),
     castBox,
-    h('section', {}, h('header', { class: 'bs-row' }, h('h3', {}, L('Æfingadagar', 'Rehearsal days')), h('button', { class: 'bs-btn', type: 'button', onclick: addDay }, L('+ Dagur', '+ Day'))),
-      reh.days.length ? h('div', { class: 'bs-reh__days' }, ...reh.days.map(dayCard)) : h('p', { class: 'bs-empty' }, L('Engir æfingadagar enn.', 'No rehearsal days yet.')))));
+    h('section', {}, h('header', { class: 'bs-row' }, h('h3', {}, L('Æfingadagar', 'Rehearsal days')), h('button', { class: 'bs-btn', type: 'button', onclick: addDay }, L('+ Dagur', '+ Day')),
+        h('button', { class: 'bs-btn', type: 'button', title: L('Taktu tímann á hverju atriði í rennsli; Kortið sýnir hann við hlið áætlunarinnar', 'Time each scene in a run; the Map shows it beside the estimate'), onclick: () => stopwatch(ctx, d, redraw) }, L('⏱ Taka tímann', '⏱ Time a run'))),
+      reh.days.length ? h('div', { class: 'bs-reh__days' }, ...reh.days.map(dayCard)) : h('p', { class: 'bs-empty' }, L('Engir æfingadagar enn.', 'No rehearsal days yet.'))),
+    (d.sc.runs || []).length ? h('section', { class: 'bs-reh__runs' }, h('h3', {}, L('Tímatökur', 'Timed runs')),
+      h('ul', {}, ...d.sc.runs.map(r => h('li', {},
+        h('span', {}, dateLong(new Date(r.at)) + ' · ' + new Date(r.at).toTimeString().slice(0, 5)),
+        h('span', { class: 'mono' }, mmss(Object.values(r.scenes).reduce((a, x) => a + x, 0)) + ' · ' + Object.keys(r.scenes).length + L(' atr.', ' sc.')),
+        h('button', { class: 'bs-x', type: 'button', 'aria-label': L('Eyða tímatökunni', 'Delete the timing'), onclick: () => { if (!confirm(L('Eyða þessari tímatöku?', 'Delete this timing?'))) return; d.sc.runs = d.sc.runs.filter(x => x !== r); save(); redraw(); } }, '✕'))))) : null));
+}
+
+const mmss = s => { s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+/** the stopwatch for a run: each scene's own time, kept on the script (sc.runs) for the Map */
+function stopwatch(ctx, d, done) {
+  document.querySelector('.bs-run')?.remove();
+  const sc = d.sc, scenes = d.scenes, secs = {};
+  let cur = 0, running = false, since = 0, timer = null;
+  const est = scenes.map(s => F.measure(d.lines.slice(s.line, s.end), d.types.slice(s.line, s.end)).minutes * 60);
+  const now = () => performance.now() / 1000;
+  const bank = () => { if (running) { const t = now(); secs[scenes[cur].key] = (secs[scenes[cur].key] || 0) + (t - since); since = t; } };
+  const total = () => Object.values(secs).reduce((a, x) => a + x, 0);
+  const big = h('div', { class: 'bs-run__clock mono' }), sub = h('div', { class: 'bs-run__sub mono' }), name = h('div', { class: 'bs-run__name' });
+  const go = h('button', { class: 'bs-btn is-main bs-run__go', type: 'button', onclick: () => toggle() });
+  const next = h('button', { class: 'bs-btn bs-run__next', type: 'button', onclick: () => step() }, L('Næsta atriði →', 'Next scene →'));
+  const list = h('ol', { class: 'bs-run__list' });
+  const paint = () => {
+    bank();
+    const k = scenes[cur].key, t = secs[k] || 0;
+    big.textContent = mmss(t);
+    sub.textContent = L(`alls ${mmss(total())} · áætlað ${mmss(est[cur])}`, `total ${mmss(total())} · estimated ${mmss(est[cur])}`);
+    name.textContent = (cur + 1) + '. ' + (scenes[cur].title || '');
+    go.textContent = running ? L('❚❚ Hlé', '❚❚ Pause') : total() ? L('▶ Áfram', '▶ Resume') : L('▶ Byrja', '▶ Start');
+    next.disabled = cur >= scenes.length - 1;
+    [...list.children].forEach((li, i) => { li.classList.toggle('is-cur', i === cur); li.lastChild.textContent = secs[scenes[i].key] ? mmss(secs[scenes[i].key]) : '·'; });
+  };
+  const toggle = () => { if (running) { bank(); running = false; clearInterval(timer); } else { running = true; since = now(); timer = setInterval(paint, 250); } paint(); };
+  const step = () => { if (cur >= scenes.length - 1) return; bank(); cur++; paint(); };
+  const pick = i => { bank(); cur = i; delete secs[scenes[i].key]; since = now(); paint(); };
+  scenes.forEach((s, i) => list.append(h('li', { onclick: () => pick(i), title: L('Byrja þetta atriði upp á nýtt', 'Start this scene over') }, h('span', {}, (i + 1) + '. ' + (s.title || '')), h('small', { class: 'mono bs-dimtxt' }, '~' + mmss(est[i])), h('b', { class: 'mono' }, '·'))));
+  const close = keep => {
+    bank(); running = false; clearInterval(timer); removeEventListener('keydown', key, true);
+    if (keep && Object.keys(secs).length) {
+      const r = { id: uid(), at: Date.now(), scenes: Object.fromEntries(Object.entries(secs).map(([k, v]) => [k, Math.round(v)])) };
+      sc.runs = [r, ...(sc.runs || [])].slice(0, 12); ctx.touch();
+    }
+    o.remove(); done();
+  };
+  const key = e => {
+    if (e.target.closest && e.target.closest('input,textarea')) return;
+    if (e.key === ' ') { e.preventDefault(); e.stopPropagation(); toggle(); }
+    else if (e.key === 'Enter' || e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); step(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (!Object.keys(secs).length || confirm(L('Hætta án þess að vista tímana?', 'Stop without saving the times?'))) close(false); }
+  };
+  const o = h('div', { class: 'bs-run', role: 'dialog', 'aria-modal': 'true', 'aria-label': L('Tímataka', 'Stopwatch') },
+    h('header', {}, h('b', {}, L('Tímataka', 'Stopwatch')),
+      help(L('Bil: byrja og gera hlé. Enter eða →: næsta atriði. Smelltu á atriði til að byrja það upp á nýtt. Tíminn fer á Kortið, við hlið áætlunarinnar og samlestursins, og æfingaplanið notar hann.', 'Space: start and pause. Enter or →: next scene. Click a scene to start it over. The time goes on the Map, beside the estimate and the table read, and the rehearsal plan uses it.')),
+      h('button', { class: 'bs-btn is-main', type: 'button', onclick: () => close(true) }, L('Ljúka og vista', 'Finish and save')),
+      h('button', { class: 'bs-x', type: 'button', 'aria-label': L('Loka án þess að vista', 'Close without saving'), onclick: () => { if (!Object.keys(secs).length || confirm(L('Hætta án þess að vista tímana?', 'Stop without saving the times?'))) close(false); } }, '✕')),
+    h('div', { class: 'bs-run__body' }, h('div', { class: 'bs-run__main' }, name, big, sub, h('div', { class: 'bs-row' }, go, next)), list));
+  addEventListener('keydown', key, true);
+  document.body.append(o); paint();
 }
 
 /** the call sheet: when, where, which scenes in what order, and when each person comes */

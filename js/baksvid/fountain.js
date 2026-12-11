@@ -136,16 +136,29 @@ export function outline(lines, types = classify(lines)) {
   let cur = null;
   types.forEach((t, i) => {
     if (t === 'act' || t === 'scene') {
-      cur = { type: t, line: i, title: bare(lines[i]), synopsis: '', words: 0, speakers: new Set() };
+      cur = { type: t, line: i, title: bare(lines[i]), synopsis: '', words: 0, speakers: new Set(), body: false };
       parts.push(cur);
     } else if (cur) {
-      if (t === 'synopsis' && !cur.synopsis) cur.synopsis = bare(lines[i]);
+      if (t === 'synopsis' && !cur.synopsis && !cur.body) cur.synopsis = bare(lines[i]);
+      if (t !== 'blank' && t !== 'synopsis' && t !== 'note' && t !== 'boneyard') cur.body = true;
       if (t === 'dialogue' || t === 'direction') cur.words += words(lines[i]);
       if (t === 'character') cur.speakers.add(nameOf(lines[i]));
     }
   });
   parts.forEach((p, k) => { p.end = k + 1 < parts.length ? parts[k + 1].line : lines.length; p.speakers = [...p.speakers]; });
   return parts;
+}
+
+/** the turning points inside a scene: a = line once the scene has begun (the = right under the heading is
+    the scene's synopsis, a = further down is a beat) → [{ line, text, scene }] */
+export function beats(lines, types = classify(lines)) {
+  const out = []; let scene = -1, body = false;
+  types.forEach((t, i) => {
+    if (t === 'scene' || t === 'act') { scene = t === 'scene' ? i : -1; body = false; return; }
+    if (t === 'synopsis') { if (scene >= 0 && body) out.push({ line: i, text: bare(lines[i]).trim(), scene }); return; }
+    if (t !== 'blank' && t !== 'note' && t !== 'boneyard') body = true;
+  });
+  return out;
 }
 
 /** who speaks, how often, how much, and in which scenes */

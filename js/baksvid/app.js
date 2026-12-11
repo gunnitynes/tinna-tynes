@@ -4,27 +4,28 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261211f';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261211f';
-import { createEditor, LABEL } from './editor.js?v=20261211f';
-import * as realDrive from './drive.js?v=20261211f';
+import * as F from './fountain.js?v=20261211h';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261211h';
+import { createEditor, LABEL } from './editor.js?v=20261211h';
+import * as realDrive from './drive.js?v=20261211h';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261211f';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num } from './ui.js?v=20261211f';
-import { items, media } from './store.js?v=20261211f';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261211f';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261211f';
-import { renderTranslation } from './translation.js?v=20261211f';
-import { openTableRead } from './tableread.js?v=20261211f';
-import { gate, locked, lockAgain } from './gate.js?v=20261211f';
-import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261211f';
-import { createBoard } from './board.js?v=20261211f';
-import { programmeDlg, packageDlg } from './pages.js?v=20261211f';
-import { runTour } from './tour.js?v=20261211f';
-import * as LX from './layout.js?v=20261211f';
-import { toFDX, fromFDX } from './fdx.js?v=20261211f';
-import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS } from './production.js?v=20261211f';
+import { createSync } from './sync.js?v=20261211h';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num } from './ui.js?v=20261211h';
+import { items, media } from './store.js?v=20261211h';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261211h';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261211h';
+import { renderTranslation } from './translation.js?v=20261211h';
+import { openTableRead } from './tableread.js?v=20261211h';
+import { gate, locked, lockAgain } from './gate.js?v=20261211h';
+import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261211h';
+import { createBoard } from './board.js?v=20261211h';
+import { programmeDlg, packageDlg } from './pages.js?v=20261211h';
+import { runTour } from './tour.js?v=20261211h';
+import * as LX from './layout.js?v=20261211h';
+import { toFDX, fromFDX } from './fdx.js?v=20261211h';
+import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261211h';
+import { openLearn } from './learn.js?v=20261211h';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : num(Math.round(p * 10) / 10, p % 1 ? 1 : 0) + L(' bls', ' pp');
@@ -351,7 +352,7 @@ function paging() {
     const first = p.lines.reduce((a, l) => l.y < a.y || (l.y === a.y && l.x < a.x) ? l : a);
     if (first.src != null && !pg.has(first.src)) pg.set(first.src, p.label);
   });
-  ED.paging(pg, SC.sceneNums ? F.sceneNumbers(SC.text.split('\n'), ED.types()) : null);
+  ED.paging(pg, SC.sceneNums ? F.sceneNumbers(SC.text.split('\n'), ED.types()) : null, new Set(F.beats(SC.text.split('\n'), ED.types()).map(b => b.line)));
 }
 
 /* ── locking: scene numbers written into the headings (#12#), page starts kept with the text they had ── */
@@ -791,6 +792,49 @@ function sceneToPost() {
   end();
   ROOMSX.newPost({ title: (SC.title ? SC.title + ' — ' : '') + p.title, text: out.join('\n\n'), work: SC.id, from: { kind: 'scene', work: SC.id, line: p.line } });
 }
+/* ── reports, as Final Draft makes them: the scenes (page, length in eighths, who) and the characters ── */
+const eighths = n => { n = Math.max(1, n); const p = Math.floor(n / 8), r = n % 8; return (p ? p + (r ? ' ' : '') : '') + (r ? r + '/8' : ''); };
+function reportData() {
+  const lines = SC.text.split('\n'), types = ED.types(), lay = LAY();
+  const scenes = scenesOf(lines, types), names = namesOf(lines, types, SC), on = presence(lines, types, names, scenes);
+  const nums = F.sceneNumbers(lines, types), bts = F.beats(lines, types);
+  const rows = scenes.map(() => new Set());
+  lay.pages.forEach((p, k) => p.lines.forEach(l => { if (l.src == null || l.framh) return; const i = scenes.findIndex(s => l.src >= s.line && l.src < s.end); if (i >= 0) rows[i].add(k + ':' + l.y); }));
+  const sc = scenes.map((s, i) => {
+    const m = F.measure(lines.slice(s.line, s.end), types.slice(s.line, s.end));
+    return { s, i, no: nums.get(s.line) || String(i + 1), page: lay.labelAt(s.line), e8: Math.max(1, Math.round(rows[i].size / lay.cap * 8)), mins: m.minutes,
+      who: names.filter((n, k) => on[k][i]), speak: names.filter((n, k) => on[k][i] === 's'), beats: bts.filter(b => b.scene === s.line).map(b => b.text) };
+  });
+  const c = F.cast(lines, types);
+  const people = names.map((n, k) => {
+    const x = c.find(y => y.name === n) || { lines: 0, words: 0 };
+    const mine = sc.filter(r => on[k][r.i]);
+    return { n, speeches: x.lines || x.speeches || 0, words: x.words || 0, scenes: mine, e8: mine.reduce((a, r) => a + r.e8, 0), first: mine[0] ? mine[0].page : '' };
+  }).sort((a, b) => b.words - a.words || b.scenes.length - a.scenes.length);
+  return { sc, people, total8: sc.reduce((a, r) => a + r.e8, 0), pages: lay.pages.length };
+}
+function reportHTML(kind) {
+  const R = reportData(), esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const head = `<header class="pp-dochead"><h1>${F.inline(SC.title || '')}</h1><p>${kind === 'scenes' ? L('Atriðin', 'Scene report') : L('Persónurnar', 'Character report')} · ${dateLong()} · ${R.pages} ${L('bls.', 'pp.')}</p></header>`;
+  if (kind === 'scenes') return head + `<table class="pp-sheet pp-report"><thead><tr><th>${L('Nr.', 'No.')}</th><th>${L('Atriði', 'Scene')}</th><th>${L('Bls.', 'Page')}</th><th>${L('Lengd', 'Length')}</th><th>${L('Mín.', 'Min')}</th><th>${L('Hver', 'Who')}</th></tr></thead><tbody>${
+    R.sc.map(r => `<tr><td class="mono">${esc(r.no)}</td><td><b>${esc(r.s.title || '')}</b>${r.s.synopsis ? `<br><small>${esc(r.s.synopsis)}</small>` : ''}${r.beats.length ? `<br><small>◆ ${r.beats.map(esc).join(' ◆ ')}</small>` : ''}</td><td class="mono">${esc(r.page)}</td><td class="mono">${eighths(r.e8)}</td><td class="mono">${r.mins < 1 ? '&lt;1' : Math.round(r.mins)}</td><td>${r.who.map(n => r.speak.includes(n) ? esc(n) : `<i>${esc(n)}</i>`).join(', ')}</td></tr>`).join('')
+  }</tbody><tfoot><tr><td></td><td>${R.sc.length} ${L('atriði', R.sc.length === 1 ? 'scene' : 'scenes')}</td><td></td><td class="mono">${eighths(R.total8)}</td><td class="mono">${Math.round(R.sc.reduce((a, r) => a + r.mins, 0))}</td><td><small>${L('skáletrað: nefnd, segir ekkert', 'italic: named, says nothing')}</small></td></tr></tfoot></table>
+<p class="pp-note"><small>${L('Lengd í áttundu hlutum úr blaðsíðu, eins og í tökuplönum: 1 3/8 er ein síða og þrír áttundu.', 'Length in eighths of a page, as in schedules: 1 3/8 is one page and three eighths.')}</small></p>`;
+  return head + R.people.map(p => `<section class="pp-person"><h2 class="pp-sub">${esc(p.n)}${(SC.reh?.cast || {})[p.n] ? ` <small>· ${esc(SC.reh.cast[p.n])}</small>` : ''}</h2>
+<p>${p.speeches} ${L('replikur', p.speeches === 1 ? 'speech' : 'speeches')} · ${num(p.words)} ${L('orð', 'words')} · ${p.scenes.length} ${L('atriði', p.scenes.length === 1 ? 'scene' : 'scenes')} · ${eighths(p.e8)} ${L('bls. á sviðinu', 'pp. on stage')}${p.first ? ' · ' + L('fyrst á bls. ', 'first on p. ') + esc(p.first) : ''}</p>
+${(SC.chars?.[p.n] || {}).desc ? `<p><small>${esc(SC.chars[p.n].desc)}</small></p>` : ''}
+<table class="pp-sheet pp-report"><tbody>${p.scenes.map(r => `<tr><td class="mono">${esc(r.no)}</td><td>${esc(r.s.title || '')}</td><td class="mono">${L('bls. ', 'p. ')}${esc(r.page)}</td><td class="mono">${eighths(r.e8)}</td><td>${r.speak.includes(p.n) ? '' : `<small>${L('segir ekkert', 'silent')}</small>`}</td></tr>`).join('')}</tbody></table></section>`).join('');
+}
+function reportsDlg() {
+  const pick = kind => { d.close(); printHTML(reportHTML(kind), (SC.title || '') + ' — ' + (kind === 'scenes' ? L('atriðin', 'scenes') : L('persónurnar', 'characters'))); };
+  const d = dialog(L('Skýrslur', 'Reports'), [
+    h('p', { class: 'bs-hint' }, L('Eins og leikhús og tökulið nota til að skipuleggja: allt reiknað úr prentuðu síðunum.', 'What theatres and film crews plan from: all counted from the printed pages.')),
+    h('div', { class: 'bs-choice' },
+      h('button', { class: 'bs-btn', type: 'button', onclick: () => pick('scenes') }, h('b', {}, L('Atriðin', 'Scene report')), h('small', {}, L('númer, blaðsíða, lengd í áttundu, mínútur, hver er á sviðinu, vendipunktar', 'number, page, length in eighths, minutes, who is on stage, beats'))),
+      h('button', { class: 'bs-btn', type: 'button', onclick: () => pick('people') }, h('b', {}, L('Persónurnar', 'Character report')), h('small', {}, L('hver persóna: replikur, orð, atriðin hennar og síðurnar', 'each character: speeches, words, their scenes and pages')))),
+  ], []);
+}
+
 function sidesDlg() {
   const lines = SC.text.split('\n'), types = ED.types();
   const names = [...new Set([...F.cast(lines, types).map(x => x.name), ...Object.keys(SC.chars || {})])];
@@ -804,8 +848,10 @@ function sidesDlg() {
   ], [h('button', { class: 'bs-btn is-main', type: 'button', onclick: () => { d.close(); if (mode.value === 'cues') return printHTML(sidesHTML(SC, types, who.value, mode.value), SC.title + ' — ' + who.value);
     const doc = scriptDoc({ keep: sidesKeep(SC, types, who.value), hl: who.value, front: false });
     const cover = LX.frontPages({ title: SC.meta?.title || SC.title, credit: L('Hlutverk', 'Sides for'), author: who.value, draft: dateLong() }, [], LX.PAPER[doc.paper], { by: '', cast: '' });
-    printHTML(LX.pagesHTML([...cover, ...doc.pages], doc.o), SC.title + ' — ' + who.value); } }, L('Prenta', 'Print'))]);
+    printHTML(LX.pagesHTML([...cover, ...doc.pages], doc.o), SC.title + ' — ' + who.value); } }, L('Prenta', 'Print')),
+    h('button', { class: 'bs-btn', type: 'button', title: L('Á skjánum: línurnar þeirra faldar, hin birtast', 'On screen: their lines hidden, the others shown'), onclick: () => { d.close(); learn(who.value); } }, L('Læra línurnar', 'Learn the lines'))]);
 }
+const learn = who => { save(); openLearn({ sc: () => SC, types: () => ED.types(), touch, goto: goScript, who }); };
 function moreMenu(btn) {
   const close = () => { m.remove(); removeEventListener('pointerdown', out, true); };
   const out = e => { if (!m.contains(e.target) && e.target !== btn) close(); };
@@ -823,6 +869,8 @@ function moreMenu(btn) {
     item(L('Prenta eða vista PDF…', 'Print or save a PDF…'), () => printDlg(), L('⌘P prentar strax · pappír, vatnsmerki', '⌘P prints at once · paper, watermark')),
     item(L('Prenta með ljósa- og hljóðmerkjum…', 'Print with light and sound cues…'), () => printDlg({ cues: true }), L('eintak sýningarstjórans', 'the stage manager’s copy')),
     item(L('Hlutverk handa leikara…', 'Sides for an actor…'), sidesDlg, L('bara þeirra atriði', 'only their scenes')),
+    item(L('Læra línurnar…', 'Learn the lines…'), () => learn(), L('þínar faldar, hin birtast', 'yours hidden, the others shown')),
+    item(L('Skýrslur…', 'Reports…'), reportsDlg, L('atriðin og persónurnar, eins og í Final Draft', 'scenes and characters, as in Final Draft')),
     item(L('Leikskrá…', 'Programme…'), () => programmeDlg(SC, { types: ED.types(), touch, print: (html, t) => printHTML(html, t) }), L('persónur, leikendur, aðstandendur, hljóðin', 'characters, cast, team, the sounds')),
     item(L('Atriðið sem drög fyrir vefinn…', 'This scene as a draft for the website…'), sceneToPost, L('bíður í /admin, ekkert birtist', 'waits in /admin, nothing is published')),
     h('hr'),

@@ -8,11 +8,11 @@
    And the pages for others: an actor's sides, the cue sheet, the props list.
    Everything is read from the script itself; only what she adds (a costume, a note, a drawing) is kept,
    on the script (sc.plot, sc.props, sc.plans). */
-import * as F from './fountain.js?v=20261211f';
-import * as LX from './layout.js?v=20261211f';
-import { h, fill, L, EN, LANG, LOC, dateLong, help } from './ui.js?v=20261211f';
-import { pickSound, bank, srcOf } from './sounds.js?v=20261211f';
-import { renderSpaces, renderRehearsals } from './spaces.js?v=20261211f';
+import * as F from './fountain.js?v=20261211h';
+import * as LX from './layout.js?v=20261211h';
+import { h, fill, L, EN, LANG, LOC, dateLong, help } from './ui.js?v=20261211h';
+import { pickSound, bank, srcOf } from './sounds.js?v=20261211h';
+import { renderSpaces, renderRehearsals } from './spaces.js?v=20261211h';
 
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const nameRe = nm => new RegExp('(^|[^\\p{L}])' + reEsc(nm) + '([^\\p{L}]|$)', 'iu');
@@ -89,7 +89,7 @@ export function propList(lines, types, names, scenes) {
 /* ═════════ the stage view ═════════ */
 /** ctx: { sc(), types(), touch(), goto(line), cast(), boards(): [{id,title,colors}], openBoard(id), replaceAll(text), keepVersion(name) } */
 export function createStage(ctx) {
-  let tab = 'plot', scene = 0, sel = null;
+  let tab = 'plot', scene = 0, sel = null, bp = -1, bpKey = null;
   const TABS = () => [['plot', L('Búningar', 'Costumes')], ['props', L('Leikmunir', 'Props')], ['cues', L('Ljós & hljóð', 'Light & sound')], ['plans', L('Grunnmyndir', 'Ground plans')], ['reh', L('Æfingar', 'Rehearsals')]];
   function data() {
     const sc = ctx.sc(), lines = sc.text.split('\n'), types = ctx.types();
@@ -262,13 +262,27 @@ export function createStage(ctx) {
   function reh(box, d) { renderRehearsals(box, sub(), withPresence(d), S2); }
 
   /* ── Grunnmyndir ── */
-  function plans(box, { sc, scenes, names }) {
+  function plans(box, { sc, scenes, names, lines, types }) {
     if (!scenes.length) return fill(box, h('p', { class: 'bs-empty' }, L('Grunnmyndirnar fylgja atriðunum. Skrifaðu fyrsta atriðið og teiknaðu sviðið fyrir það hér.', 'Ground plans follow the scenes. Write the first scene and draw the stage for it here.')));
     sc.plans = sc.plans || {};
     scene = Math.min(scene, scenes.length - 1);
     const p = scenes[scene], key = p.key;
     const plan = sc.plans[key] = sc.plans[key] || { items: [], board: null };
-    const save = () => { if (!plan.items.length && !plan.board) delete sc.plans[key]; ctx.touch(); };
+    const save = () => { if (!plan.items.length && !plan.board && !(plan.moves || []).length) delete sc.plans[key]; ctx.touch(); };
+    /* blocking: where each character goes, at a line of the scene. A move is kept with the line's own
+       words (and its distance from the heading), so it stays with the line when text above it changes */
+    if (bpKey !== key) { bp = -1; bpKey = key; }
+    const moves = plan.moves = plan.moves || [];
+    const lineOf = m => {
+      let best = -1, dist = 1e9;
+      for (let i = p.line; i < p.end; i++) if (m.snip && lines[i].startsWith(m.snip) && Math.abs(i - p.line - m.off) < dist) { best = i; dist = Math.abs(i - p.line - m.off); }
+      return best >= 0 ? best : Math.min(p.end - 1, p.line + m.off);
+    };
+    moves.sort((a, b) => lineOf(a) - lineOf(b));
+    if (bp >= moves.length) bp = moves.length - 1;
+    const posAt = k => { const P = {}; plan.items.forEach(it => { if (it.t === 'person') P[it.id] = { x: it.x, y: it.y }; }); for (let j = 0; j <= k; j++) for (const [id, v] of Object.entries(moves[j].pos || {})) if (P[id]) P[id] = { ...v }; return P; };
+    const speaker = i => { for (let j = i; j >= p.line; j--) { if (types[j] === 'character') return F.nameOf(lines[j]); if (types[j] === 'blank' && j < i) return null; } return null; };
+    const lineLabel = i => { const w = speaker(i), t = F.bare(lines[i]).trim(); return (w ? w + ': ' : '') + (t.length > 48 ? t.slice(0, 46) + '…' : t); };
     const W = 1000, H = 640, S = { x: 60, y: 50, w: 880, h: 500 };
     const NS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('class', 'bs-plan__svg');
@@ -286,10 +300,14 @@ export function createStage(ctx) {
     const layer = el('g'); svg.append(layer);
     const pt = e => { const r = svg.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; };
     const snap = v => Math.round(v / 5) * 5;
-    function draw() {
+    function draw(P = posAt(bp)) {
       layer.replaceChildren();
+      // where each character came from, at this move: a faint ring and a dashed path
+      if (bp >= 0 && !draw.playing) { const B = posAt(bp - 1); for (const [id, v] of Object.entries(moves[bp].pos || {})) { const a = B[id]; if (!a || (a.x === v.x && a.y === v.y)) continue;
+        layer.append(el('line', { x1: a.x, y1: a.y, x2: v.x, y2: v.y, class: 'pl-path' }), el('circle', { cx: a.x, cy: a.y, r: 24, class: 'pl-ghost' })); } }
       plan.items.forEach(it => {
-        const g = el('g', { class: 'pl-it pl-' + it.t + (sel === it.id ? ' is-sel' : ''), transform: `translate(${it.x} ${it.y}) rotate(${it.rot || 0})`, tabindex: 0 });
+        const at = it.t === 'person' && P[it.id] ? P[it.id] : it;
+        const g = el('g', { class: 'pl-it pl-' + it.t + (sel === it.id ? ' is-sel' : '') + (it.t === 'person' && bp >= 0 && (moves[bp].pos || {})[it.id] ? ' is-moved' : ''), transform: `translate(${at.x} ${at.y}) rotate(${it.rot || 0})`, tabindex: 0 });
         if (it.t === 'piece') g.append(el('rect', { x: -it.w / 2, y: -it.h / 2, width: it.w, height: it.h, rx: 4, style: it.color ? `fill:${it.color}` : null }));
         if (it.t === 'door') g.append(el('rect', { x: -it.w / 2, y: -7, width: it.w, height: 14, rx: 2 }), el('path', { d: `M0 -7 L0 -30 M-7 -22 L0 -31 L7 -22` }));
         if (it.t === 'person') g.append(el('circle', { r: 24 }));
@@ -302,8 +320,11 @@ export function createStage(ctx) {
         if (sel === it.id && it.t === 'piece') { const hd = el('circle', { cx: it.w / 2, cy: it.h / 2, r: 9, class: 'pl-handle' }); hd.dataset.handle = '1'; g.append(hd); }
         g.addEventListener('pointerdown', e => {
           e.preventDefault(); e.stopPropagation(); sel = it.id; draw(); inspector();
-          const a = pt(e), ox = it.x, oy = it.y, ow = it.w, oh = it.h, resize = e.target.dataset.handle;
-          const move = ev => { const b = pt(ev); if (resize) { it.w = Math.max(20, snap(ow + (b.x - a.x) * 2)); it.h = Math.max(14, snap(oh + (b.y - a.y) * 2)); } else { it.x = snap(ox + b.x - a.x); it.y = snap(oy + b.y - a.y); } draw(); };
+          const blocking = it.t === 'person' && bp >= 0, cur = blocking ? posAt(bp)[it.id] : it;
+          const a = pt(e), ox = cur.x, oy = cur.y, ow = it.w, oh = it.h, resize = e.target.dataset.handle;
+          const move = ev => { const b = pt(ev); if (resize) { it.w = Math.max(20, snap(ow + (b.x - a.x) * 2)); it.h = Math.max(14, snap(oh + (b.y - a.y) * 2)); }
+            else if (blocking) { const m = moves[bp]; m.pos = m.pos || {}; m.pos[it.id] = { x: snap(ox + b.x - a.x), y: snap(oy + b.y - a.y) }; }
+            else { it.x = snap(ox + b.x - a.x); it.y = snap(oy + b.y - a.y); } draw(); };
           const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); save(); inspector(); };
           addEventListener('pointermove', move); addEventListener('pointerup', up);
         });
@@ -312,7 +333,7 @@ export function createStage(ctx) {
     }
     const initials = s => String(s || '?').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toLocaleUpperCase(LOC);
     svg.addEventListener('pointerdown', () => { sel = null; draw(); inspector(); });
-    const add = it => { it.id = Math.random().toString(36).slice(2, 9); plan.items.push(it); sel = it.id; save(); draw(); inspector(); };
+    const add = it => { it.id = Math.random().toString(36).slice(2, 9); plan.items.push(it); sel = it.id; save(); if (it.t === 'person') return render(box.parentNode); draw(); inspector(); };
     const insp = h('div', { class: 'bs-plan__insp' });
     function inspector() {
       const it = plan.items.find(x => x.id === sel);
@@ -324,12 +345,45 @@ export function createStage(ctx) {
           h('button', { class: 'bs-btn', type: 'button', onclick: () => { it.rot = ((it.rot || 0) - 15) % 360; draw(); save(); } }, '⟲ 15°'),
           h('button', { class: 'bs-btn', type: 'button', onclick: () => { it.rot = ((it.rot || 0) + 15) % 360; draw(); save(); } }, '⟳ 15°'),
           h('button', { class: 'bs-btn', type: 'button', onclick: () => add({ ...it, x: it.x + 30, y: it.y + 30 }) }, L('Afrita', 'Duplicate')),
-          h('button', { class: 'bs-link is-bad', type: 'button', onclick: () => { plan.items = plan.items.filter(x => x !== it); sel = null; save(); draw(); inspector(); } }, L('Taka burt', 'Remove'))));
+          h('button', { class: 'bs-link is-bad', type: 'button', onclick: () => { plan.items = plan.items.filter(x => x !== it); moves.forEach(m => delete (m.pos || {})[it.id]); sel = null; save(); draw(); inspector(); } }, L('Taka burt', 'Remove'))),
+        it.t === 'person' && bp >= 0 && (moves[bp].pos || {})[it.id] ? h('button', { class: 'bs-link', type: 'button', onclick: () => { delete moves[bp].pos[it.id]; save(); draw(); inspector(); } }, L('Stendur kyrr á þessari línu', 'Stays put on this line')) : null);
     }
-    const castSel = h('select', { class: 'bs-sel', onchange: e => { if (e.target.value) add({ t: 'person', x: S.x + S.w / 2, y: S.y + S.h / 2, label: e.target.value }); e.target.value = ''; } },
+    const castSel = h('select', { class: 'bs-sel', onchange: e => { if (e.target.value) { const n = plan.items.filter(x => x.t === 'person').length; add({ t: 'person', x: S.x + S.w / 2 + ((n % 5) - 2) * 90, y: S.y + S.h / 2 + Math.floor(n / 5) * 80, label: e.target.value }); } e.target.value = ''; } },
       h('option', { value: '' }, L('+ Persóna …', '+ Character …')), ...names.map(n => h('option', { value: n }, n)));
     const prev = scene > 0 ? sc.plans[scenes[scene - 1].key] : null;
     const boards = ctx.boards();
+    const cap = h('div', { class: 'bs-plan__cap' });
+    const setBp = k => { bp = k; sel = null; render(box.parentNode); };
+    const people = plan.items.filter(x => x.t === 'person');
+    const pickLine = h('select', { class: 'bs-sel', title: L('Veldu línuna sem hreyfingin verður á; dragðu svo persónurnar þangað sem þær fara', 'Choose the line the move happens on; then drag the characters to where they go'), onchange: e => {
+        const i = +e.target.value; if (!e.target.value) return;
+        const m = { id: Math.random().toString(36).slice(2, 9), off: i - p.line, snip: lines[i].slice(0, 30), pos: {} };
+        moves.push(m); moves.sort((a, b) => lineOf(a) - lineOf(b)); save(); setBp(moves.indexOf(m)); } },
+      h('option', { value: '' }, L('+ Hreyfing við línu …', '+ Move at a line …')),
+      ...lines.slice(p.line + 1, p.end).map((l, k) => p.line + 1 + k).filter(i => (types[i] === 'dialogue' && types[i - 1] !== 'dialogue') || types[i] === 'direction' || (types[i] === 'paren')).map(i => h('option', { value: i }, lineLabel(i))));
+    // play the scene's blocking: each move in turn, the line it happens on underneath
+    const play = () => {
+      if (!moves.length) return;
+      draw.playing = true; let k = -1;
+      const lerp = (A, B, t) => Object.fromEntries(Object.keys(B).map(id => [id, { x: A[id].x + (B[id].x - A[id].x) * t, y: A[id].y + (B[id].y - A[id].y) * t }]));
+      const next = () => {
+        if (k >= moves.length - 1 || !svg.isConnected) { draw.playing = false; cap.textContent = ''; bp = moves.length - 1; draw(); return; }
+        const A = posAt(k), B = posAt(k + 1); k++;
+        cap.textContent = (k + 1) + '. ' + lineLabel(lineOf(moves[k]));
+        const t0 = performance.now(), dur = 1100;
+        const frame = now => { const t = Math.min(1, (now - t0) / dur), e = t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2; draw(lerp(A, B, e)); if (t < 1) requestAnimationFrame(frame); else setTimeout(next, 700); };
+        requestAnimationFrame(frame);
+      };
+      cap.textContent = L('Upphaf', 'Start'); draw(posAt(-1)); setTimeout(next, 700);
+    };
+    const blockBar = people.length ? h('div', { class: 'bs-plan__block' },
+      h('span', { class: 'mono bs-dimtxt bs-h-help' }, L('Hreyfingar', 'Blocking'), help(L('Upphaf: hvar persónurnar standa þegar atriðið byrjar. Bættu við hreyfingu við línu og dragðu persónurnar þangað sem þær fara á henni; strikalínan sýnir leiðina. ▶ spilar atriðið.', 'Start: where the characters stand when the scene begins. Add a move at a line and drag the characters to where they go on it; the dashed line shows the way. ▶ plays the scene.'))),
+      h('button', { class: 'bs-chip' + (bp < 0 ? ' is-on' : ''), type: 'button', onclick: () => setBp(-1) }, L('Upphaf', 'Start')),
+      ...moves.map((m, k) => h('button', { class: 'bs-chip' + (bp === k ? ' is-on' : ''), type: 'button', title: lineLabel(lineOf(m)), onclick: () => setBp(k) }, (k + 1) + ' · ' + lineLabel(lineOf(m)).slice(0, 22))),
+      pickLine,
+      moves.length ? h('button', { class: 'bs-btn', type: 'button', onclick: play }, L('▶ Spila', '▶ Play')) : null,
+      bp >= 0 ? h('button', { class: 'bs-link', type: 'button', onclick: () => ctx.goto(lineOf(moves[bp]) + 1) }, L('línan í handritinu', 'the line in the script')) : null,
+      bp >= 0 ? h('button', { class: 'bs-link is-bad', type: 'button', onclick: () => { moves.splice(bp, 1); save(); setBp(bp - 1); } }, L('Taka hreyfinguna burt', 'Remove the move')) : null) : null;
     fill(box,
       h('div', { class: 'bs-plan__nav' },
         h('button', { class: 'bs-btn', type: 'button', disabled: scene === 0, onclick: () => { scene--; sel = null; render(box.parentNode); } }, '←'),
@@ -346,7 +400,8 @@ export function createStage(ctx) {
           h('option', { value: '' }, L('Ekkert útlitsborð', 'No Looks board')), ...boards.map(b => h('option', { value: b.id, selected: b.id === plan.board }, b.title || L('Án titils', 'Untitled')))) : null,
         board ? h('button', { class: 'bs-link', type: 'button', onclick: () => ctx.openBoard(board.id) }, L('Opna borðið', 'Open the board')) : null,
         h('button', { class: 'bs-btn', type: 'button', onclick: () => printDoc('plan', { svg: svg.outerHTML, title: (scene + 1) + '. ' + (p.title || '') }) }, L('Prenta', 'Print'))),
-      h('div', { class: 'bs-plan' }, h('div', { class: 'bs-plan__stage' }, svg), insp));
+      blockBar,
+      h('div', { class: 'bs-plan' }, h('div', { class: 'bs-plan__stage' }, svg, cap), insp));
     draw(); inspector();
     svg.addEventListener('keydown', e => {
       const it = plan.items.find(x => x.id === sel); if (!it) return;
@@ -374,8 +429,12 @@ export function renderMap(box, ctx) {
   // the rhythm: a table read's own times, where there is one, beside the estimate
   const read = (sc.reads || []).find(r => Object.keys(r.scenes || {}).length);
   const timed = scenes.map(p => read && read.scenes[p.key] != null ? read.scenes[p.key] / 60 : null);
-  const useTimed = !!(read && ctx.state && ctx.state.timed);
-  const m = est.map((x, i) => useTimed && timed[i] != null ? { ...x, minutes: timed[i] } : x);
+  // and a run in rehearsal, timed with the stopwatch (Æfingar)
+  const run = (sc.runs || []).find(r => Object.keys(r.scenes || {}).length);
+  const ran = scenes.map(p => run && run.scenes[p.key] != null ? run.scenes[p.key] / 60 : null);
+  const mode = ctx.state && ctx.state.timed === 'run' && run ? 'run' : ctx.state && ctx.state.timed && read ? 'read' : '';
+  const useTimed = !!mode, src = mode === 'run' ? ran : timed;
+  const m = est.map((x, i) => useTimed && src[i] != null ? { ...x, minutes: src[i] } : x);
   const total = m.reduce((a, x) => a + x.minutes, 0) || 1;
   const mmss = x => { const s = Math.round(x * 60); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   const on = presence(lines, types, names, scenes);
@@ -423,9 +482,16 @@ export function renderMap(box, ctx) {
   drawSound();
   bank().then(all => drawSound(Object.fromEntries(all.filter(x => x.secs).map(x => [x.id, x.secs]))));
   // the table read against the estimate
-  const pace = read ? h('div', { class: 'bs-map__row' }, h('span', { class: 'bs-map__lab mono' }, L('Samlestur', 'Table read')),
-    h('div', { class: 'bs-map__cells' }, ...scenes.map((p, i) => { const r = timed[i] != null ? timed[i] / Math.max(.05, est[i].minutes) : null;
-      return h('span', { class: 'bs-map__pace mono' + (r == null ? ' is-none' : r > 1.3 ? ' is-slow' : r < .7 ? ' is-fast' : ''), style: flex(i), title: r == null ? L('Ekki lesið', 'Not read') : L(`Lesið: ${mmss(timed[i])} · áætlað: ${mmss(est[i].minutes)}`, `Read: ${mmss(timed[i])} · estimated: ${mmss(est[i].minutes)}`) }, r == null ? '·' : mmss(timed[i])); }))) : null;
+  const paceRow = (label, t, verb, none) => h('div', { class: 'bs-map__row' }, h('span', { class: 'bs-map__lab mono' }, label),
+    h('div', { class: 'bs-map__cells' }, ...scenes.map((p, i) => { const r = t[i] != null ? t[i] / Math.max(.05, est[i].minutes) : null;
+      return h('span', { class: 'bs-map__pace mono' + (r == null ? ' is-none' : r > 1.3 ? ' is-slow' : r < .7 ? ' is-fast' : ''), style: flex(i), title: r == null ? none : L(`${verb[0]}: ${mmss(t[i])} · áætlað: ${mmss(est[i].minutes)}`, `${verb[1]}: ${mmss(t[i])} · estimated: ${mmss(est[i].minutes)}`) }, r == null ? '·' : mmss(t[i])); })));
+  const pace = read ? paceRow(L('Samlestur', 'Table read'), timed, ['Lesið', 'Read'], L('Ekki lesið', 'Not read')) : null;
+  const runRow = run ? paceRow(L('Rennsli', 'Run'), ran, ['Rennt', 'Run'], L('Ekki tekið í rennslinu', 'Not in the run')) : null;
+  // the turning points (a = line further down in a scene): where in the scene each falls
+  const bts = F.beats(lines, types);
+  const beatRow = bts.length ? h('div', { class: 'bs-map__row' }, h('span', { class: 'bs-map__lab mono bs-h-help' }, L('Vendipunktar', 'Beats'), help(L('Línur sem byrja á = inni í atriði (ekki rétt undir fyrirsögninni): þar sem eitthvað snýst. Smelltu til að fara þangað.', 'Lines beginning with = inside a scene (not right under the heading): where something turns. Click to go there.'))),
+    h('div', { class: 'bs-map__cells' }, ...scenes.map((p, i) => h('div', { class: 'bs-map__lane bs-map__lane--beat', style: flex(i) },
+      ...bts.filter(b => sceneOf(b.line) === i).map(b => h('button', { type: 'button', class: 'bs-map__beat', style: `left:${at(i, b.line).toFixed(1)}%`, title: b.text, 'aria-label': b.text, onclick: () => ctx.goto(b.line + 1) })))))) : null;
   const rows = names.map((nm, ni) => h('div', { class: 'bs-map__row' }, h('span', { class: 'bs-map__lab' }, nm),
     h('div', { class: 'bs-map__cells' }, ...scenes.map((p, i) => h('i', { class: 'bs-map__on is-' + (on[ni][i] || 'off'), style: flex(i), title: on[ni][i] === 's' ? L('talar', 'speaks') : on[ni][i] === 'n' ? L('nefnd í sviðslýsingu', 'named in a direction') : '' })))));
   // who shares the stage with whom, and in how many scenes (most first)
@@ -436,10 +502,10 @@ export function renderMap(box, ctx) {
   const longest = m.map((x, i) => i).sort((a, b) => m[b].minutes - m[a].minutes)[0];
   const talkiest = m.map((x, i) => i).filter(i => m[i].words > 30).sort((a, b) => talk(m[b]) - talk(m[a]));
   fill(box, h('div', { class: 'bs-map' },
-    read ? h('div', { class: 'bs-row bs-map__mode' }, h('span', { class: 'bs-dimtxt' }, L('Breidd atriðis:', 'Scene width:')),
-      ...[[false, L('áætluð lengd', 'estimated length')], [true, L('tími í samlestri ', 'table-read time ') + dateLong(new Date(read.at))]].map(([v, l]) =>
-        h('button', { class: 'bs-chip' + (useTimed === v ? ' is-on' : ''), type: 'button', onclick: () => { ctx.state = ctx.state || {}; ctx.state.timed = v; renderMap(box, ctx); } }, l))) : null,
-    h('div', { class: 'bs-map__grid' }, actRow, strip, pace, lane('LX', L('Ljós', 'Light')), sndLane, ...rows),
+    read || run ? h('div', { class: 'bs-row bs-map__mode' }, h('span', { class: 'bs-dimtxt' }, L('Breidd atriðis:', 'Scene width:')),
+      ...[['', L('áætluð lengd', 'estimated length')], read ? ['read', L('tími í samlestri ', 'table-read time ') + dateLong(new Date(read.at))] : null, run ? ['run', L('tími í rennsli ', 'run time ') + dateLong(new Date(run.at))] : null].filter(Boolean).map(([v, l]) =>
+        h('button', { class: 'bs-chip' + (mode === v ? ' is-on' : ''), type: 'button', onclick: () => { ctx.state = ctx.state || {}; ctx.state.timed = v; renderMap(box, ctx); } }, l))) : null,
+    h('div', { class: 'bs-map__grid' }, actRow, strip, beatRow, pace, runRow, lane('LX', L('Ljós', 'Light')), sndLane, ...rows),
     h('div', { class: 'bs-map__facts' },
       h('section', {}, h('h3', { class: 'mono' }, L('Tími á sviðinu', 'Time on stage')),
         h('ol', {}, ...share.map(x => h('li', {}, h('b', {}, x.nm), h('span', { class: 'bs-map__bar' }, h('i', { style: `width:${Math.round(x.min / total * 100)}%` })), h('small', { class: 'mono' }, Math.round(x.min / total * 100) + '%'))))),

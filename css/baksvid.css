@@ -1128,3 +1128,71 @@ html[lang="en"] .bs-paper .cm-line.sl-dual::after { content: "side by side"; }
 .bs-prev .pp-star { font-weight: 700; } .bs-prev .pp-cuebox { font-weight: 700; text-decoration: underline; }
 .bs-prev .pp-hlbar { position: absolute; background: #e6e6e6; } .bs-prev .pp-l.is-hl { font-weight: 700; }
 .bs-prev .pp-wm { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-45deg); font: 700 64pt/1 Helvetica, Arial, sans-serif; color: rgba(0,0,0,.09); white-space: nowrap; pointer-events: none; }
+
+/* a beat: a = line once the scene has begun */
+.bs-paper .cm-line.sl-synopsis.sl-beat { color: var(--accent); font-style: normal; font-weight: 600; letter-spacing: .01em; }
+.bs-paper .cm-line.sl-synopsis.sl-beat::before { content: "◆ "; }
+
+/* Kort: the beats */
+.bs-map__lane--beat { background: none; border-top: 1px dashed color-mix(in srgb, var(--cream) 14%, transparent); border-radius: 0; height: 14px; }
+.bs-map__beat { position: absolute; top: 1px; width: 10px; height: 10px; margin-left: -5px; padding: 0; border: 0; background: var(--accent); transform: rotate(45deg); border-radius: 1px; cursor: pointer; }
+.bs-map__beat:hover, .bs-map__beat:focus-visible { outline: 2px solid var(--cream); z-index: 2; }
+
+/* Æfingar: the stopwatch */
+.bs-reh__runs ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.bs-reh__runs li { display: flex; gap: 12px; align-items: center; }
+.bs-reh__runs li .mono { color: var(--dim); font-size: 12px; margin-left: auto; }
+.bs-run { position: fixed; inset: 0; z-index: 900; background: var(--ink); color: var(--cream); display: flex; flex-direction: column; }
+.bs-run > header { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--rule); }
+.bs-run > header b { font: italic 400 22px/1 var(--serif); margin-right: auto; }
+.bs-run__body { flex: 1; display: grid; grid-template-columns: 1fr minmax(240px, 34%); min-height: 0; }
+.bs-run__main { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px; text-align: center; }
+.bs-run__name { font: italic 400 clamp(22px, 3.4vw, 36px)/1.15 var(--serif); }
+.bs-run__clock { font-size: clamp(64px, 14vw, 150px); line-height: 1; font-variant-numeric: tabular-nums; }
+.bs-run__sub { color: var(--dim); font-size: 13px; }
+.bs-run__go, .bs-run__next { font-size: 16px; padding: 12px 22px; }
+.bs-run__list { margin: 0; padding: 10px; overflow: auto; border-left: 1px solid var(--rule); list-style: none; display: grid; gap: 2px; align-content: start; }
+.bs-run__list li { display: grid; grid-template-columns: 1fr auto 52px; gap: 8px; align-items: baseline; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+.bs-run__list li:hover { background: var(--ink-2); }
+.bs-run__list li.is-cur { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.bs-run__list li b { text-align: right; font-weight: 400; }
+@media (max-width: 700px) { .bs-run__body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } .bs-run__list { border-left: 0; border-top: 1px solid var(--rule); } }
+
+/* Skýrslur */
+.bs-choice { display: grid; gap: 8px; }
+.bs-choice .bs-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; padding: 12px 14px; border-radius: 12px; }
+.bs-choice .bs-btn small { color: var(--dim); font-size: 12px; }
+.pp-report td, .pp-report th { vertical-align: top; }
+.pp-report tfoot td { border-top: 1.5px solid #000; font-weight: 600; }
+.pp-person { break-inside: avoid; margin-bottom: 18px; }
+
+/* Læra línurnar */
+.bs-learn { position: fixed; inset: 0; z-index: 900; background: var(--ink); color: var(--cream); display: flex; flex-direction: column; }
+.bs-learn > header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--rule); }
+.bs-learn > header b { font: italic 400 22px/1 var(--serif); }
+.bs-learn__tally { margin-left: auto; color: var(--dim); font-size: 11.5px; }
+.bs-learn__feed { flex: 1; overflow: auto; padding: 24px max(16px, calc(50% - 340px)) 40px; display: flex; flex-direction: column; gap: 14px; }
+.bs-learn__t { max-width: 640px; }
+.bs-learn__t b { display: block; font-size: 11px; letter-spacing: .08em; color: var(--dim); margin-bottom: 3px; }
+.bs-learn__t p { margin: 0; font: 17px/1.5 var(--serif); }
+.bs-learn__t.is-head p { font: 600 13px/1.3 var(--mono, monospace); letter-spacing: .06em; color: var(--dim); text-transform: uppercase; margin-top: 10px; }
+.bs-learn__t.is-dir p { font-style: italic; color: var(--dim); font-size: 15px; }
+.bs-learn__t.is-me { align-self: flex-end; text-align: right; }
+.bs-learn__t.is-me b { color: var(--accent); }
+.bs-learn__hidden { background: var(--ink-2); border: 1px dashed var(--accent); border-radius: 12px; padding: 10px 14px; color: var(--dim); letter-spacing: .02em; }
+.bs-learn__hidden.is-shown { color: var(--cream); border-style: solid; }
+.bs-learn__t.is-ok .bs-learn__hidden { border-color: #6fc28b; }
+.bs-learn__t.is-no .bs-learn__hidden { border-color: #e0805f; }
+.bs-learn__foot { display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; padding: 14px; border-top: 1px solid var(--rule); min-height: 68px; }
+.bs-learn__foot .bs-btn { font-size: 15px; padding: 10px 20px; }
+
+/* Grunnmyndir: blocking */
+.bs-plan__block { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 10px; }
+.bs-plan__block .bs-chip { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bs-plan__block .bs-sel { max-width: 260px; }
+.bs-plan__stage { position: relative; }
+.bs-plan__cap { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); max-width: 90%; background: rgba(0,0,0,.72); color: #fff; font: 14px/1.35 var(--sans); padding: 6px 12px; border-radius: 10px; pointer-events: none; text-align: center; }
+.bs-plan__cap:empty { display: none; }
+.bs-plan__svg .pl-path { stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 7 6; fill: none; }
+.bs-plan__svg .pl-ghost { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 3 4; opacity: .7; }
+.bs-plan__svg .pl-person.is-moved circle { stroke: var(--accent); stroke-width: 3; }

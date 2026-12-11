@@ -18,8 +18,8 @@ const [S, V, C, A, Q] = await Promise.all([
   import(CM + '@codemirror/autocomplete@6.20.4' + D),
   import(CM + '@codemirror/search@6.7.3' + D),
 ]);
-import { classify, prefixOf, nameOf, bare, TAG_RE, tagOf, SCENE_NO_RE } from './fountain.js?v=20261211f';
-import { EN, LANG } from './ui.js?v=20261211f';
+import { classify, prefixOf, nameOf, bare, TAG_RE, tagOf, SCENE_NO_RE } from './fountain.js?v=20261211h';
+import { EN, LANG } from './ui.js?v=20261211h';
 
 const { EditorState, StateField, StateEffect, RangeSetBuilder, Prec, EditorSelection, Compartment, Annotation } = S;
 const fromDrive = Annotation.define();
@@ -31,7 +31,7 @@ const redraw = StateEffect.define();
 /* what she has chosen not to see in the script for now: 'SQ' 'LX' 'AV' (cues), 'note' (comments), 'synopsis', 'boneyard'; only hidden, never removed */
 let HIDE = new Set();
 /* where each printed page begins (0-based line → '12', '12A') and each scene's number (line → '4', '4A'), from layout.js */
-let PG = null, SNO = null;
+let PG = null, SNO = null, BEATS = null;
 const plain = t => String(t || '').toLocaleLowerCase('is').normalize('NFC').replace(/\.(wav|mp3|flac|ogg|aiff?)$/, '').replace(/[^\p{L}\p{N}]+/gu, '');
 const { EditorView, Decoration, ViewPlugin, WidgetType, keymap, drawSelection, placeholder } = V;
 
@@ -148,7 +148,7 @@ function build(view) {
       // and the empty line after it, when there is an empty line before it too (no double gap)
       const fold = gone || (!line.length && goneBefore && blankBefore && n !== cursorLine);
       const pg = PG && PG.get(n - 1);
-      deco.add(line.from, line.from, Decoration.line({ class: 'sl sl-' + (line.length ? t : 'empty sl-' + shown) + (REV && REV.has(n - 1) ? ' sl-rev' : '') + (fold ? ' sl-gone' : '') + (dual ? ' sl-dual' : '') + (pg && !fold ? ' sl-pg' : ''), attributes: pg && !fold ? { 'data-pg': pg } : {} }));
+      deco.add(line.from, line.from, Decoration.line({ class: 'sl sl-' + (line.length ? t : 'empty sl-' + shown) + (REV && REV.has(n - 1) ? ' sl-rev' : '') + (fold ? ' sl-gone' : '') + (dual ? ' sl-dual' : '') + (t === 'synopsis' && BEATS && BEATS.has(n - 1) ? ' sl-beat' : '') + (pg && !fold ? ' sl-pg' : ''), attributes: pg && !fold ? { 'data-pg': pg } : {} }));
       if (fold) goneBefore = true; else { blankBefore = !line.length; goneBefore = false; }
       marks.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
       let last = -1;
@@ -395,7 +395,7 @@ export function createEditor({ parent, doc = '', names = () => [], onChange = ()
     /** the lines to mark as changed since a revision (a Set of 0-based line numbers, or null) */
     revision: set => { REV = set; view.dispatch({ effects: redraw.of(null) }); },
     /** printed pages and scene numbers, to show in the margin (Maps of 0-based line → label, or null) */
-    paging: (pages, nums) => { PG = pages; SNO = nums; view.dispatch({ effects: redraw.of(null) }); },
+    paging: (pages, nums, beats) => { PG = pages; SNO = nums; BEATS = beats || null; view.dispatch({ effects: redraw.of(null) }); },
     /** the find-and-replace bar */
     find: () => { Q.openSearchPanel(view); return true; },
     /** two speaking at once: the speech the cursor is in gets (or loses) the ^ that sets it beside the one before */
