@@ -1231,3 +1231,5 @@ html[lang="en"] .bs-paper .cm-line.sl-dual::after { content: "side by side"; }
 .bs-propstable .bs-trunc { text-decoration: none; font-size: 13.5px; color: color-mix(in srgb, var(--cream) 82%, transparent); text-align: left; }
 .bs-propstable .bs-trunc:hover { color: var(--accent); }
 .bs-propstable td { font-size: 13.5px; }
+/* the actor-link dialog: the link itself, in a quiet field to copy from */
+.bs-linkout { width: 100%; margin-top: 12px; background: var(--ink); border: 1px solid var(--rule); border-radius: 8px; padding: 8px 10px; color: var(--dim); font: 12px/1.4 var(--mono); text-overflow: ellipsis; }

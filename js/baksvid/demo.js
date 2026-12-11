@@ -4,10 +4,10 @@
    with blocking, rehearsals with notes and timings, rooms for an immersive version, a translation and a
    programme; the rooms beside it have ideas, look boards, diary days, submissions and two sounds
    (made here, so nothing is fetched). */
-import * as F from './fountain.js?v=20261211n';
-import { scripts, versions, items, media, uid } from './store.js?v=20261211n';
-import { scenesOf } from './production.js?v=20261211n';
-import { piecesOf } from './translation.js?v=20261211n';
+import * as F from './fountain.js?v=20261211o';
+import { scripts, versions, items, media, uid } from './store.js?v=20261211o';
+import { scenesOf } from './production.js?v=20261211o';
+import { piecesOf } from './translation.js?v=20261211o';
 
 const OLD = `# FYRSTI ÞÁTTUR
 

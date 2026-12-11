@@ -6,7 +6,7 @@
      scene numbers in both margins, revision stars in the right one, a revision line in the header
      locked pages: after locking, the page numbers stay; what grows becomes 12A, 12B, what goes away makes "12–13"
    One layout, two ways out: HTML for the browser's print, and a PDF file written here, byte by byte. Pure: no page, no storage. */
-import { classify, nameOf, tagOf, TAG_RE, sceneNumbers, SCENE_NO_RE } from './fountain.js?v=20261211n';
+import { classify, nameOf, tagOf, TAG_RE, sceneNumbers, SCENE_NO_RE } from './fountain.js?v=20261211o';
 
 export const PAPER = {
   a4: { w: 210, h: 297, ml: 31, mr: 24, mt: 25, mb: 22, cols: 61 },
