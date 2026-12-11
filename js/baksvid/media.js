@@ -2,7 +2,7 @@
    1600 px, JPEG), so a board of forty photos from a phone stays light; its colours are read then too.
    A voice memo is recorded as sound and, where the browser can, written out as she speaks
    (the browser's own speech recognition, in Icelandic). */
-import { media, uid } from './store.js?v=20261211j';
+import { media, uid } from './store.js?v=20261211k';
 
 const urls = new Map();
 /** an address the page can show; made once per picture */

@@ -4,10 +4,10 @@
    with blocking, rehearsals with notes and timings, rooms for an immersive version, a translation and a
    programme; the rooms beside it have ideas, look boards, diary days, submissions and two sounds
    (made here, so nothing is fetched). */
-import * as F from './fountain.js?v=20261211j';
-import { scripts, versions, items, media, uid } from './store.js?v=20261211j';
-import { scenesOf } from './production.js?v=20261211j';
-import { piecesOf } from './translation.js?v=20261211j';
+import * as F from './fountain.js?v=20261211k';
+import { scripts, versions, items, media, uid } from './store.js?v=20261211k';
+import { scenesOf } from './production.js?v=20261211k';
+import { piecesOf } from './translation.js?v=20261211k';
 
 const OLD = `# FYRSTI ÞÁTTUR
 
@@ -157,8 +157,8 @@ export async function makeDemo() {
   // the ground plans: a kitchen, a living room, the kitchen again; the characters move on lines
   const P = (t, x, y, more = {}) => ({ id: I(), t, x, y, ...more });
   const mv = (sceneIdx, txt, pos) => { const s = scenes[sceneIdx], i = at(txt, s.line); return { id: I(), off: i - s.line, snip: lines[i].slice(0, 30), pos }; };
-  const k1 = { table: P('piece', 500, 330, { w: 220, h: 110, label: 'Borð', color: '#8a6a4f' }), c1: P('piece', 420, 420, { w: 60, h: 60, label: 'Stóll', color: '#a58b6f' }), c2: P('piece', 580, 420, { w: 60, h: 60, label: 'Stóll', color: '#a58b6f' }),
-    door: P('door', 140, 70, { w: 80, label: 'Útidyr' }), win: P('text', 820, 90, { label: 'gluggi' }), lamp: P('text', 500, 250, { label: '☀ ljósið' }),
+  const k1 = { table: P('piece', 500, 330, { w: 200, h: 100, label: 'Borð', sym: 'table' }), c1: P('piece', 420, 420, { w: 54, h: 54, label: 'Stóll', sym: 'chair', rot: 180 }), c2: P('piece', 580, 420, { w: 54, h: 54, label: '', sym: 'chair', rot: 180 }),
+    door: P('door', 140, 70, { w: 80, label: 'Útidyr' }), win: P('piece', 800, 70, { w: 170, h: 20, label: 'Gluggi', sym: 'window' }), stove: P('piece', 620, 85, { w: 76, h: 66, label: 'Eldavél', sym: 'stove' }), sink: P('piece', 470, 80, { w: 100, h: 60, label: 'Vaskur', sym: 'sink' }), lamp: P('piece', 650, 300, { w: 44, h: 44, label: 'Lampi', sym: 'lamp' }), clock: P('piece', 330, 70, { w: 40, h: 40, label: 'Klukka', sym: 'clock' }),
     anna: P('person', 420, 430, { label: 'ANNA' }), jon: P('person', 140, 120, { label: 'JÓN' }) };
   const plans = {
     [K[0]]: { board: null, items: Object.values(k1), moves: [
@@ -167,13 +167,13 @@ export async function makeDemo() {
       mv(0, 'Ég er ekki að tala', { [k1.jon.id]: { x: 560, y: 210 } }),
     ] },
   };
-  const k2 = { win: P('piece', 760, 80, { w: 180, h: 24, label: 'Gluggi', color: '#7fa6c9' }), sofa: P('piece', 360, 380, { w: 260, h: 90, label: 'Sófi', color: '#6b5b7a' }), door: P('door', 120, 540, { w: 80, label: 'Í svefnherbergið' }),
+  const k2 = { win: P('piece', 760, 80, { w: 180, h: 24, label: 'Gluggi', sym: 'window' }), sofa: P('piece', 360, 380, { w: 260, h: 90, label: 'Sófi', sym: 'sofa' }), door: P('door', 120, 540, { w: 80, label: 'Í svefnherbergið' }),
     sigga: P('person', 760, 150, { label: 'SIGGA' }) };
   plans[K[1]] = { board: null, items: Object.values(k2), moves: [
     mv(1, 'Mamma? Eruð', { [k2.sigga.id]: { x: 200, y: 470 } }),
     mv(1, 'Ég veit að þú ert þarna', { [k2.sigga.id]: { x: 760, y: 150 } }),
   ] };
-  const k3 = { table: P('piece', 500, 330, { w: 220, h: 110, label: 'Borð', color: '#8a6a4f' }), door: P('door', 140, 70, { w: 80, label: 'Útidyr' }),
+  const k3 = { table: P('piece', 500, 330, { w: 200, h: 100, label: 'Borð', sym: 'table' }), door: P('door', 140, 70, { w: 80, label: 'Útidyr' }),
     anna: P('person', 420, 430, { label: 'ANNA' }), jon: P('person', 580, 430, { label: 'JÓN' }), sigga: P('person', 500, 230, { label: 'SIGGA' }), petur: P('person', 140, 120, { label: 'PÉTUR' }) };
   plans[K[2]] = { board: null, items: Object.values(k3), moves: [
     mv(2, 'Góðan daginn!', { [k3.petur.id]: { x: 280, y: 300 } }),

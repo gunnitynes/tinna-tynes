@@ -8,11 +8,13 @@
    And the pages for others: an actor's sides, the cue sheet, the props list.
    Everything is read from the script itself; only what she adds (a costume, a note, a drawing) is kept,
    on the script (sc.plot, sc.props, sc.plans). */
-import * as F from './fountain.js?v=20261211j';
-import * as LX from './layout.js?v=20261211j';
-import { h, fill, L, EN, LANG, LOC, dateLong, help } from './ui.js?v=20261211j';
-import { pickSound, bank, srcOf } from './sounds.js?v=20261211j';
-import { renderSpaces, renderRehearsals } from './spaces.js?v=20261211j';
+import * as F from './fountain.js?v=20261211k';
+import * as LX from './layout.js?v=20261211k';
+import { h, fill, L, EN, LANG, LOC, dateLong, help } from './ui.js?v=20261211k';
+import { pickSound, bank, srcOf } from './sounds.js?v=20261211k';
+import { renderSpaces, renderRehearsals } from './spaces.js?v=20261211k';
+import { SYMS, symName, symbolSVG, autoPlan, fromGemini, sceneLines } from './stageplan.js?v=20261211k';
+import { stagePlan, hasKey } from './ask.js?v=20261211k';
 
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const nameRe = nm => new RegExp('(^|[^\\p{L}])' + reEsc(nm) + '([^\\p{L}]|$)', 'iu');
@@ -90,6 +92,7 @@ export function propList(lines, types, names, scenes) {
 /** ctx: { sc(), types(), touch(), goto(line), cast(), boards(): [{id,title,colors}], openBoard(id), replaceAll(text), keepVersion(name) } */
 export function createStage(ctx) {
   let tab = 'plot', scene = 0, sel = null, bp = -1, bpKey = null;
+  let prop = null, propKey = null, propFrom = '', undo = null;   // a suggested ground plan, shown until she takes or leaves it
   const TABS = () => [['plot', L('Búningar', 'Costumes')], ['props', L('Leikmunir', 'Props')], ['cues', L('Ljós & hljóð', 'Light & sound')], ['plans', L('Grunnmyndir', 'Ground plans')], ['reh', L('Æfingar', 'Rehearsals')]];
   function data() {
     const sc = ctx.sc(), lines = sc.text.split('\n'), types = ctx.types();
@@ -267,8 +270,11 @@ export function createStage(ctx) {
     sc.plans = sc.plans || {};
     scene = Math.min(scene, scenes.length - 1);
     const p = scenes[scene], key = p.key;
-    const plan = sc.plans[key] = sc.plans[key] || { items: [], board: null };
-    const save = () => { if (!plan.items.length && !plan.board && !(plan.moves || []).length) delete sc.plans[key]; ctx.touch(); };
+    const real = sc.plans[key] = sc.plans[key] || { items: [], board: null };
+    if (propKey !== key) { prop = null; propKey = null; }
+    if (undo && undo.key !== key) undo = null;
+    const plan = prop || real;
+    const save = () => { if (plan === prop) return; if (!plan.items.length && !plan.board && !(plan.moves || []).length) delete sc.plans[key]; ctx.touch(); };
     /* blocking: where each character goes, at a line of the scene. A move is kept with the line's own
        words (and its distance from the heading), so it stays with the line when text above it changes */
     if (bpKey !== key) { bp = -1; bpKey = key; }
@@ -308,11 +314,12 @@ export function createStage(ctx) {
       plan.items.forEach(it => {
         const at = it.t === 'person' && P[it.id] ? P[it.id] : it;
         const g = el('g', { class: 'pl-it pl-' + it.t + (sel === it.id ? ' is-sel' : '') + (it.t === 'person' && bp >= 0 && (moves[bp].pos || {})[it.id] ? ' is-moved' : ''), transform: `translate(${at.x} ${at.y}) rotate(${it.rot || 0})`, tabindex: 0 });
-        if (it.t === 'piece') g.append(el('rect', { x: -it.w / 2, y: -it.h / 2, width: it.w, height: it.h, rx: 4, style: it.color ? `fill:${it.color}` : null }));
+        if (it.t === 'piece' && it.sym && SYMS[it.sym]) g.append(...symbolSVG(el, it));
+        else if (it.t === 'piece') g.append(el('rect', { x: -it.w / 2, y: -it.h / 2, width: it.w, height: it.h, rx: 4, style: it.color ? `fill:${it.color}` : null }));
         if (it.t === 'door') g.append(el('rect', { x: -it.w / 2, y: -7, width: it.w, height: 14, rx: 2 }), el('path', { d: `M0 -7 L0 -30 M-7 -22 L0 -31 L7 -22` }));
         if (it.t === 'person') g.append(el('circle', { r: 24 }));
         {
-          const tx = el('text', { y: it.t === 'door' ? 34 : 7, class: 'pl-label' + (it.t === 'text' ? ' pl-label--free' : '') });
+          const tx = el('text', { y: it.t === 'door' ? 34 : it.sym ? it.h / 2 + 22 : 7, class: 'pl-label' + (it.t === 'text' ? ' pl-label--free' : '') + (it.sym ? ' pl-label--sym' : ''), transform: it.rot && it.sym ? `rotate(${-it.rot} 0 0)` : null });
           tx.textContent = it.t === 'person' ? initials(it.label) : it.label || '';
           g.append(tx);
           if (it.t === 'person') { const full = el('text', { y: 48, class: 'pl-label pl-label--small' }); full.textContent = it.label; g.append(full); }
@@ -376,6 +383,35 @@ export function createStage(ctx) {
       };
       cap.textContent = L('Upphaf', 'Start'); draw(posAt(-1)); setTimeout(next, 700);
     };
+    /* a suggested plan: from the scene's own words (free, here), or arranged by Gemini from them */
+    const names2 = names.filter((n, k) => (presence(lines, types, names, scenes)[k] || [])[scene]);
+    const suggest = from => { const a = autoPlan(p, lines, types, names2, S); prop = a; propKey = key; propFrom = from; bp = -1; sel = null; return a; };
+    const askGemini = async btn => {
+      const a = autoPlan(p, lines, types, names2, S);
+      const pc = v => (it, ax) => Math.round((it[ax] - S[ax]) / S[ax === 'x' ? 'w' : 'h'] * 100);
+      const draft = { pieces: a.items.filter(i => i.t !== 'person').map(i => ({ sym: i.t === 'door' ? 'door' : i.sym, label: i.label, x: pc()(i, 'x'), y: pc()(i, 'y'), rot: i.rot || 0 })), people: a.items.filter(i => i.t === 'person').map(i => ({ name: i.label, x: pc()(i, 'x'), y: pc()(i, 'y') })) };
+      btn.disabled = true; btn.textContent = L('Gemini raðar…', 'Gemini is arranging…');
+      try {
+        const j = await stagePlan({ play: sc.title, title: p.title, lines: sceneLines(p, lines, types), names: names2, syms: Object.keys(SYMS).filter(k => k !== 'doorway'), draft });
+        prop = fromGemini(j, p, lines, types, names2, S); propKey = key; propFrom = 'gemini'; bp = -1; sel = null;
+      } catch (e) { alert(e.message || String(e)); }
+      render(box.parentNode);
+    };
+    function suggestBar() {
+      if (prop) {
+        const n = prop.items.filter(i => i.t !== 'person').length, np = prop.items.filter(i => i.t === 'person').length;
+        return h('div', { class: 'bs-plan__prop' },
+          h('b', {}, propFrom === 'gemini' ? L('✦ Tillaga frá Gemini', '✦ Gemini’s suggestion') : L('Tillaga úr textanum', 'A suggestion from the text')),
+          h('span', { class: 'bs-dimtxt' }, (() => { const one = k => k % 10 === 1 && k % 100 !== 11, m = prop.moves.length; return L(`${n} ${one(n) ? 'hlutur' : 'hlutir'}, ${np} ${one(np) ? 'persóna' : 'persónur'}, ${m} ${one(m) ? 'hreyfing' : 'hreyfingar'}. Þú getur dregið til áður en þú notar hana.`, `${n} thing${n === 1 ? '' : 's'}, ${np} character${np === 1 ? '' : 's'}, ${m} move${m === 1 ? '' : 's'}. You can drag things before you take it.`); })() + (real.items.length ? L(' Hún kemur í stað þess sem er á grunnmyndinni.', ' It replaces what is on the plan now.') : '')),
+          h('button', { class: 'bs-btn is-main', type: 'button', onclick: () => { undo = { key, items: real.items, moves: real.moves || [] }; real.items = prop.items; real.moves = prop.moves; prop = null; propKey = null; ctx.touch(); render(box.parentNode); } }, L('Nota hana', 'Use it')),
+          h('button', { class: 'bs-btn', type: 'button', onclick: () => { prop = null; propKey = null; render(box.parentNode); } }, L('Hætta við', 'Discard')));
+      }
+      const g = hasKey();
+      return h('div', { class: 'bs-plan__suggest' },
+        h('button', { class: 'bs-btn', type: 'button', title: L('Les hlutina {…} og orðin í sviðslýsingunum (borð, stóll, dyr, gluggi …) og stillir sviðinu upp; persónurnar þar sem textinn setur þær', 'Reads the props {…} and the words in the stage directions (table, chair, door, window …) and sets the stage; the characters where the text puts them'), onclick: () => { suggest('text'); render(box.parentNode); } }, L('Tillaga úr textanum', 'Suggest from the text')),
+        h('button', { class: 'bs-btn', type: 'button', disabled: !g || null, title: g ? L('Gemini les atriðið og raðar sömu táknum betur: dyr á jaðrana, húsgögn þar sem leikurinn þarf þau, leið persónanna. Ekkert er teiknað nýtt.', 'Gemini reads the scene and arranges the same symbols better: doors on the edges, furniture where the playing needs it, the characters’ way through the scene. Nothing new is drawn.') : L('Þarf Gemini-lykil (Spyrja → Lykill)', 'Needs a Gemini key (Ask → Key)'), onclick: e => askGemini(e.currentTarget) }, L('✦ Raða sviðinu', '✦ Arrange the stage')),
+        undo ? h('button', { class: 'bs-link', type: 'button', onclick: () => { real.items = undo.items; real.moves = undo.moves; undo = null; ctx.touch(); render(box.parentNode); } }, L('Afturkalla tillöguna', 'Undo the suggestion')) : null);
+    }
     const blockBar = people.length ? h('div', { class: 'bs-plan__block' },
       h('span', { class: 'mono bs-dimtxt bs-h-help' }, L('Hreyfingar', 'Blocking'), help(L('Upphaf: hvar persónurnar standa þegar atriðið byrjar. Bættu við hreyfingu við línu og dragðu persónurnar þangað sem þær fara á henni; strikalínan sýnir leiðina. ▶ spilar atriðið.', 'Start: where the characters stand when the scene begins. Add a move at a line and drag the characters to where they go on it; the dashed line shows the way. ▶ plays the scene.'))),
       h('button', { class: 'bs-chip' + (bp < 0 ? ' is-on' : ''), type: 'button', onclick: () => setBp(-1) }, L('Upphaf', 'Start')),
@@ -391,7 +427,9 @@ export function createStage(ctx) {
         h('button', { class: 'bs-btn', type: 'button', disabled: scene === scenes.length - 1, onclick: () => { scene++; sel = null; render(box.parentNode); } }, '→'),
         h('button', { class: 'bs-link', type: 'button', onclick: () => ctx.goto(p.line + 1) }, L('Í handritið', 'To the script'))),
       h('div', { class: 'bs-plan__tools' },
-        h('button', { class: 'bs-tool', type: 'button', onclick: () => add({ t: 'piece', x: S.x + S.w / 2, y: S.y + S.h / 2, w: 160, h: 80, label: L('Leikmynd', 'Set piece') }) }, L('+ Leikmynd', '+ Set piece')),
+        h('select', { class: 'bs-sel', title: L('Hlutur með eigin tákni', 'A thing with its own symbol'), onchange: e => { const k = e.target.value; e.target.value = ''; if (!k) return; if (k === '_') return add({ t: 'piece', x: S.x + S.w / 2, y: S.y + S.h / 2, w: 160, h: 80, label: L('Leikmynd', 'Set piece') }); add({ t: 'piece', sym: k, x: S.x + S.w / 2, y: S.y + S.h / 2, w: SYMS[k].w, h: SYMS[k].h, label: symName(k, EN) }); } },
+          h('option', { value: '' }, L('+ Leikmynd …', '+ Set piece …')), h('option', { value: '_' }, L('Kassi án tákns', 'A plain block')),
+          ...Object.keys(SYMS).filter(k => k !== 'doorway').sort((a, b) => symName(a, EN).localeCompare(symName(b, EN), LOC)).map(k => h('option', { value: k }, symName(k, EN)))),
         h('button', { class: 'bs-tool', type: 'button', onclick: () => add({ t: 'door', x: S.x + 60, y: S.y + 20, w: 70, label: L('Inn', 'Entrance') }) }, L('+ Inngangur', '+ Entrance')),
         castSel,
         h('button', { class: 'bs-tool', type: 'button', onclick: () => add({ t: 'text', x: S.x + S.w / 2, y: S.y + 40, label: L('texti', 'text') }) }, L('+ Texti', '+ Text')),
@@ -400,8 +438,9 @@ export function createStage(ctx) {
           h('option', { value: '' }, L('Ekkert útlitsborð', 'No Looks board')), ...boards.map(b => h('option', { value: b.id, selected: b.id === plan.board }, b.title || L('Án titils', 'Untitled')))) : null,
         board ? h('button', { class: 'bs-link', type: 'button', onclick: () => ctx.openBoard(board.id) }, L('Opna borðið', 'Open the board')) : null,
         h('button', { class: 'bs-btn', type: 'button', onclick: () => printDoc('plan', { svg: svg.outerHTML, title: (scene + 1) + '. ' + (p.title || '') }) }, L('Prenta', 'Print'))),
-      blockBar,
-      h('div', { class: 'bs-plan' }, h('div', { class: 'bs-plan__stage' }, svg, cap), insp));
+      suggestBar(),
+      prop ? null : blockBar,
+      h('div', { class: 'bs-plan' + (prop ? ' is-proposal' : '') }, h('div', { class: 'bs-plan__stage' }, svg, cap), insp));
     draw(); inspector();
     svg.addEventListener('keydown', e => {
       const it = plan.items.find(x => x.id === sel); if (!it) return;

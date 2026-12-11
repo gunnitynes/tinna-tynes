@@ -7,8 +7,8 @@
                 (names, ages, time, who knows what) — and only points.
    Gemini runs with her own key from Google AI Studio, kept only in this browser. The answers that
    must be questions come back as a list the page checks: anything that is not a question is dropped. */
-import { $, h, fill, grow, L, EN, LANG } from './ui.js?v=20261211j';
-import * as F from './fountain.js?v=20261211j';
+import { $, h, fill, grow, L, EN, LANG } from './ui.js?v=20261211k';
+import * as F from './fountain.js?v=20261211k';
 
 const DECK_EN = {
   'The character': [
@@ -414,4 +414,28 @@ export function createAsk(ctx) {
     if (on) render();
   }
   return { toggle, refresh: () => { if (!panel.hidden && tab === 'scene' && !busy) render(); } };
+}
+
+/* ── the ground plan: Gemini arranges the stage from the scene, with only the plan's own symbols.
+   It places things; it writes nothing of hers. What comes back is a suggestion she takes or leaves. */
+export async function stagePlan({ play, title, lines, names, syms, draft }) {
+  const N = { type: 'NUMBER' }, S = { type: 'STRING' };
+  const j = await gemini({
+    temperature: .3,
+    system: `You are an experienced stage manager drawing a simple top-down ground plan for one scene of a play, for rehearsal. The stage is a rectangle seen from above: x goes 0 (stage left as the audience sees it) to 100 (right), y goes 0 (the back wall, upstage) to 100 (the front edge, where the audience sits).
+Rules:
+- Use ONLY these symbols for pieces (sym): ${syms.join(', ')}, and "door" for an entrance. Never invent others; if the scene needs something not in the list, choose the closest one and put its real name in "label" (short, in the play's language).
+- Put only what the scene's words ask for, or what is plainly needed to play it. Few pieces; no decoration.
+- Doors and windows go on the back wall (y near 0-6) or the side edges (x near 0-4 or 96-100). Wall furniture (stove, sink, shelf, wardrobe, fireplace, tv, piano) stands against the back wall. Keep the front third of the stage (y 66-100) mostly open for acting.
+- Chairs face their table; "rot" is degrees clockwise (0 = facing the audience).
+- People: every character listed stands where the scene first needs them (at a door if they enter). They never stand on furniture, except sitting on a seat.
+- Moves: only where a stage direction or a line clearly moves someone (enters, crosses, sits, stands, leaves). "line" is the first words of that line exactly as written in the scene. x,y is where they end up.`,
+    schema: { type: 'OBJECT', properties: {
+      pieces: { type: 'ARRAY', items: { type: 'OBJECT', properties: { sym: S, label: S, x: N, y: N, rot: N }, required: ['sym', 'x', 'y'] } },
+      people: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: S, x: N, y: N }, required: ['name', 'x', 'y'] } },
+      moves: { type: 'ARRAY', items: { type: 'OBJECT', properties: { line: S, name: S, x: N, y: N }, required: ['line', 'name', 'x', 'y'] } },
+    }, required: ['pieces', 'people', 'moves'] },
+    contents: [{ role: 'user', parts: [{ text: `Play: ${play || ''}\nScene: ${title || ''}\nCharacters in the scene: ${names.join(', ')}\n\nThe scene (NAME: line, or a stage direction):\n${lines.map(x => (x.who ? x.who + ': ' : '') + x.text).join('\n').slice(0, 12000)}\n\nA first guess made from its words, to improve on (x,y in 0-100):\n${JSON.stringify(draft)}` }] }],
+  });
+  return j;
 }

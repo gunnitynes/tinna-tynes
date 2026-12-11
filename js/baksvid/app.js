@@ -4,29 +4,29 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261211j';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261211j';
-import { createEditor, LABEL } from './editor.js?v=20261211j';
-import * as realDrive from './drive.js?v=20261211j';
+import * as F from './fountain.js?v=20261211k';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261211k';
+import { createEditor, LABEL } from './editor.js?v=20261211k';
+import * as realDrive from './drive.js?v=20261211k';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261211j';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num } from './ui.js?v=20261211j';
-import { items, media } from './store.js?v=20261211j';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261211j';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261211j';
-import { renderTranslation } from './translation.js?v=20261211j';
-import { openTableRead } from './tableread.js?v=20261211j';
-import { gate, locked, lockAgain } from './gate.js?v=20261211j';
-import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261211j';
-import { createBoard } from './board.js?v=20261211j';
-import { programmeDlg, packageDlg } from './pages.js?v=20261211j';
-import { runTour } from './tour.js?v=20261211j';
-import * as LX from './layout.js?v=20261211j';
-import { toFDX, fromFDX } from './fdx.js?v=20261211j';
-import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261211j';
-import { openLearn } from './learn.js?v=20261211j';
-import { makeDemo } from './demo.js?v=20261211j';
+import { createSync } from './sync.js?v=20261211k';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num } from './ui.js?v=20261211k';
+import { items, media } from './store.js?v=20261211k';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261211k';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261211k';
+import { renderTranslation } from './translation.js?v=20261211k';
+import { openTableRead } from './tableread.js?v=20261211k';
+import { gate, locked, lockAgain } from './gate.js?v=20261211k';
+import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261211k';
+import { createBoard } from './board.js?v=20261211k';
+import { programmeDlg, packageDlg } from './pages.js?v=20261211k';
+import { runTour } from './tour.js?v=20261211k';
+import * as LX from './layout.js?v=20261211k';
+import { toFDX, fromFDX } from './fdx.js?v=20261211k';
+import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261211k';
+import { openLearn } from './learn.js?v=20261211k';
+import { makeDemo } from './demo.js?v=20261211k';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : num(Math.round(p * 10) / 10, p % 1 ? 1 : 0) + L(' bls', ' pp');

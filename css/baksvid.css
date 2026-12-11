@@ -1196,3 +1196,19 @@ html[lang="en"] .bs-paper .cm-line.sl-dual::after { content: "side by side"; }
 .bs-plan__svg .pl-path { stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 7 6; fill: none; }
 .bs-plan__svg .pl-ghost { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 3 4; opacity: .7; }
 .bs-plan__svg .pl-person.is-moved circle { stroke: var(--accent); stroke-width: 3; }
+
+/* Grunnmyndir: the symbols, and a suggested plan */
+.pl-sym__bg { fill: #d9ccb8; stroke: none; opacity: .9; }
+.pl-sym__ln { fill: none; stroke: #2a231c; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pl-it.is-sel .pl-sym__bg { stroke: #8fb8ff; stroke-width: 3; }
+.pl-label--sym { fill: var(--cream); font: 500 14px var(--mono); }
+.pp-plan .pl-sym__bg { fill: #eee; } .pp-plan .pl-sym__ln { stroke: #000; } .pp-plan .pl-label--sym { fill: #000; font: 500 11px monospace; }
+.bs-plan__suggest { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 10px; }
+.bs-plan__prop { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 10px; padding: 10px 14px; border: 1px dashed var(--accent); border-radius: 12px; background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.bs-plan__prop b { font: italic 400 19px/1.1 var(--serif); }
+.bs-plan__prop .bs-dimtxt { flex: 1 1 260px; font-size: 13px; }
+.bs-plan.is-proposal .bs-plan__stage { outline: 2px dashed var(--accent); outline-offset: 3px; }
+.pl-piece .pl-sym__bg { fill: #d9ccb8; stroke: none; }
+.pl-piece .pl-sym__ln { fill: none; stroke: #2a231c; stroke-width: 2; }
+.pl-piece.is-sel .pl-sym__bg { stroke: #8fb8ff; stroke-width: 3; }
+.pp-plan .pl-piece .pl-sym__bg { fill: #eee; } .pp-plan .pl-piece .pl-sym__ln { stroke: #000; fill: none; }
