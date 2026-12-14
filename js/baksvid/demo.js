@@ -1,13 +1,15 @@
 /* Baksviðs — Sýnisverkið: one short play with something in every corner of Baksviðs, to show what it
-   can do. Made fresh each time it is asked for (⋯ → Sýnisverk), as a work of its own; nothing else changes.
+   can do. Made the first time Baksviðs opens on a computer (no works yet), so she starts in a full play, not an empty page.
+   Everything it makes carries demo: true: it stays on that computer (never sent to Drive or to her Google Calendar),
+   and putting the play in the bin takes its examples out of the rooms too.
    The script uses every kind of line; the stage has costumes, props, cues with sounds, ground plans
    with blocking, rehearsals with notes and timings, rooms for an immersive version, a translation and a
    programme; the rooms beside it have ideas, look boards, diary days, submissions and two sounds
    (made here, so nothing is fetched). */
-import * as F from './fountain.js?v=20261214a';
-import { scripts, versions, items, media, uid } from './store.js?v=20261214a';
-import { scenesOf } from './production.js?v=20261214a';
-import { piecesOf } from './translation.js?v=20261214a';
+import * as F from './fountain.js?v=20261214b';
+import { scripts, versions, items, media, uid } from './store.js?v=20261214b';
+import { scenesOf } from './production.js?v=20261214b';
+import { piecesOf } from './translation.js?v=20261214b';
 
 const OLD = `# FYRSTI ÞÁTTUR
 
@@ -148,7 +150,7 @@ export async function makeDemo() {
   const snd = async (blob, title, secs, note) => {
     const m = { id: I(), type: 'audio/wav', blob, name: title + '.wav', created: now };
     await media.put(m);
-    const it = { id: I(), kind: 'sound', src: 'own', title, by: 'Baksviðs', license: 'own', media: [m.id], secs, note, tags: ['sýnisverk'], work: id, created: now, updated: now };
+    const it = { id: I(), kind: 'sound', src: 'own', title, by: 'Baksviðs', license: 'own', media: [m.id], secs, note, tags: ['sýnisverk'], work: id, demo: true, created: now, updated: now };
     await items.put(it); return it;
   };
   const sRain = await snd(rain(), 'Rigning', 8, 'Búið til í Baksviðs fyrir sýnisverkið');
@@ -184,7 +186,7 @@ export async function makeDemo() {
   const d2 = { id: I(), date: iso(now + 5 * day), from: '17:00', to: '19:00', place: 'Tjarnarbíó', free: { 'Embla Rós': 'm' }, scenes: [K[0], K[2]] };
   const rooms = [{ id: I(), name: 'Eldhúsið', cap: '20' }, { id: I(), name: 'Stofan', cap: '12' }, { id: I(), name: 'Gangurinn', cap: '30' }];
   const sc = {
-    id, title: 'Ljósið í glugganum (sýnisverk)', text: NOW, created: now, updated: now,
+    id, title: 'Ljósið í glugganum (sýnisverk)', text: NOW, created: now, updated: now, demo: true,
     meta: { title: 'Ljósið í glugganum', credit: 'Höfundur', author: 'Tinna Tynes', draft: '2. uppkast', contact: 'tinna@dæmi.is', source: '' },
     sceneNums: true,
     print: { paper: 'a4', title: true, cast: true, wm: 'DRÖG' },
@@ -257,7 +259,7 @@ export async function makeDemo() {
   await scripts.put(sc);
 
   // the rooms beside the script
-  const put = it => items.put({ created: now, updated: now, work: id, ...it });
+  const put = it => items.put({ created: now, updated: now, work: id, demo: true, ...it });
   const img = n => location.origin + '/img/prufa/prufa-' + n + '.jpg';
   await put({ id: I(), kind: 'idea', text: 'Hvað ef ljósið í glugganum er kveikt allan tímann, líka í öðrum þætti þegar það er orðið bjart? #ljós', media: [] });
   await put({ id: I(), kind: 'idea', text: 'Sigga gæti sungið rigningarlagið aftur í lokin, en öðruvísi. #sigga #tónlist', media: [] });

@@ -14,7 +14,7 @@
    recordings go to Baksviðs/Myndir as real image/sound files she can open in Drive; they never change,
    so they are only copied where they are missing.
    decide() is the rule on its own, so it can be tested; createSync() runs it against Drive. */
-import { toFountain } from './fountain.js?v=20261214a';
+import { toFountain } from './fountain.js?v=20261214b';
 
 export function decide(local, remote, book) {
   const known = book || {};
@@ -81,7 +81,8 @@ export function createSync({ api, store, book, onChange = () => { }, onState = (
       if (p.bs === 'script' && p.bsId) remote.set(p.bsId, { id: f.id, updated: Number(p.updated) || 0 });
       if (p.bs === 'fountain' && p.bsId) fountains.set(p.bsId, f.id);
     }
-    const locals = new Map((await store.scripts.all()).map(s => [s.id, s]));
+    // the demo play (demo: true) lives on each computer by itself and never goes to Drive
+    const locals = new Map((await store.scripts.all()).filter(s => !s.demo).map(s => [s.id, s]));
     const changed = [];
     for (const id of new Set([...locals.keys(), ...remote.keys()])) {
       const L = locals.get(id), R = remote.get(id), k = b.s[id] || {};
@@ -112,7 +113,9 @@ export function createSync({ api, store, book, onChange = () => { }, onState = (
     const vfiles = await api.list(b.vf), there = new Map();
     for (const f of vfiles) { const p = f.appProperties || {}; if (p.bs === 'version' && p.vId) there.set(p.vId, f.id); }
     const titles = new Map([...(await store.scripts.all())].map(s => [s.id, s.title]));
+    const demos = new Set((await store.scripts.all()).filter(s => s.demo).map(s => s.id));
     for (const v of await store.versions.all()) {
+      if (demos.has(v.script)) continue;
       if (there.has(v.id)) { b.v[v.id] = there.get(v.id); continue; }
       if (b.v[v.id]) continue;   // sent before, and deleted in Drive since: leave it so
       const r = await api.write({ name: safeName(titles.get(v.script)) + ' — ' + safeName(v.name) + '.json', parent: b.vf, props: { bs: 'version', vId: v.id, bsId: v.script }, body: JSON.stringify({ app: 'baksvid', v: 1, version: v }) });
@@ -150,7 +153,7 @@ export function createSync({ api, store, book, onChange = () => { }, onState = (
     }
     const remote = new Map();
     for (const f of files) { const p = f.appProperties || {}; if (p.bs === 'item' && p.bsId) remote.set(p.bsId, { id: f.id, updated: Number(p.updated) || 0 }); }
-    const locals = new Map((await store.items.all()).map(x => [x.id, x]));
+    const locals = new Map((await store.items.all()).filter(x => !x.demo).map(x => [x.id, x]));
     const push = async (it, dId) => {
       const r = await api.write({ id: dId, name: safeName(label(it)) + '.json', parent: b.nf, props: { bs: 'item', bsId: it.id, kind: it.kind, updated: String(it.updated) }, body: JSON.stringify({ app: 'baksvid', v: 2, item: it }) });
       b.i[it.id] = { d: r.id, pushed: it.updated, remote: it.updated };
@@ -182,7 +185,7 @@ export function createSync({ api, store, book, onChange = () => { }, onState = (
     for (const f of mfiles) { const p = f.appProperties || {}; if (p.bs === 'media' && p.mId) there.set(p.mId, { id: f.id, p, name: f.name }); }
     const here = new Set(await store.media.keys());
     // only what a note, board or diary page uses (a picture picked and then let go stays behind)
-    const used = new Set((await store.items.all()).flatMap(it => [...(it.media || []), ...(it.audio ? [it.audio] : []), ...(it.cards || []).map(c => c.media)]).filter(Boolean));
+    const used = new Set((await store.items.all()).filter(it => !it.demo).flatMap(it => [...(it.media || []), ...(it.audio ? [it.audio] : []), ...(it.cards || []).map(c => c.media)]).filter(Boolean));
     for (const id of here) {
       if (there.has(id)) { b.m[id] = there.get(id).id; continue; }
       if (b.m[id] || !used.has(id)) continue;   // sent before (and deleted in Drive since), or used by nothing

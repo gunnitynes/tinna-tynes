@@ -4,31 +4,32 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261214a';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261214a';
-import { createEditor, LABEL } from './editor.js?v=20261214a';
-import * as realDrive from './drive.js?v=20261214a';
+import * as F from './fountain.js?v=20261214b';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261214b';
+import { createEditor, LABEL } from './editor.js?v=20261214b';
+import * as realDrive from './drive.js?v=20261214b';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261214a';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num } from './ui.js?v=20261214a';
-import { items, media } from './store.js?v=20261214a';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261214a';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261214a';
-import { renderTranslation } from './translation.js?v=20261214a';
-import { openTableRead } from './tableread.js?v=20261214a';
-import { gate, locked, lockAgain } from './gate.js?v=20261214a';
-import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261214a';
-import { createBoard } from './board.js?v=20261214a';
-import { programmeDlg, packageDlg } from './pages.js?v=20261214a';
-import { runTour } from './tour.js?v=20261214a';
-import * as LX from './layout.js?v=20261214a';
-import { toFDX, fromFDX } from './fdx.js?v=20261214a';
-import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261214a';
-import { openLearn } from './learn.js?v=20261214a';
-import * as GC from './gcal.js?v=20261214a';
-import { actorLink } from './linkshare.js?v=20261214a';
-import { daySchedule } from './spaces.js?v=20261214a';
+import { createSync } from './sync.js?v=20261214b';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num } from './ui.js?v=20261214b';
+import { items, media } from './store.js?v=20261214b';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261214b';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261214b';
+import { renderTranslation } from './translation.js?v=20261214b';
+import { openTableRead } from './tableread.js?v=20261214b';
+import { gate, locked, lockAgain } from './gate.js?v=20261214b';
+import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261214b';
+import { createBoard } from './board.js?v=20261214b';
+import { programmeDlg, packageDlg } from './pages.js?v=20261214b';
+import { runTour } from './tour.js?v=20261214b';
+import * as LX from './layout.js?v=20261214b';
+import { toFDX, fromFDX } from './fdx.js?v=20261214b';
+import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261214b';
+import { openLearn } from './learn.js?v=20261214b';
+import * as GC from './gcal.js?v=20261214b';
+import { actorLink } from './linkshare.js?v=20261214b';
+import { daySchedule } from './spaces.js?v=20261214b';
+import { makeDemo } from './demo.js?v=20261214b';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : num(Math.round(p * 10) / 10, p % 1 ? 1 : 0) + L(' bls', ' pp');
@@ -45,56 +46,6 @@ let ED = null;           // the editor
 let saveTimer = null, dirty = false;
 let typeNow = 'direction', lineNow = 1;
 
-const DEMO = `# Fyrsti þáttur
-
-.ELDHÚSIÐ — SEINT UM KVÖLD
-= Svona lítur handrit út hér. Þessi lína er lýsing á atriðinu: hún sést á spjöldunum en prentast ekki.
-
-Eldhús. Eitt ljós yfir borðinu. ANNA situr og bíður. Klukkan tifar.
-
-@Anna
-(við sjálfa sig)
-Hann kemur ekki.
-
-@Jón
-(í dyrunum)
-Ég er hérna.
-
-Þögn. Hún lítur ekki upp. [[Athugasemd: sést bara hér, aldrei á prenti]]
-
-@Anna
-Svona virkar þetta: ég skrifa nafn, ýti á *Enter* og skrifa replikuna. Enter aftur, og næsta nafn.
-
-@Jón
-Og Tab skiptir um gerð línunnar. Prófaðu.
-
-> MYRKUR
-`;
-const DEMO_EN = `# Act One
-
-.THE KITCHEN — LATE AT NIGHT
-= This is what a script looks like here. This line describes the scene: it shows on the cards but never prints.
-
-A kitchen. One light over the table. ANNA sits and waits. The clock ticks.
-
-@Anna
-(to herself)
-He isn't coming.
-
-@Jon
-(in the doorway)
-I'm here.
-
-Silence. She doesn't look up. [[Note: only seen here, never in print]]
-
-@Anna
-This is how it works: I write a name, press *Enter* and write the line. Enter again, and the next name.
-
-@Jon
-And Tab changes what kind of line it is. Try it.
-
-> BLACKOUT
-`;
 
 /* ── saving ── */
 function status(t, cls) { const s = $('#bsSaved'); s.textContent = t; s.title = t; s.className = 'bs-saved ' + (cls || ''); }
@@ -168,9 +119,16 @@ function renderList() {
 /** a work into the bin (never deleted here: the bin, under the list, brings it back or deletes it for good) */
 async function trashWork(id) {
   const title = (id === SC?.id ? SC.title : ALL.find(x => x.id === id)?.title) || L('Án titils', 'Untitled');
-  if (!confirm(L(`Setja „${title}“ í ruslafötuna? Þú getur sótt það þangað aftur.`, `Put “${title}” in the bin? You can bring it back from there.`))) return;
+  const isDemo = (id === SC?.id ? SC : ALL.find(x => x.id === id))?.demo;
+  if (!confirm(isDemo ? L(`Setja sýnisverkið í ruslafötuna? Dæmin sem fylgja því í Hugmyndum, Útliti, Hljóðum, Dagbók og Umsóknum hverfa líka.`, `Put the demo play in the bin? The examples that came with it in Ideas, Looks, Sounds, Diary and Submissions go too.`)
+    : L(`Setja „${title}“ í ruslafötuna? Þú getur sótt það þangað aftur.`, `Put “${title}” in the bin? You can bring it back from there.`))) return;
   if (id === SC?.id) await save();
   const s = await scripts.get(id); s.trashed = true; s.updated = Date.now(); await scripts.put(s);
+  if (s.demo) {
+    // the demo's ideas, boards, diary days, submissions and sounds go with it (they never left this computer)
+    for (const it of (await items.all()).filter(x => x.demo)) { for (const m of it.media || []) await media.destroy(m).catch(() => { }); await items.destroy(it.id); }
+    if (ROOMSX && ROOMSX.reload) ROOMSX.reload();
+  }
   ALL = await scripts.all();
   if (id === SC?.id) { const next = ALL.find(x => !x.trashed); next ? await open(next.id) : await newScript(); }
   renderList(); changed(500);
@@ -1095,7 +1053,7 @@ function setupDrive() {
 /* ── Google Calendar: rehearsals and deadlines in a "Baksviðs" calendar of her own (gcal.js says how) ── */
 const calOpts = () => { try { return JSON.parse(localStorage.getItem('bs.calOpts') || '{}'); } catch { return {}; } };
 async function calList() {
-  const works = ALL.filter(s => !s.trashed).map(s => s.id === SC?.id ? SC : s).filter(sc => sc.reh && (sc.reh.days || []).some(d => d.date)).map(sc => {
+  const works = ALL.filter(s => !s.trashed && !s.demo).map(s => s.id === SC?.id ? SC : s).filter(sc => sc.reh && (sc.reh.days || []).some(d => d.date)).map(sc => {
     let d = null;
     const data = () => {
       if (d) return d;
@@ -1105,7 +1063,7 @@ async function calList() {
     };
     return { sc, schedule: day => { const x = daySchedule(data(), day); return { rows: x.rows.map(r => ({ title: r.s.title || L('Atriði', 'Scene'), from: r.from })), calls: x.calls }; } };
   });
-  return GC.wanted({ works, subs: await items.all('sub'), L, opts: calOpts(), titleOf: id => { const w = id === SC?.id ? SC : ALL.find(s => s.id === id); return w ? w.title || L('Án titils', 'Untitled') : id; } });
+  return GC.wanted({ works, subs: (await items.all('sub')).filter(x => !x.demo), L, opts: calOpts(), titleOf: id => { const w = id === SC?.id ? SC : ALL.find(s => s.id === id); return w ? w.title || L('Án titils', 'Untitled') : id; } });
 }
 let calTimer = 0, calBusy = null;
 function calSoon(ms = 1500) { clearTimeout(calTimer); calTimer = setTimeout(() => calNow().catch(() => { }), ms); }
@@ -1427,10 +1385,15 @@ async function boot() {
     b.title = d.map(x => `${x.to}: ${x.days < 0 ? L('fresturinn liðinn', 'deadline passed') : x.days === 0 ? L('í dag', 'today') : x.days === 1 ? L('á morgun', 'tomorrow') : L(`eftir ${x.days} daga`, `in ${x.days} days`)}`).join('\n');
     return d;
   };
-  due().then(d => { const k = 'bs.dueTold'; if (d.length && localStorage.getItem(k) !== new Date().toDateString()) { localStorage.setItem(k, new Date().toDateString()); setTimeout(() => status(L('Skilafrestur: ', 'Deadline: ') + d[0].to + ' — ' + (d[0].days <= 0 ? L('í dag', 'today') : d[0].days === 1 ? L('á morgun', 'tomorrow') : L(`eftir ${d[0].days} daga`, `in ${d[0].days} days`)), 'is-due'), 1500); } }).catch(() => { });
+  due().then(d => { d = d.filter(x => !x.demo); const k = 'bs.dueTold'; if (d.length && localStorage.getItem(k) !== new Date().toDateString()) { localStorage.setItem(k, new Date().toDateString()); setTimeout(() => status(L('Skilafrestur: ', 'Deadline: ') + d[0].to + ' — ' + (d[0].days <= 0 ? L('í dag', 'today') : d[0].days === 1 ? L('á morgun', 'tomorrow') : L(`eftir ${d[0].days} daga`, `in ${d[0].days} days`)), 'is-due'), 1500); } }).catch(() => { });
   setInterval(() => due().catch(() => { }), 10 * 60e3);
   ALL = await scripts.all();
-  if (!ALL.length) await newScript(EN ? DEMO_EN : DEMO, { title: L('Prufa — svona virkar þetta', 'Try me — this is how it works') });
+  if (!ALL.length && !localStorage.getItem('bs.demoMade')) {
+    // the first time on this computer: a whole play with something in every corner, instead of an empty page
+    localStorage.setItem('bs.demoMade', '1');
+    try { const id = await makeDemo(); ALL = await scripts.all(); await open(id); if (ROOMSX && ROOMSX.reload) ROOMSX.reload(); }
+    catch (e) { console.warn('demo', e); await newScript(); }
+  } else if (!ALL.length) await newScript();
   else await open((ALL.find(s => s.id === prefs.last && !s.trashed) || ALL.find(s => !s.trashed) || ALL[0]).id);
   show(prefs.view || 'script');
   setRoom(prefs.room || 'handrit');

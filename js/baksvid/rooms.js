@@ -6,10 +6,10 @@
               links, notes and colours; each picture's colours are read and the board's own palette
               is drawn from all of them.
    Dagbók     the process diary, one page a day, per work (or for nothing in particular). */
-import { $, $$, h, fill, when, dialog, grow, today, dayName, dateLong, L, EN, LANG, help } from './ui.js?v=20261214a';
-import { items, media, uid } from './store.js?v=20261214a';
-import * as M from './media.js?v=20261214a';
-import { drawQuestion, transcribe, hasKey, pictureQuestions } from './ask.js?v=20261214a';
+import { $, $$, h, fill, when, dialog, grow, today, dayName, dateLong, L, EN, LANG, help } from './ui.js?v=20261214b';
+import { items, media, uid } from './store.js?v=20261214b';
+import * as M from './media.js?v=20261214b';
+import { drawQuestion, transcribe, hasKey, pictureQuestions } from './ask.js?v=20261214b';
 
 export const ROOMS = EN ? { handrit: 'Script', hugmyndir: 'Ideas', utlit: 'Looks', hljod: 'Sounds', dagbok: 'Diary', umsoknir: 'Submissions' } : { handrit: 'Handrit', hugmyndir: 'Hugmyndir', utlit: 'Útlit', hljod: 'Hljóð', dagbok: 'Dagbók', umsoknir: 'Umsóknir' };
 // what a board is about is kept in Icelandic (so it is the same on every computer) and shown in her language
@@ -139,7 +139,7 @@ export function createRooms(ctx) {
       pics, audio, t,
       it.audio && !(it.text || '').trim() && hasKey() ? h('button', { class: 'bs-link', type: 'button', onclick: async e => {
         e.target.textContent = L('Skrifa upp…', 'Writing out…');
-        try { const m = await import('./store.js?v=20261214a').then(s => s.media.get(it.audio)); it.text = await transcribe(m.blob); t.value = it.text; t.dispatchEvent(new Event('input')); put(it); }
+        try { const m = await import('./store.js?v=20261214b').then(s => s.media.get(it.audio)); it.text = await transcribe(m.blob); t.value = it.text; t.dispatchEvent(new Event('input')); put(it); }
         catch (err) { alert(err.message); } e.target.remove();
       } }, L('Skrifa upptökuna upp', 'Write out the recording')) : null,
       h('footer', {},
@@ -513,7 +513,7 @@ export function createRooms(ctx) {
       else await put({ id: uid(), kind: 'diary', work: work || null, day: today(), text, media: [], created: Date.now() }, { quiet: true });
     },
     /** what is due within a week and not yet sent (for the badge on the room button) */
-    async dueSoon() { const all = (await items.all('sub')).filter(x => !x.trashed && notSent(x) && x.deadline); return all.map(x => ({ to: x.to, days: dayDiff(x.deadline) })).filter(x => x.days <= 7).sort((a, b) => a.days - b.days); },
+    async dueSoon() { const all = (await items.all('sub')).filter(x => !x.trashed && notSent(x) && x.deadline); return all.map(x => ({ to: x.to, days: dayDiff(x.deadline), demo: !!x.demo })).filter(x => x.days <= 7).sort((a, b) => a.days - b.days); },
     /** a draft for the website, from anywhere (a scene from the script) */
     async newPost(p) { await load(); postDlg(p); },
     /** open this board when Útlit is shown next */
