@@ -4,31 +4,31 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261211r';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261211r';
-import { createEditor, LABEL } from './editor.js?v=20261211r';
-import * as realDrive from './drive.js?v=20261211r';
+import * as F from './fountain.js?v=20261214a';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261214a';
+import { createEditor, LABEL } from './editor.js?v=20261214a';
+import * as realDrive from './drive.js?v=20261214a';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261211r';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num } from './ui.js?v=20261211r';
-import { items, media } from './store.js?v=20261211r';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261211r';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261211r';
-import { renderTranslation } from './translation.js?v=20261211r';
-import { openTableRead } from './tableread.js?v=20261211r';
-import { gate, locked, lockAgain } from './gate.js?v=20261211r';
-import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261211r';
-import { createBoard } from './board.js?v=20261211r';
-import { programmeDlg, packageDlg } from './pages.js?v=20261211r';
-import { runTour } from './tour.js?v=20261211r';
-import * as LX from './layout.js?v=20261211r';
-import { toFDX, fromFDX } from './fdx.js?v=20261211r';
-import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261211r';
-import { openLearn } from './learn.js?v=20261211r';
-import * as GC from './gcal.js?v=20261211r';
-import { actorLink } from './linkshare.js?v=20261211r';
-import { daySchedule } from './spaces.js?v=20261211r';
+import { createSync } from './sync.js?v=20261214a';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num } from './ui.js?v=20261214a';
+import { items, media } from './store.js?v=20261214a';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261214a';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261214a';
+import { renderTranslation } from './translation.js?v=20261214a';
+import { openTableRead } from './tableread.js?v=20261214a';
+import { gate, locked, lockAgain } from './gate.js?v=20261214a';
+import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261214a';
+import { createBoard } from './board.js?v=20261214a';
+import { programmeDlg, packageDlg } from './pages.js?v=20261214a';
+import { runTour } from './tour.js?v=20261214a';
+import * as LX from './layout.js?v=20261214a';
+import { toFDX, fromFDX } from './fdx.js?v=20261214a';
+import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261214a';
+import { openLearn } from './learn.js?v=20261214a';
+import * as GC from './gcal.js?v=20261214a';
+import { actorLink } from './linkshare.js?v=20261214a';
+import { daySchedule } from './spaces.js?v=20261214a';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : num(Math.round(p * 10) / 10, p % 1 ? 1 : 0) + L(' bls', ' pp');
@@ -900,6 +900,7 @@ function actorLinkDlg(first) {
       cur = await actorLink(SC, types, who.value, { actor: actor.value, lang: (SC.readLang || (EN ? 'en' : 'is')).slice(0, 2) === 'is' ? 'is' : 'en' });
       out.value = cur.url;
       info.textContent = L(`${cur.scenes} ${cur.scenes % 10 === 1 && cur.scenes % 100 !== 11 ? 'atriði' : 'atriði'}, ${cur.lines} ${cur.lines % 10 === 1 && cur.lines % 100 !== 11 ? 'lína' : 'línur'}.`, `${cur.scenes} scene${cur.scenes === 1 ? '' : 's'}, ${cur.lines} line${cur.lines === 1 ? '' : 's'}.`)
+        + (cur.rehearsals ? L(` Með ${cur.rehearsals} ${cur.rehearsals % 10 === 1 && cur.rehearsals % 100 !== 11 ? 'æfingu' : 'æfingum'} úr Æfingum: hvenær á að mæta og hvaða atriði.`, ` With ${cur.rehearsals} rehearsal${cur.rehearsals === 1 ? '' : 's'} from Rehearsals: when to come and which scenes.`) : '')
         + (cur.size > 30000 ? L(' Hlekkurinn er langur: sendu hann í tölvupósti frekar en SMS.', ' The link is long: send it by email rather than text message.') : '');
     } catch (e) { info.textContent = L('Tókst ekki að búa til hlekkinn: ', 'Could not make the link: ') + ((e && e.message) || ''); }
   }
@@ -914,6 +915,7 @@ function actorLinkDlg(first) {
     h('p', { class: 'bs-row' }, L('Leikarinn opnar hlekkinn og æfir línurnar sínar, hvar sem er.', 'The actor opens the link and practises their lines, anywhere.'),
       help(L('Hlekkurinn geymir sjálf atriðin sem persónan er í. Þau fara hvergi á vefinn: textinn er bara í hlekknum og hjá leikaranum.', 'The link holds the scenes the character is in. They are not put anywhere online: the text is only in the link and with the actor.'),
         L('Hver sem fær hlekkinn getur lesið þessi atriði, svo sendu hann bara leikaranum.', 'Anyone who gets the link can read those scenes, so send it only to the actor.'),
+        L('Æfingar sem eru framundan í Sviðið → Æfingar fylgja með: hvenær leikarinn á að mæta og hvaða atriði verða æfð. Breytist planið, sendu nýjan hlekk.', 'Coming rehearsals from Stage → Rehearsals go along: when the actor should come and which scenes are rehearsed. If the plan changes, send a new link.'),
         L('Breytirðu handritinu, búðu þá til nýjan hlekk og sendu hann. Það sem leikarinn hefur merkt sem kunnugt helst þar sem línurnar eru eins.', 'If you change the script, make a new link and send it. What the actor has marked as known stays where the lines are the same.'))),
     h('label', { class: 'bs-f' }, h('span', {}, L('Persóna', 'Character')), who),
     h('label', { class: 'bs-f' }, h('span', {}, L('Leikari (sést á síðunni)', 'Actor (shown on the page)')), actor),

@@ -128,3 +128,26 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
 .ln-actions > :only-child { grid-column: 1 / -1; }
+
+/* the next rehearsal: when to come, which scenes */
+.ln-reh { margin: -14px 0 32px; padding: 20px 22px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--rule)); border-radius: 18px; background: color-mix(in srgb, var(--accent) 6%, var(--card)); }
+.ln-reh .ln-k { display: flex; justify-content: space-between; gap: 12px; }
+.ln-when { color: var(--accent-ink); }
+.ln-rehday { margin: 10px 0 0; font: 400 30px/1.05 var(--serif); }
+.ln-rehday::first-letter { text-transform: uppercase; }
+.ln-rehtime { margin: 8px 0 0; color: var(--dim); }
+.ln-rehtime b { color: var(--ink); font-weight: 600; }
+.ln-rehsc { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 6px; }
+.ln-rehsc li { display: flex; align-items: center; gap: 10px; font-size: 15px; }
+.ln-rehsc .ln-num { min-width: 26px; height: 26px; font-size: 12px; }
+.ln-later { margin-top: 16px; border-top: 1px solid var(--rule); padding-top: 12px; }
+.ln-later summary { cursor: pointer; font: 500 11px/1.6 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
+.ln-later ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; }
+.ln-later li { font-size: 15px; }
+.ln-later li span { color: var(--dim); }
+.ln-later li small { display: block; color: var(--dim); font-size: 13px; }
+.ln-later li b::first-letter { text-transform: uppercase; }
+.ln-later li b { font-weight: 500; display: inline-block; }
+.ln-asof { margin: 14px 0 0; color: var(--faint); font-size: 12.5px; line-height: 1.4; }
+.ln-tag { font-style: normal; font-size: 12px; color: var(--accent-ink); }
+.ln-place { display: block; }

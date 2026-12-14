@@ -49,7 +49,11 @@ const W = {
     homeTip: 'Geymdu hlekkinn til að finna síðuna aftur; hún man hvar þú varst.', private: 'Textinn er bara í hlekknum og í þessu tæki.',
     empty: 'Opnaðu hlekkinn sem þú fékkst sendan, og línurnar þínar birtast hér.', bad: 'Þessi hlekkur opnast ekki. Hann hefur kannski klippst í sundur: biddu um hann aftur, eða afritaðu hann allan.',
     old: 'Þessi vafri er of gamall fyrir síðuna. Prófaðu nýjustu útgáfu af Safari eða Chrome.', yours: 'Verkin þín',
-    keys: 'Bil: vísbending / sýna · Enter: kunni · ←: aftur', months: ['janúar', 'febrúar', 'mars', 'apríl', 'maí', 'júní', 'júlí', 'ágúst', 'september', 'október', 'nóvember', 'desember'],
+    keys: 'Bil: vísbending / sýna · Enter: kunni · ←: aftur',
+    nextReh: 'Næsta æfing', laterReh: 'Síðar', come: 'Mæta', scenesOn: 'Atriði', forReh: 'Æfa fyrir æfinguna', onNext: 'á næstu æfingu',
+    today: 'Í dag', tomorrow: 'Á morgun', inDays: n => `Eftir ${n} daga`, rehAsOf: d => `Æfingatímar eins og þeir voru ${d}.`, rehRange: 'æfingin',
+    days: ['sunnudagur', 'mánudagur', 'þriðjudagur', 'miðvikudagur', 'fimmtudagur', 'föstudagur', 'laugardagur'], and: 'og',
+    months: ['janúar', 'febrúar', 'mars', 'apríl', 'maí', 'júní', 'júlí', 'ágúst', 'september', 'október', 'nóvember', 'desember'],
   },
   en: {
     brand: 'Lines', role: 'Role', version: 'Version of', known: (a, b) => `${a} of ${b} lines known`,
@@ -64,11 +68,21 @@ const W = {
     homeTip: 'Keep the link to find the page again; it remembers where you were.', private: 'The text is only in the link and on this device.',
     empty: 'Open the link you were sent, and your lines appear here.', bad: 'This link does not open. It may have been cut short: ask for it again, or copy all of it.',
     old: 'This browser is too old for the page. Try the latest Safari or Chrome.', yours: 'Your plays',
-    keys: 'Space: hint / show · Enter: got it · ←: again', months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+    keys: 'Space: hint / show · Enter: got it · ←: again',
+    nextReh: 'Next rehearsal', laterReh: 'Later', come: 'Be there', scenesOn: 'Scenes', forReh: 'Practise for this rehearsal', onNext: 'at the next rehearsal',
+    today: 'Today', tomorrow: 'Tomorrow', inDays: n => `In ${n} days`, rehAsOf: d => `Rehearsal times as they were on ${d}.`, rehRange: 'rehearsal',
+    days: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], and: 'and',
+    months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
   },
 };
 let t = W.is;
 const dateOf = iso => { const [y, m, d] = (iso || '').split('-').map(Number); if (!y) return ''; return t === W.is ? `${d}. ${t.months[m - 1]} ${y}` : `${d} ${t.months[m - 1]} ${y}`; };
+const todayISO = () => { const n = new Date(); return new Date(n - n.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const dayOf = iso => { const [y, m, d] = iso.split('-').map(Number), w = t.days[new Date(y, m - 1, d).getDay()]; return t === W.is ? `${w} ${d}. ${t.months[m - 1]}` : `${w} ${d} ${t.months[m - 1]}`; };
+const untilOf = iso => { const a = new Date(todayISO() + 'T12:00'), b = new Date(iso + 'T12:00'), n = Math.round((b - a) / 864e5); return n === 0 ? t.today : n === 1 ? t.tomorrow : t.inDays(n); };
+const listOf = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' ' + t.and + ' ' + a[a.length - 1];
+/** the rehearsals still ahead (the link may be days old), and the scenes of each that this link holds */
+const rehearsals = () => (D.r || []).filter(r => r && r.d >= todayISO()).map(r => ({ ...r, idx: (r.s || []).map(n => D.s.findIndex(x => x.n === n)).filter(i => i >= 0) }));
 const firstLetters = s => s.replace(/([\p{L}\p{N}])[\p{L}\p{N}'’-]*/gu, '$1');
 
 /* ── the play in hand ── */
@@ -120,7 +134,24 @@ function renderEmpty(msg) {
           h('b', {}, x.t || '—'), h('span', {}, x.who + (x.actor ? ' · ' + x.actor : ''))))) : null));
 }
 
+function rehCard() {
+  const list = rehearsals(), r = list[0];
+  if (!r) return null;
+  const titles = r.idx.map(i => D.s[i]);
+  return h('section', { class: 'ln-reh' },
+    h('p', { class: 'ln-k' }, t.nextReh, h('span', { class: 'ln-when' }, untilOf(r.d))),
+    h('p', { class: 'ln-rehday' }, dayOf(r.d)),
+    h('p', { class: 'ln-rehtime' }, (!r.c || r.c === r.f) ? h('b', {}, `${r.f}–${r.t}`) : [h('b', {}, t.come + ' ' + r.c), ` · ${t.rehRange} ${r.f}–${r.t}`], r.p ? h('span', { class: 'ln-place' }, r.p) : null),
+    titles.length ? h('ul', { class: 'ln-rehsc' }, ...titles.map(s => h('li', {}, h('span', { class: 'ln-num' }, String(s.n)), h('span', {}, s.h || '—')))) : null,
+    titles.length ? h('div', { class: 'ln-cta' }, h('button', { class: 'ln-btn', type: 'button', onclick: () => go({ name: 'scene', i: r.idx[0], mode: 'drill', set: r.idx }) }, t.forReh)) : null,
+    list.length > 1 ? h('details', { class: 'ln-later' }, h('summary', {}, `${t.laterReh} (${list.length - 1})`),
+      h('ul', {}, ...list.slice(1).map(x => h('li', {}, h('b', {}, dayOf(x.d)), h('span', {}, ` · ${t.come.toLowerCase()} ${x.c || x.f}` + (x.p ? ' · ' + x.p : '')),
+        x.idx.length ? h('small', {}, t.scenesOn + ' ' + listOf(x.idx.map(i => String(D.s[i].n)))) : null)))) : null,
+    h('p', { class: 'ln-asof' }, t.rehAsOf(dateOf(D.d))));
+}
+
 function renderHome() {
+  const nextIdx = (rehearsals()[0] || { idx: [] }).idx;
   const all = D.s.reduce((n, s) => n + mine(s).length, 0), had = D.s.reduce((n, s) => n + knownIn(s), 0);
   const firstLeft = D.s.findIndex(s => knownIn(s) < mine(s).length);
   app.append(
@@ -135,11 +166,12 @@ function renderHome() {
       h('div', { class: 'ln-prog' }, bar(had, all), h('p', {}, t.known(had, all))),
       h('div', { class: 'ln-cta' },
         h('button', { class: 'ln-btn is-main', type: 'button', onclick: () => go({ name: 'scene', i: firstLeft >= 0 ? firstLeft : 0, mode: 'drill', only: firstLeft >= 0 && had > 0 }) }, had && firstLeft >= 0 ? t.practiseLeft : t.practiseAll))),
+    rehCard(),
     h('section', { class: 'ln-scenes' },
       h('h2', { class: 'ln-h' }, t.scenes),
       ...D.s.map((s, i) => { const n = mine(s).length, k = knownIn(s); return h('button', { class: 'ln-scene' + (n && k === n ? ' is-done' : ''), type: 'button', onclick: () => go({ name: 'scene', i, mode: store.get('linur:mode', 'drill') }) },
         h('span', { class: 'ln-num' }, String(s.n)),
-        h('span', { class: 'ln-sh' }, h('b', {}, s.h || '—'), h('small', {}, t.lines(n) + (n ? ' · ' + t.knownShort(k) : ''))),
+        h('span', { class: 'ln-sh' }, h('b', {}, s.h || '—'), h('small', {}, t.lines(n) + (n ? ' · ' + t.knownShort(k) : '')), nextIdx.includes(i) ? h('em', { class: 'ln-tag' }, t.onNext) : null),
         n ? bar(k, n) : h('span'));
       })),
     h('footer', { class: 'ln-foot' },
@@ -197,7 +229,14 @@ function readView(box, s) {
 }
 
 function sceneNav() {
-  const i = view.i;
+  const i = view.i, set = view.set;
+  if (set && set.length) {
+    // practising for a rehearsal: on through that rehearsal's scenes only
+    const at = set.indexOf(i), prev = set[at - 1], next = set[at + 1];
+    return h('div', { class: 'ln-scenenav' },
+      prev != null ? h('button', { class: 'ln-btn', type: 'button', onclick: () => go({ ...view, i: prev }) }, '← ' + D.s[prev].n) : h('span'),
+      next != null ? h('button', { class: 'ln-btn', type: 'button', onclick: () => go({ ...view, i: next, only: false }) }, t.next + ' → ' + D.s[next].n) : h('button', { class: 'ln-btn', type: 'button', onclick: () => go({ name: 'home' }) }, t.toList));
+  }
   return h('div', { class: 'ln-scenenav' },
     i > 0 ? h('button', { class: 'ln-btn', type: 'button', onclick: () => go({ ...view, i: i - 1 }) }, '← ' + D.s[i - 1].n) : h('span'),
     i < D.s.length - 1 ? h('button', { class: 'ln-btn', type: 'button', onclick: () => go({ ...view, i: i + 1, only: false }) }, t.next + ' →') : h('button', { class: 'ln-btn', type: 'button', onclick: () => go({ name: 'home' }) }, t.toList));
