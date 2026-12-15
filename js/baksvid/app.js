@@ -4,32 +4,33 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261214b';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261214b';
-import { createEditor, LABEL } from './editor.js?v=20261214b';
-import * as realDrive from './drive.js?v=20261214b';
+import * as F from './fountain.js?v=20261215a';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261215a';
+import { createEditor, LABEL } from './editor.js?v=20261215a';
+import * as realDrive from './drive.js?v=20261215a';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261214b';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num } from './ui.js?v=20261214b';
-import { items, media } from './store.js?v=20261214b';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261214b';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261214b';
-import { renderTranslation } from './translation.js?v=20261214b';
-import { openTableRead } from './tableread.js?v=20261214b';
-import { gate, locked, lockAgain } from './gate.js?v=20261214b';
-import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261214b';
-import { createBoard } from './board.js?v=20261214b';
-import { programmeDlg, packageDlg } from './pages.js?v=20261214b';
-import { runTour } from './tour.js?v=20261214b';
-import * as LX from './layout.js?v=20261214b';
-import { toFDX, fromFDX } from './fdx.js?v=20261214b';
-import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261214b';
-import { openLearn } from './learn.js?v=20261214b';
-import * as GC from './gcal.js?v=20261214b';
-import { actorLink } from './linkshare.js?v=20261214b';
-import { daySchedule } from './spaces.js?v=20261214b';
-import { makeDemo } from './demo.js?v=20261214b';
+import { createSync } from './sync.js?v=20261215a';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num } from './ui.js?v=20261215a';
+import { items, media } from './store.js?v=20261215a';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261215a';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261215a';
+import { renderTranslation } from './translation.js?v=20261215a';
+import { openTableRead } from './tableread.js?v=20261215a';
+import { gate, locked, lockAgain } from './gate.js?v=20261215a';
+import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261215a';
+import { createBoard } from './board.js?v=20261215a';
+import { programmeDlg, packageDlg } from './pages.js?v=20261215a';
+import { runTour } from './tour.js?v=20261215a';
+import * as LX from './layout.js?v=20261215a';
+import { toFDX, fromFDX } from './fdx.js?v=20261215a';
+import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261215a';
+import { openLearn } from './learn.js?v=20261215a';
+import * as GC from './gcal.js?v=20261215a';
+import { actorLink } from './linkshare.js?v=20261215a';
+import { daySchedule } from './spaces.js?v=20261215a';
+import { makeDemo } from './demo.js?v=20261215a';
+import * as GD from './gdoc.js?v=20261215a';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : num(Math.round(p * 10) / 10, p % 1 ? 1 : 0) + L(' bls', ' pp');
@@ -489,7 +490,7 @@ function renameDlg(old) {
       pos += l.length + 1;
     });
     const move = o => { if (o && o[old] !== undefined && o[nu] === undefined) { o[nu] = o[old]; delete o[old]; } };
-    move(SC.chars); move(SC.plot); if (SC.reh) { move(SC.reh.cast); (SC.reh.notes || []).forEach(n => { n.who = (n.who || []).map(w => w === old ? nu : w); }); }
+    move(SC.chars); move(SC.plot); if (SC.reh) { move(SC.reh.cast); if (SC.reh.mail) move(SC.reh.mail); (SC.reh.notes || []).forEach(n => { n.who = (n.who || []).map(w => w === old ? nu : w); }); }
     if (SC.imm) (SC.imm.blocks || []).forEach(b => { if (b.who) b.who = b.who.map(w => w === old ? nu : w); });
     if (changes.length) ED.view.dispatch({ changes });
     touch(); d.close(); renderCast(); status(L(`${old} heitir nú ${nu}`, `${old} is now ${nu}`));
@@ -840,6 +841,63 @@ function sidesDlg() {
     h('button', { class: 'bs-btn', type: 'button', title: L('Hlekkur sem leikarinn æfir línurnar sínar úr', 'A link the actor practises their lines from'), onclick: () => { d.close(); actorLinkDlg(who.value); } }, L('Hlekkur fyrir leikara', 'Link for the actor'))]);
 }
 const learn = who => { save(); openLearn({ sc: () => SC, types: () => ED.types(), touch, goto: goScript, who }); };
+/* ── to readers as a Google Doc, and their comments back as [[notes]] on the lines (gdoc.js says how) ── */
+function gdocDlg() {
+  save();
+  const st = h('p', { class: 'bs-hint' }), list = h('ul', { class: 'bs-gdoc__list' }), foot = h('div', { class: 'bs-row' });
+  const when = t => t ? new Date(t).toLocaleDateString(LOC, { day: 'numeric', month: 'long' }) + ' ' + new Date(t).toTimeString().slice(0, 5) : '';
+  const ensure = async () => {
+    if (!drive.signedIn()) { await connect(); if (!drive.signedIn()) throw new Error(L('Það þarf að tengja Google Drive fyrst.', 'Google Drive needs connecting first.')); }
+  };
+  const busy = async (msg, fn) => { st.textContent = msg; foot.querySelectorAll('button').forEach(b => { b.disabled = true; }); try { await fn(); } catch (e) { st.textContent = L('Tókst ekki: ', 'Did not work: ') + ((e && e.message) || ''); console.warn('gdoc', e); paint(false); return; } paint(); };
+  /** the new comments into the script: each at the end of its line */
+  const bring = async () => {
+    const all = await GD.fetchComments(drive, SC.gdoc.id);
+    if (!all) { SC.gdoc.gone = true; touch(); return L('Skjalið finnst ekki lengur í Google Drive (því var eytt).', 'The Doc is no longer in Google Drive (it was deleted).'); }
+    const placed = GD.place(SC.text, all, SC.gdoc.seen, L);
+    SC.gdoc.seen = [...new Set([...(SC.gdoc.seen || []), ...all.map(c => c.id)])]; SC.gdoc.fetched = Date.now();
+    if (!placed.length) { touch(); return L('Engar nýjar athugasemdir.', 'No new comments.'); }
+    const orig = SC.text.split('\n');
+    ED.replaceAll(GD.applyNotes(SC.text, placed, L)); touch();
+    list.replaceChildren(...placed.map(p => h('li', {},
+      h('b', {}, (p.c.who || L('Lesandi', 'Reader')) + ': '), p.c.text, p.c.replies.length ? h('small', {}, ` (+${p.c.replies.length})`) : null, ' ',
+      p.line >= 0 ? h('button', { class: 'bs-link', type: 'button', onclick: () => { d.close(); show('script'); ED.goto(p.at + 1); } }, '→ ' + F.bare(orig[p.line] || '').slice(0, 40) + '…')
+        : h('small', {}, L('— í lok handritsins (orðin fundust ekki)', '— at the end of the script (the words were not found)')))));
+    return L(`${placed.length} ${placed.length % 10 === 1 && placed.length % 100 !== 11 ? 'athugasemd sett' : 'athugasemdir settar'} inn sem [[athugasemd]] á línurnar. ⌘Z tekur þær aftur.`, `${placed.length} comment${placed.length === 1 ? '' : 's'} put in as [[notes]] on the lines. ⌘Z takes them out again.`);
+  };
+  const make = async () => {
+    await ensure();
+    // the comments on the one before come in first, so none are left behind
+    let pre = '';
+    if (SC.gdoc && SC.gdoc.id && !SC.gdoc.gone) pre = await bring() + ' ';
+    const name = `${SC.title || L('Án titils', 'Untitled')} — ${L('til yfirlestrar', 'for reading')} ${new Date().toISOString().slice(0, 10)}`;
+    const parent = (SYNC && SYNC.book().root) || await drive.folder('Baksviðs');
+    const r = await GD.send(drive, SC, { parent, name });
+    SC.gdoc = { id: r.id, name: r.name || name, at: Date.now(), seen: [] }; touch();
+    st.textContent = pre + L('Skjalið er tilbúið í Baksviðs-möppunni þinni.', 'The Doc is ready in your Baksviðs folder.');
+    window.open(GD.docUrl(r.id), '_blank', 'noopener');
+  };
+  function paint(keep = true) {
+    const g = SC.gdoc && !SC.gdoc.gone ? SC.gdoc : null;
+    if (!keep) { } else if (!st.textContent) st.textContent = g ? L(`„${g.name}“, búið til ${when(g.at)}.`, `“${g.name}”, made ${when(g.at)}.`) + (g.fetched ? L(` Athugasemdir síðast sóttar ${when(g.fetched)}.`, ` Comments last fetched ${when(g.fetched)}.`) : '') : '';
+    foot.replaceChildren(...(g ? [
+      h('button', { class: 'bs-btn is-main', type: 'button', onclick: () => busy(L('Sæki athugasemdir …', 'Fetching comments …'), async () => { await ensure(); st.textContent = await bring(); }) }, L('Sækja athugasemdir', 'Fetch the comments')),
+      h('a', { class: 'bs-btn', href: GD.docUrl(g.id), target: '_blank', rel: 'noopener' }, L('Opna skjalið ↗', 'Open the Doc ↗')),
+      h('button', { class: 'bs-btn', type: 'button', title: L('Nýtt skjal með textanum eins og hann er núna; athugasemdirnar á því gamla eru sóttar fyrst', 'A new Doc with the text as it is now; the comments on the old one are fetched first'), onclick: () => busy(L('Bý til nýtt skjal …', 'Making a new Doc …'), make) }, L('Nýtt skjal af textanum núna', 'A new Doc of the text now')),
+    ] : [
+      h('button', { class: 'bs-btn is-main', type: 'button', onclick: () => busy(L('Bý til skjalið …', 'Making the Doc …'), make) }, L('Búa til Google Doc', 'Make a Google Doc')),
+    ]));
+  }
+  const d = dialog(L('Til yfirlestrar í Google Docs', 'For reading in Google Docs'), [
+    h('p', { class: 'bs-row' }, L('Handritið sem Google Doc. Þú deilir því með leikstjóra eða lesanda, þau skrifa athugasemdir, og þær koma hingað á réttu línurnar.', 'The script as a Google Doc. You share it with a director or a reader, they comment, and the comments come here onto the right lines.'),
+      help(L('Skjalið fer í Baksviðs-möppuna í Google Drive. Deildu því úr Google Docs (Deila, efst til hægri) með þeim sem eiga að lesa, og leyfðu þeim að skrifa athugasemdir („Commenter“).', 'The Doc goes into the Baksviðs folder in Google Drive. Share it from Google Docs (Share, top right) with those who should read it, and let them comment (“Commenter”).'),
+        L('„Sækja athugasemdir“ setur hverja athugasemd inn sem [[athugasemd]] aftast í línuna sem hún var gerð á, með nafni þess sem skrifaði og svörunum. Athugasemdir prentast aldrei; þú eyðir þeim þegar þú ert búin með þær. Hver athugasemd kemur bara einu sinni.', '“Fetch the comments” puts each comment in as a [[note]] at the end of the line it was made on, with the name of who wrote it and the replies. Notes never print; you delete them when you are done with them. Each comment comes in only once.'),
+        L('Skrifaðu ekki í skjalið sjálft: handritið er hér. Breyttu handritinu og viltu að lesandinn sjái nýja textann? „Nýtt skjal af textanum núna“.', 'Don’t write in the Doc itself: the script is here. Changed the script and want the reader to see the new text? “A new Doc of the text now”.'))),
+    st, list,
+  ], [foot]);
+  paint();
+}
+
 /* a link an actor practises their lines from, wherever they are (tinnatynes.com/linur/; linkshare.js says how) */
 function actorLinkDlg(first) {
   save();
@@ -900,6 +958,7 @@ function moreMenu(btn) {
     item(L('Hlutverk handa leikara…', 'Sides for an actor…'), sidesDlg, L('bara þeirra atriði', 'only their scenes')),
     item(L('Læra línurnar…', 'Learn the lines…'), () => learn(), L('þínar faldar, hin birtast', 'yours hidden, the others shown')),
     item(L('Hlekkur fyrir leikara…', 'A link for an actor…'), () => actorLinkDlg(), L('æfir línurnar sínar hvar sem er', 'practises their lines anywhere')),
+    ...(SYNC ? [item(L('Til yfirlestrar í Google Docs…', 'For reading in Google Docs…'), gdocDlg, SC.gdoc && !SC.gdoc.gone ? L('sækja athugasemdirnar', 'fetch the comments') : L('lesandinn skrifar athugasemdir, þær koma hingað', 'the reader comments, the comments come here'))] : []),
     item(L('Skýrslur…', 'Reports…'), reportsDlg, L('atriðin og persónurnar, eins og í Final Draft', 'scenes and characters, as in Final Draft')),
     item(L('Leikskrá…', 'Programme…'), () => programmeDlg(SC, { types: ED.types(), touch, print: (html, t) => printHTML(html, t) }), L('persónur, leikendur, aðstandendur, hljóðin', 'characters, cast, team, the sounds')),
     item(L('Atriðið sem drög fyrir vefinn…', 'This scene as a draft for the website…'), sceneToPost, L('bíður í /admin, ekkert birtist', 'waits in /admin, nothing is published')),
@@ -1061,7 +1120,7 @@ async function calList() {
       const scenes = scenesOf(lines, types), names = namesOf(lines, types, sc);
       return d = { sc, lines, types, scenes, names, presence: presence(lines, types, names, scenes) };
     };
-    return { sc, schedule: day => { const x = daySchedule(data(), day); return { rows: x.rows.map(r => ({ title: r.s.title || L('Atriði', 'Scene'), from: r.from })), calls: x.calls }; } };
+    return { sc, mail: (sc.reh && sc.reh.mail) || {}, schedule: day => { const x = daySchedule(data(), day); return { rows: x.rows.map(r => ({ title: r.s.title || L('Atriði', 'Scene'), from: r.from })), calls: x.calls }; } };
   });
   return GC.wanted({ works, subs: (await items.all('sub')).filter(x => !x.demo), L, opts: calOpts(), titleOf: id => { const w = id === SC?.id ? SC : ALL.find(s => s.id === id); return w ? w.title || L('Án titils', 'Untitled') : id; } });
 }
@@ -1082,7 +1141,7 @@ async function calNow({ force = false } = {}) {
       localStorage.setItem('bs.calFp', fp);
       localStorage.setItem('bs.calLast', JSON.stringify({ at: Date.now(), n: list.length }));
       localStorage.removeItem('bs.calErr');
-      if (r.made || r.changed || r.removed) status(L('Google dagatal: ', 'Google Calendar: ') + [r.made && L(`${r.made} bætt við`, `${r.made} added`), r.changed && L(`${r.changed} breytt`, `${r.changed} changed`), r.removed && L(`${r.removed} tekið út`, `${r.removed} removed`)].filter(Boolean).join(', '), 'is-ok');
+      if (r.made || r.changed || r.removed) status(L('Google dagatal: ', 'Google Calendar: ') + [r.made && L(`${r.made} bætt við`, `${r.made} added`), r.changed && L(`${r.changed} breytt`, `${r.changed} changed`), r.removed && L(`${r.removed} tekið út`, `${r.removed} removed`), r.invited && L(`boð send vegna ${r.invited} ${r.invited % 10 === 1 && r.invited % 100 !== 11 ? 'æfingar' : 'æfinga'}`, `invites sent for ${r.invited} rehearsal${r.invited === 1 ? '' : 's'}`)].filter(Boolean).join(', '), 'is-ok');
       return r;
     } catch (e) {
       localStorage.setItem('bs.calErr', (e && e.message) || 'villa'); console.warn('Calendar', e); throw e;
@@ -1093,6 +1152,10 @@ async function calNow({ force = false } = {}) {
 function calDlg() {
   const o = calOpts();
   const chk = (k, label, sub) => h('label', { class: 'bs-check bs-calopt' }, h('input', { type: 'checkbox', checked: o[k] !== false || null, onchange: e => { o[k] = e.target.checked; localStorage.setItem('bs.calOpts', JSON.stringify(o)); calSoon(300); } }), h('span', {}, label, h('small', {}, sub)));
+  const mails = () => { const n = new Set(); for (const s of ALL.filter(x => !x.trashed && !x.demo).map(x => x.id === SC?.id ? SC : x)) for (const m of Object.values((s.reh && s.reh.mail) || {})) if (GC.okMail((m || '').trim())) n.add(m.trim().toLowerCase()); return n.size; };
+  const opt = (k, label, sub, ask) => h('label', { class: 'bs-check bs-calopt' }, h('input', { type: 'checkbox', checked: o[k] === true || null, onchange: e => {
+    if (e.target.checked && ask && !ask()) { e.target.checked = false; return; }
+    o[k] = e.target.checked; localStorage.setItem('bs.calOpts', JSON.stringify(o)); calSoon(300); } }), h('span', {}, label, h('small', {}, sub)));
   const st = h('p', { class: 'bs-hint' });
   const paint = () => {
     let last = null; try { last = JSON.parse(localStorage.getItem('bs.calLast') || 'null'); } catch { }
@@ -1123,10 +1186,15 @@ function calDlg() {
     h('p', { class: 'bs-row' }, L('Það sem hefur dagsetningu fer í dagatal sem heitir „Baksviðs“, og síminn minnir þig á.', 'What has a date goes into a calendar called “Baksviðs”, and your phone reminds you.'),
       help(L('Baksviðs býr til sitt eigið dagatal í Google dagatalinu þínu og heldur því við: breytirðu æfingu eða fresti hér, breytist það þar. Það sem hverfur hér hverfur þar.', 'Baksviðs makes a calendar of its own in your Google Calendar and keeps it up to date: change a rehearsal or a deadline here and it changes there. What goes away here goes away there.'),
         L('Það sér ekkert annað í dagatalinu þínu og snertir ekki önnur dagatöl. Það notar sömu Google-tengingu og Drive.', 'It sees nothing else in your calendar and touches no other calendar. It uses the same Google connection as Drive.'),
-        L('Viltu deila æfingunum með leikhópnum? Í Google dagatalinu: Stillingar → „Baksviðs“ → Deila.', 'Want to share the rehearsals with the cast? In Google Calendar: Settings → “Baksviðs” → Share.'))),
+        L('Boð til leikhópsins: skrifaðu netföng leikaranna í Sviðið → Æfingar → „Netföng“. Hver fær boð um þær æfingar sem hann er boðaður á, frá netfanginu þínu, og æfingin birtist í dagatalinu hans með tímanum sem hann á að mæta og atriðunum.', 'Invites to the cast: put the actors’ emails in Stage → Rehearsals → “Emails”. Each gets an invite for the rehearsals they are called to, from your address, and the rehearsal shows in their own calendar with when to come and the scenes.'),
+        L('Google sendir þeim nýjan póst bara þegar dagurinn, tíminn, staðurinn eða hópurinn breytist. Eyðirðu æfingu fá þau afboðun. Svörin þeirra (já/nei/kannski) sérðu í Google dagatalinu.', 'Google emails them again only when the day, the hours, the place or who is called changes. Delete a rehearsal and they get a cancellation. Their answers (yes/no/maybe) show in Google Calendar.'))),
     chk('reh', L('Æfingar', 'Rehearsals'), L('Sviðið → Æfingar: tíminn, staðurinn, atriðin og hvenær hver er boðaður · áminning daginn áður og klukkutíma áður', 'Stage → Rehearsals: the hours, the place, the scenes and when each person is called · reminders the day before and an hour before')),
     chk('subs', L('Skilafrestir', 'Deadlines'), L('Umsóknir: þar til umsóknin er send · áminning viku fyrir og daginn áður, kl. 9', 'Submissions: until it is sent · reminders a week before and the day before, at 9')),
     chk('answers', L('Svar væntanlegt', 'Answers expected'), L('Þegar umsókn er send og þú veist hvenær svarið kemur · án áminningar', 'Once a submission is sent and you know when the answer comes · no reminder')),
+    opt('invite', L('Senda leikurunum boð', 'Send the cast invites'), L('Þeir sem eru boðaðir og þú hefur netfang fyrir fá boð í tölvupósti, frá þér · netföngin eru í Sviðið → Æfingar', 'Those called whom you have an email for get an invite by email, from you · the emails are in Stage → Rehearsals'),
+      () => { const n = mails(); if (!n) { alert(L('Það eru engin netföng enn. Skrifaðu þau í Sviðið → Æfingar → „Netföng“, og kveiktu svo á þessu.', 'There are no emails yet. Put them in Stage → Rehearsals → “Emails”, then turn this on.')); return false; }
+        return confirm(L(`Google sendir ${n} ${n % 10 === 1 && n % 100 !== 11 ? 'manneskju' : 'manneskjum'} boð í tölvupósti, frá netfanginu þínu, um æfingarnar sem þau eru boðuð á. Halda áfram?`, `Google will email an invite to ${n} ${n === 1 ? 'person' : 'people'}, from your address, for the rehearsals they are called to. Go ahead?`)); }),
+    opt('meet', L('Meet-hlekkur á æfingar', 'A Meet link on rehearsals'), L('Fyrir samlestur á netinu: hlekkurinn er í atburðinum, hjá þér og leikurunum', 'For a read-through online: the link is in the event, for you and the cast')),
     st,
   ], [foot]);
   paint();

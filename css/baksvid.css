@@ -1250,3 +1250,13 @@ html[lang="en"] .bs-paper .cm-line.sl-dual::after { content: "side by side"; }
   .bs-sidetop__row #bsMore { border: 1px solid var(--rule); border-radius: 999px; width: 36px; height: 36px; }
   body:not([data-room="handrit"]) .bs-sidetop .bs-views { display: none; }
 }
+
+/* Netföng (calendar invites) under who plays whom, and the comments fetched from Google Docs */
+.bs-reh__mail { margin: .6rem 0 .8rem; }
+.bs-reh__mail > summary { cursor: pointer; font-size: .85rem; }
+.bs-reh__mail > summary small { opacity: .6; }
+.bs-reh__mail .bs-hint { margin: .4rem 0; }
+.bs-reh__mail input.is-bad { border-color: #c0392b; }
+.bs-gdoc__list { margin: .4rem 0 0; padding-left: 1.1rem; max-height: 40vh; overflow: auto; font-size: .9rem; }
+.bs-gdoc__list li { margin: .25rem 0; }
+.bs-gdoc__list small { opacity: .65; }

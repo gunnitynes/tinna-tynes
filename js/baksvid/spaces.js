@@ -8,10 +8,10 @@
    Æfingar   rehearsals: who plays whom, the days and who is free, and which scenes can be rehearsed on each day
              (everyone in them is free). A call sheet per day, with the time each person is needed.
              Kept on the script: sc.reh = { cast:{NAME:'actor'}, factor, days:[{id,date,from,to,place,note,free:{person:'n'|'m'},scenes:[key]}] } */
-import * as F from './fountain.js?v=20261214b';
-import { h, fill, L, EN, dateLong, help } from './ui.js?v=20261214b';
-import { uid } from './store.js?v=20261214b';
-import { renderNotes } from './notes.js?v=20261214b';
+import * as F from './fountain.js?v=20261215a';
+import { h, fill, L, EN, dateLong, help } from './ui.js?v=20261215a';
+import { uid } from './store.js?v=20261215a';
+import { renderNotes } from './notes.js?v=20261215a';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const COLORS = ['#ff5a36', '#5aa9ff', '#f2c46b', '#9be3a8', '#c98bff', '#ff8fc4', '#61d6d0', '#e8e2d6'];
@@ -278,6 +278,11 @@ export function renderRehearsals(box, ctx, d, state) {
   const castBox = h('section', { class: 'bs-reh__cast' }, h('h3', {}, L('Hver leikur hvern', 'Who plays whom')),
     h('div', { class: 'bs-reh__castgrid' }, ...d.names.map(n => h('label', { class: 'bs-f' }, h('span', {}, n),
       h('input', { type: 'text', list: 'bsActors', value: reh.cast[n] || '', placeholder: L('leikari', 'actor'), onchange: e => { reh.cast[n] = e.target.value.trim(); if (!reh.cast[n]) delete reh.cast[n]; save(); redraw(); } })))), list,
+    h('details', { class: 'bs-reh__mail' },
+      h('summary', {}, L('Netföng', 'Emails'), h('small', {}, ' ' + L('fyrir boð í Google dagatal', 'for Google Calendar invites') + (Object.values(reh.mail || {}).filter(Boolean).length ? ` · ${Object.values(reh.mail).filter(Boolean).length}` : ''))),
+      h('p', { class: 'bs-hint' }, L('Valfrjálst. Þegar Google dagatal er tengt og kveikt á „Senda leikurunum boð“ fær hver boð um æfingarnar sem hann er boðaður á.', 'Optional. When Google Calendar is connected and “Send the cast invites” is on, each gets an invite for the rehearsals they are called to.')),
+      h('div', { class: 'bs-reh__castgrid' }, ...people.map(p => h('label', { class: 'bs-f' }, h('span', {}, p),
+        h('input', { type: 'email', value: (reh.mail || {})[p] || '', placeholder: L('netfang', 'email'), autocomplete: 'off', spellcheck: 'false', onchange: e => { reh.mail = reh.mail || {}; const v = e.target.value.trim(); if (v) reh.mail[p] = v; else delete reh.mail[p]; e.target.classList.toggle('is-bad', !!v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)); save(); } }))))),
     h('label', { class: 'bs-fx__chk', title: L('Hve lengi atriði er æft, miðað við lengd þess á sviði', 'How long a scene is rehearsed, compared with its length on stage') }, h('span', {}, L('Æfingamínútur á hverja sviðsmínútu', 'Rehearsal minutes per stage minute')), h('input', { type: 'number', min: 1, max: 30, value: reh.factor || 4, onchange: e => { reh.factor = Math.max(1, +e.target.value || 4); save(); redraw(); } })));
 
   const dayCard = day => {
