@@ -5,7 +5,7 @@
    GitHub Pages takes about a minute to show the new file, so the new lock is kept here meanwhile
    (bs.lockNext) and gate.js uses it until the site has caught up. */
 // filled in by service/setup.mjs; empty = the code service is not set up yet
-export const SERVICE = '';
+export const SERVICE = 'https://tinna-baksvid.gunnitynes.workers.dev';
 export const ready = () => !!SERVICE;
 
 const CHECK = 'baksvid:ok', ITER = 600000;
