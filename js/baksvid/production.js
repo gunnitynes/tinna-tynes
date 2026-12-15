@@ -8,13 +8,13 @@
    And the pages for others: an actor's sides, the cue sheet, the props list.
    Everything is read from the script itself; only what she adds (a costume, a note, a drawing) is kept,
    on the script (sc.plot, sc.props, sc.plans). */
-import * as F from './fountain.js?v=20261215d';
-import * as LX from './layout.js?v=20261215d';
-import { h, fill, L, EN, LANG, LOC, dateLong, help } from './ui.js?v=20261215d';
-import { pickSound, bank, srcOf } from './sounds.js?v=20261215d';
-import { renderSpaces, renderRehearsals } from './spaces.js?v=20261215d';
-import { SYMS, symName, symbolSVG, autoPlan, fromGemini, sceneLines } from './stageplan.js?v=20261215d';
-import { stagePlan, hasKey } from './ask.js?v=20261215d';
+import * as F from './fountain.js?v=20261215e';
+import * as LX from './layout.js?v=20261215e';
+import { h, fill, L, EN, LANG, LOC, dateLong, help } from './ui.js?v=20261215e';
+import { pickSound, bank, srcOf } from './sounds.js?v=20261215e';
+import { renderSpaces, renderRehearsals } from './spaces.js?v=20261215e';
+import { SYMS, symName, symbolSVG, autoPlan, fromGemini, sceneLines } from './stageplan.js?v=20261215e';
+import { stagePlan, hasKey } from './ask.js?v=20261215e';
 
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const nameRe = nm => new RegExp('(^|[^\\p{L}])' + reEsc(nm) + '([^\\p{L}]|$)', 'iu');
@@ -243,14 +243,14 @@ export function createStage(ctx) {
         h('button', { class: 'bs-link', type: 'button', onclick: choose }, f.sound ? name : L('+ hljóð', '+ sound')),
         h('button', { class: 'bs-x', type: 'button', 'aria-label': L('Taka af', 'Take off'), onclick: clear }, '✕')),
       h('span', { class: 'bs-fx__row' },
-        f.sound ? h('input', { type: 'range', min: 0, max: 1, step: .05, value: f.vol ?? .8, title: L('Styrkur', 'Volume'), oninput: e => set({ vol: +e.target.value }) }) : null,
+        f.sound ? h('label', { class: 'bs-fx__chk' }, h('span', {}, L('styrkur', 'volume')), h('input', { type: 'range', min: 0, max: 1, step: .05, value: f.vol ?? .8, 'aria-label': L('Styrkur', 'Volume'), oninput: e => set({ vol: +e.target.value }) })) : null,
         f.sound ? chk('loop', L('endurtekið', 'loop'), L('Hljóðið hljómar þar til annað merki þaggar það', 'The sound plays until another cue silences it')) : null,
         f.sound ? chk('stop', L('víxlast við það sem hljómar', 'crossfades with what is playing'), L('Það sem hljómar fyrir dofnar út á meðan þetta kemur inn, á sekúndunum hér til hægri', 'What is already playing fades out while this comes in, over the seconds on the right'))
           : chk('stop', L('þaggar fyrri', 'silences earlier'), L('Það sem hljómar fyrir dofnar út þegar merkið kemur', 'What is already playing fades out when the cue comes')),
         f.sound ? chk('carry', L('heldur áfram í næsta atriði', 'carries into the next scene'), L('Hljóð endar annars sjálfkrafa þegar nýtt atriði byrjar', 'Otherwise a sound ends by itself when a new scene starts')) : null,
-        h('label', { class: 'bs-fx__chk', title: L('Sekúndur sem hljóðið er að koma inn (og fyrri að fara)', 'Seconds the sound takes to come in (and the earlier one to go)') }, h('input', { type: 'number', min: 0, max: 20, step: .5, value: f.fade || 0, onchange: e => set({ fade: +e.target.value }) }), h('span', {}, 's'))),
+        h('label', { class: 'bs-fx__chk', title: L('Sekúndur sem hljóðið er að koma inn (og fyrri að fara)', 'Seconds the sound takes to come in (and the earlier one to go)') }, h('span', {}, L('kemur inn á', 'comes in over')), h('input', { type: 'number', min: 0, max: 20, step: .5, value: f.fade || 0, 'aria-label': L('Sekúndur', 'Seconds'), onchange: e => set({ fade: +e.target.value }) }), h('span', {}, 's'))),
       f.sound && f.dip == null ? h('span', { class: 'bs-fx__row' },
-        f.dip == null ? h('button', { class: 'bs-link', type: 'button', title: L('Lætur merkið líka lækka það sem hljómar fyrir', 'Make the cue also turn down what was playing'), onclick: () => { set({ dip: .3 }); redraw(); } }, L('+ lækka hitt', '+ lower the rest')) : null) : null,
+        f.dip == null ? h('button', { class: 'bs-link', type: 'button', title: L('Lætur merkið líka lækka það sem hljómar fyrir', 'Make the cue also turn down what was playing'), onclick: () => { set({ dip: .3 }); redraw(); } }, L('+ lækka það sem hljómar fyrir', '+ turn down what is playing')) : null) : null,
       dipRow);
   }
 
@@ -420,7 +420,7 @@ export function createStage(ctx) {
     fill(box,
       h('div', { class: 'bs-plan__nav' },
         h('button', { class: 'bs-btn', type: 'button', 'aria-label': L('Fyrra atriði', 'Previous scene'), disabled: scene === 0, onclick: () => { scene--; sel = null; render(box.parentNode); } }, '←'),
-        h('select', { class: 'bs-sel', onchange: e => { scene = +e.target.value; sel = null; render(box.parentNode); } }, ...scenes.map((s, i) => h('option', { value: i, selected: i === scene }, (i + 1) + ' · ' + (s.title || L('Atriði', 'Scene')) + (sc.plans[s.key] ? ' ✓' : '')))),
+        h('select', { class: 'bs-sel', title: L('Atriðið sem grunnmyndin er af. ✓ = atriðið hefur grunnmynd.', 'The scene the ground plan is for. ✓ = the scene has a ground plan.'), 'aria-label': L('Atriði', 'Scene'), onchange: e => { scene = +e.target.value; sel = null; render(box.parentNode); } }, ...scenes.map((s, i) => h('option', { value: i, selected: i === scene }, (i + 1) + ' · ' + (s.title || L('Atriði', 'Scene')) + (sc.plans[s.key] ? ' ✓' : '')))),
         h('button', { class: 'bs-btn', type: 'button', 'aria-label': L('Næsta atriði', 'Next scene'), disabled: scene === scenes.length - 1, onclick: () => { scene++; sel = null; render(box.parentNode); } }, '→'),
         h('button', { class: 'bs-link', type: 'button', onclick: () => ctx.goto(p.line + 1) }, L('Í handritið', 'To the script'))),
       h('div', { class: 'bs-plan__tools' },
@@ -432,7 +432,7 @@ export function createStage(ctx) {
         h('button', { class: 'bs-tool', type: 'button', onclick: () => add({ t: 'text', x: S.x + S.w / 2, y: S.y + 40, label: L('texti', 'text') }) }, L('+ Texti', '+ Text')),
         prev && prev.items.length && !plan.items.length ? h('button', { class: 'bs-btn', type: 'button', onclick: () => { plan.items = prev.items.map(x => ({ ...x, id: Math.random().toString(36).slice(2, 9) })); save(); render(box.parentNode); } }, L('Afrita úr fyrra atriði', 'Copy from the scene before')) : null,
         boards.length ? h('select', { class: 'bs-sel', title: L('Útlitsborð fyrir atriðið: liturinn fer á gólfið', 'A Looks board for the scene: its colour goes on the floor'), onchange: e => { plan.board = e.target.value || null; save(); render(box.parentNode); } },
-          h('option', { value: '' }, L('Ekkert útlitsborð', 'No Looks board')), ...boards.map(b => h('option', { value: b.id, selected: b.id === plan.board }, b.title || L('Án titils', 'Untitled')))) : null,
+          h('option', { value: '' }, L('Gólflitur: enginn', 'Floor colour: none')), ...boards.map(b => h('option', { value: b.id, selected: b.id === plan.board }, L('Gólflitur: ', 'Floor colour: ') + (b.title || L('Án titils', 'Untitled'))))) : null,
         board ? h('button', { class: 'bs-link', type: 'button', onclick: () => ctx.openBoard(board.id) }, L('Opna borðið', 'Open the board')) : null,
         h('button', { class: 'bs-btn', type: 'button', onclick: () => printDoc('plan', { svg: svg.outerHTML, title: (scene + 1) + '. ' + (p.title || '') }) }, L('Prenta', 'Print'))),
       suggestBar(),

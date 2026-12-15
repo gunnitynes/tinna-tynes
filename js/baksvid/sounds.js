@@ -10,10 +10,10 @@
    A kept sound is an item { kind:'sound', title, media:[id] (none for a BBC link), src:'openverse'|'own'|'bbc',
    by, license, licenseUrl, page, credit, tags, note, work, secs, nc } — it syncs to Drive like the rest.
    The cue player below plays them for the table read: a sound on {HLJÓÐ 2: …}, a tint on {LJÓS 4: …}. */
-import { h, fill, L, EN, LANG, dialog, grow, help, when } from './ui.js?v=20261215d';
-import { items, media, uid } from './store.js?v=20261215d';
-import * as M from './media.js?v=20261215d';
-import { hasKey, soundWords } from './ask.js?v=20261215d';
+import { h, fill, L, EN, LANG, dialog, grow, help, when } from './ui.js?v=20261215e';
+import { items, media, uid } from './store.js?v=20261215e';
+import * as M from './media.js?v=20261215e';
+import { hasKey, soundWords } from './ask.js?v=20261215e';
 
 /* shelves to start from: Icelandic names, English searches (the libraries are in English) */
 export const SHELVES = [
@@ -189,10 +189,10 @@ export function createSoundRoom(ctx) {
     const n = f => live().filter(x => f === 'all' || (f === 'w' ? x.work === ctx.current() : x.src === f)).length;
     const f = (k, label) => h('button', { class: 'bs-filter' + (S.f === k ? ' is-on' : ''), type: 'button', onclick: () => { S.f = k; render(); } }, h('span', {}, label), h('small', { class: 'mono' }, String(n(k))));
     const bin = ALL.filter(x => x.trashed);
-    fill(box, h('h2', {}, L('Bankinn', 'The bank')),
+    fill(box, h('h2', { class: 'mono' }, L('Bankinn', 'The bank')),
       f('all', L('Öll hljóð', 'All sounds')), ctx.current() ? f('w', L('Í þessu verki', 'In this work')) : null,
       f('openverse', L('Úr safninu', 'From the library')), f('own', L('Mín eigin', 'My own')), f('bbc', L('BBC-hlekkir', 'BBC links')),
-      h('h2', {}, L('Leyfin', 'The licences')),
+      h('h2', { class: 'mono' }, L('Leyfin', 'The licences')),
       h('p', { class: 'bs-hint' }, h('span', { class: 'bs-lic' }, 'CC0'), L(' má nota að vild. ', ' free to use. '), h('span', { class: 'bs-lic' }, 'CC BY'), L(' má nota, líka í sýningu, ef höfundar er getið (hljóðlistinn gerir það). ', ' may be used, in a show too, with a credit (the sound list does it). '), h('span', { class: 'bs-lic is-nc' }, 'NC · BBC'), L(' bara fyrir skissur og prufur.', ' sketches and demos only.')),
       bin.length ? h('details', { class: 'bs-bin' }, h('summary', { class: 'mono' }, L('Ruslafata ', 'Bin ') + bin.length),
         ...bin.map(it => h('div', { class: 'bs-row' }, h('span', {}, it.title),

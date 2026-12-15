@@ -4,33 +4,33 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261215d';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261215d';
-import { createEditor, LABEL } from './editor.js?v=20261215d';
-import * as realDrive from './drive.js?v=20261215d';
+import * as F from './fountain.js?v=20261215e';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261215e';
+import { createEditor, LABEL } from './editor.js?v=20261215e';
+import * as realDrive from './drive.js?v=20261215e';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261215d';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num } from './ui.js?v=20261215d';
-import { items, media } from './store.js?v=20261215d';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261215d';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261215d';
-import { renderTranslation } from './translation.js?v=20261215d';
-import { openTableRead } from './tableread.js?v=20261215d';
-import { gate, locked, lockAgain, codeForm } from './gate.js?v=20261215d';
-import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261215d';
-import { createBoard } from './board.js?v=20261215d';
-import { programmeDlg, packageDlg } from './pages.js?v=20261215d';
-import { runTour } from './tour.js?v=20261215d';
-import * as LX from './layout.js?v=20261215d';
-import { toFDX, fromFDX } from './fdx.js?v=20261215d';
-import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261215d';
-import { openLearn } from './learn.js?v=20261215d';
-import * as GC from './gcal.js?v=20261215d';
-import { actorLink } from './linkshare.js?v=20261215d';
-import { daySchedule } from './spaces.js?v=20261215d';
-import { makeDemo } from './demo.js?v=20261215d';
-import * as GD from './gdoc.js?v=20261215d';
+import { createSync } from './sync.js?v=20261215e';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num } from './ui.js?v=20261215e';
+import { items, media } from './store.js?v=20261215e';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261215e';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261215e';
+import { renderTranslation } from './translation.js?v=20261215e';
+import { openTableRead } from './tableread.js?v=20261215e';
+import { gate, locked, lockAgain, codeForm } from './gate.js?v=20261215e';
+import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261215e';
+import { createBoard } from './board.js?v=20261215e';
+import { programmeDlg, packageDlg } from './pages.js?v=20261215e';
+import { runTour } from './tour.js?v=20261215e';
+import * as LX from './layout.js?v=20261215e';
+import { toFDX, fromFDX } from './fdx.js?v=20261215e';
+import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261215e';
+import { openLearn } from './learn.js?v=20261215e';
+import * as GC from './gcal.js?v=20261215e';
+import { actorLink } from './linkshare.js?v=20261215e';
+import { daySchedule } from './spaces.js?v=20261215e';
+import { makeDemo } from './demo.js?v=20261215e';
+import * as GD from './gdoc.js?v=20261215e';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : num(Math.round(p * 10) / 10, p % 1 ? 1 : 0) + L(' bls', ' pp');
@@ -1053,7 +1053,7 @@ function driveState(st, err) {
   const last = SYNC && SYNC.book().last;
   const at = last ? new Date(last).toTimeString().slice(0, 5) : '';
   const T = {
-    off: ['', L('Tengja Google Drive: þá er allt líka geymt í Drive-inu þínu', 'Connect Google Drive: then everything is kept in your Drive too')],
+    off: [L('Drive', 'Drive'), L('Tengja Google Drive: þá er allt líka geymt í Drive-inu þínu', 'Connect Google Drive: then everything is kept in your Drive too')],
     auth: [pending ? L('Ekki í Drive enn', 'Not in Drive yet') : L('Tengja Drive', 'Connect Drive'),
       L('Tengingin við Drive rann út (Google lætur hana gilda í klukkutíma). Smelltu hér, eða hvar sem er á síðunni, og hún tengist aftur. Allt er vistað á þessari tölvu á meðan', 'The connection to Drive ran out (Google lets it last an hour). Click here, or anywhere on the page, and it connects again. Everything is saved on this computer meanwhile')
       + (pending ? L(', og það sem bíður fer í Drive um leið.', ', and what is waiting goes to Drive straight away.') : '.')],
@@ -1306,7 +1306,7 @@ function setRoom(r) {
   $('#bsRoomSide').hidden = r === 'handrit';
   $('#bsRoom').hidden = r === 'handrit';
   $('#bsRoomName').textContent = r === 'handrit' ? '' : ROOMS[r];
-  if (r !== 'handrit') ['#bsPaper', '#bsCards', '#bsCast', '#bsPlot', '#bsMap', '#bsTr'].forEach(x => { $(x).hidden = true; });
+  if (r !== 'handrit') ['#bsPaper', '#bsCards', '#bsCast', '#bsPlot', '#bsMap', '#bsTr', '#bsSB'].forEach(x => { $(x).hidden = true; });
   if (ASK) ASK.toggle(false);
   if (r === 'handrit') show(prefs.view || 'script');
   ROOMSX.show(r);

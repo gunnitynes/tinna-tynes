@@ -1290,3 +1290,15 @@ html[lang="en"] .bs-paper .cm-line.sl-dual::after { content: "side by side"; }
 button.bs-gate__back { background: none; border: 0; cursor: pointer; justify-self: center; }
 button.bs-gate__back:hover { color: var(--cream); }
 .bs-code__n:placeholder-shown { letter-spacing: normal; font-family: var(--sans) !important; }
+/* a link that looks like a button: the button's colour, not the browser's link blue */
+a.bs-btn { color: inherit; text-decoration: none; display: inline-block; }
+a.bs-btn:hover { border-color: var(--dim); }
+/* the rehearsal page stays inside a phone's width: a wide child scrolls on its own instead of pushing the page */
+.bs-reh, .bs-reh__cast { grid-template-columns: minmax(0, 1fr); }
+.bs-reh__who input { min-width: 0; width: 100%; box-sizing: border-box; }
+.bs-reh .bs-row { flex-wrap: wrap; }
+/* phone: the name column of the costume and props tables gives room to the scenes */
+@media (max-width: 600px) {
+  .bs-plot thead th { min-width: 120px; }
+  .bs-plot thead th:first-child, .bs-plot tbody th { min-width: 0; width: 96px; }
+}

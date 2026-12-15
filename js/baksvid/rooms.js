@@ -6,10 +6,10 @@
               links, notes and colours; each picture's colours are read and the board's own palette
               is drawn from all of them.
    Dagbók     the process diary, one page a day, per work (or for nothing in particular). */
-import { $, $$, h, fill, when, dialog, grow, today, dayName, dateLong, L, EN, LANG, help } from './ui.js?v=20261215d';
-import { items, media, uid } from './store.js?v=20261215d';
-import * as M from './media.js?v=20261215d';
-import { drawQuestion, transcribe, hasKey, pictureQuestions } from './ask.js?v=20261215d';
+import { $, $$, h, fill, when, dialog, grow, today, dayName, dateLong, L, EN, LANG, help } from './ui.js?v=20261215e';
+import { items, media, uid } from './store.js?v=20261215e';
+import * as M from './media.js?v=20261215e';
+import { drawQuestion, transcribe, hasKey, pictureQuestions } from './ask.js?v=20261215e';
 
 export const ROOMS = EN ? { handrit: 'Script', hugmyndir: 'Ideas', utlit: 'Looks', hljod: 'Sounds', dagbok: 'Diary', umsoknir: 'Submissions' } : { handrit: 'Handrit', hugmyndir: 'Hugmyndir', utlit: 'Útlit', hljod: 'Hljóð', dagbok: 'Dagbók', umsoknir: 'Umsóknir' };
 // what a board is about is kept in Icelandic (so it is the same on every computer) and shown in her language
@@ -21,7 +21,7 @@ const tagsOf = t => [...String(t || '').matchAll(TAG)].map(m => m[2].toLocaleLow
 /** ctx: { works(): [{id,title}], openWork(id), changed(), forget(id, mediaIds) } */
 export function createRooms(ctx) {
   let room = 'handrit', IT = [];
-  const S = { f: 'all', q: '', board: null, dwork: '', sf: 'all' };   // what each room is looking at
+  const S = { f: 'all', q: '', board: null, dwork: undefined, sf: 'all' };   // what each room is looking at
   const timers = new Map();
 
   const load = async () => { IT = await items.all(); };
@@ -139,7 +139,7 @@ export function createRooms(ctx) {
       pics, audio, t,
       it.audio && !(it.text || '').trim() && hasKey() ? h('button', { class: 'bs-link', type: 'button', onclick: async e => {
         e.target.textContent = L('Skrifa upp…', 'Writing out…');
-        try { const m = await import('./store.js?v=20261215d').then(s => s.media.get(it.audio)); it.text = await transcribe(m.blob); t.value = it.text; t.dispatchEvent(new Event('input')); put(it); }
+        try { const m = await import('./store.js?v=20261215e').then(s => s.media.get(it.audio)); it.text = await transcribe(m.blob); t.value = it.text; t.dispatchEvent(new Event('input')); put(it); }
         catch (err) { alert(err.message); } e.target.remove();
       } }, L('Skrifa upptökuna upp', 'Write out the recording')) : null,
       h('footer', {},
@@ -301,9 +301,13 @@ export function createRooms(ctx) {
   }
 
   /* ═════════ Dagbók ═════════ */
+  // the first time: the diary that has something in it (the general one, if it does)
+  function pickDiary() { if (S.dwork === undefined) { const all = live('diary').filter(d => (d.text || '').trim() || (d.media || []).length); S.dwork = all.length && !all.some(d => !d.work) ? all.sort((a, b) => b.day.localeCompare(a.day))[0].work || '' : ''; } }
   function renderDiary() {
     const box = $('#bsRoom');
+    pickDiary();
     const w = S.dwork || '';
+    const others = live('diary').filter(d => (d.work || '') !== w).length;
     const list = live('diary').filter(d => (d.work || '') === w).sort((a, b) => b.day.localeCompare(a.day) || b.created - a.created);
     const ask = EN ? ['What happened today?', 'What surprised you?', 'What do you need to remember for next time?', 'What didn’t work, and why?', 'Who said something that stayed with you?'] : ['Hvað gerðist í dag?', 'Hvað kom á óvart?', 'Hvað þarf að muna fyrir næst?', 'Hvað virkaði ekki, og af hverju?', 'Hver sagði eitthvað sem situr í þér?'];
     const page = d => {
@@ -328,7 +332,7 @@ export function createRooms(ctx) {
           const d = { id: uid(), kind: 'diary', work: w || null, day: today(), text: '', media: [], created: Date.now() };
           await put(d); renderDiary(); requestAnimationFrame(() => $('.bs-day__t') && $('.bs-day__t').focus());
         } }, hasToday ? L('Í dag ↓', 'Today ↓') : L('+ Færsla í dag', '+ Entry for today'))),
-      list.length ? h('div', { class: 'bs-days' }, ...list.map(page)) : h('p', { class: 'bs-empty' }, L('Engar færslur enn.', 'No entries yet.'))));
+      list.length ? h('div', { class: 'bs-days' }, ...list.map(page)) : h('p', { class: 'bs-empty' }, others ? L('Engar færslur í þessari dagbók enn. Hinar dagbækurnar eru í listanum til vinstri.', 'No entries in this diary yet. The other diaries are in the list on the left.') : L('Engar færslur enn.', 'No entries yet.'))));
   }
 
   /* ═════════ the side, per room ═════════ */
@@ -361,6 +365,7 @@ export function createRooms(ctx) {
     if (room === 'umsoknir') fill(box, ...subSide());
     if (room === 'dagbok') {
       const days = live('diary');
+      pickDiary();
       const row = (w, label) => h('button', { class: 'bs-filter' + ((S.dwork || '') === w ? ' is-on' : ''), type: 'button', onclick: () => { S.dwork = w; renderRoom(); } }, h('span', {}, label), h('small', { class: 'mono' }, String(days.filter(d => (d.work || '') === w).length)));
       fill(box, h('h2', { class: 'mono' }, L('Dagbækur', 'Diaries')), h('div', { class: 'bs-filters' }, row('', L('Almennt', 'General')), ...ctx.works().map(w => row(w.id, w.title || L('Án titils', 'Untitled')))),
         postsBlock(),

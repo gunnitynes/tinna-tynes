@@ -7,10 +7,10 @@
      Tónlist   (music)    plays through, fades out on the next press
    Everything that plays shows in "Í gangi" with its own fader, so she can ride it while they act.
    Kept on the script: sc.board = { pads:[{id, sound, kind, vol, fade, loop}], master, fade } */
-import * as F from './fountain.js?v=20261215d';
-import { h, fill, L, help } from './ui.js?v=20261215d';
-import { items, media, uid } from './store.js?v=20261215d';
-import { pickSound, bank } from './sounds.js?v=20261215d';
+import * as F from './fountain.js?v=20261215e';
+import { h, fill, L, help } from './ui.js?v=20261215e';
+import { items, media, uid } from './store.js?v=20261215e';
+import { pickSound, bank } from './sounds.js?v=20261215e';
 
 const KINDS = [
   ['fx', () => L('Brellur', 'Effects'), () => L('Eitt skot: spilast frá byrjun í hvert sinn', 'One shot: plays from the start each time'), { loop: false, fade: 0, vol: .9 }],
@@ -188,9 +188,9 @@ export function createBoard(ctx) {
         h('div', {}, h('h2', { class: 'bs-h-help' }, L('Hljóðborð', 'Soundboard'), help(L('Fyrir æfingar: merkin úr handritinu eitt af öðru, og brellur, stemningar og tónlist þegar þú vilt.', 'For rehearsals: the script’s cues one by one, and effects, moods and music whenever you want.')))),
         lightBox,
         h('span', { class: 'bs-row' },
-          h('label', { class: 'bs-fx__chk', title: L('Heildarstyrkur', 'Master volume') }, h('span', {}, L('Allt', 'All')), h('input', { type: 'range', min: 0, max: 1, step: .01, value: b.master ?? 1, oninput: e => { b.master = +e.target.value; E.setMaster(b.master); }, onchange: () => ctx.touch() })),
-          h('label', { class: 'bs-fx__chk', title: L('Sekúndur sem „Dofna út“ tekur', 'Seconds “Fade out” takes') }, h('input', { type: 'number', min: 0, max: 20, step: .5, value: b.fade ?? 2, onchange: e => { b.fade = +e.target.value; ctx.touch(); } }), h('span', {}, 's')),
+          h('label', { class: 'bs-fx__chk', title: L('Heildarstyrkur', 'Master volume') }, h('span', {}, L('Styrkur', 'Volume')), h('input', { type: 'range', min: 0, max: 1, step: .01, value: b.master ?? 1, 'aria-label': L('Heildarstyrkur', 'Master volume'), oninput: e => { b.master = +e.target.value; E.setMaster(b.master); }, onchange: () => ctx.touch() })),
           h('button', { class: 'bs-btn', type: 'button', title: 'Esc', onclick: () => E.stopAll(b.fade ?? 2) }, L('Dofna allt út', 'Fade all out')),
+          h('label', { class: 'bs-fx__chk', title: L('Sekúndur sem „Dofna allt út“ tekur', 'Seconds “Fade all out” takes') }, h('span', {}, L('á', 'over')), h('input', { type: 'number', min: 0, max: 20, step: .5, value: b.fade ?? 2, 'aria-label': L('Sekúndur', 'Seconds'), onchange: e => { b.fade = +e.target.value; ctx.touch(); } }), h('span', {}, 's')),
           h('button', { class: 'bs-btn', type: 'button', title: L('Strax (⇧Esc)', 'At once (⇧Esc)'), onclick: () => E.stopAll(.05) }, L('Þögn strax', 'Silence now')))),
       h('div', { class: 'bs-sb__cols' },
         h('section', { class: 'bs-sb__left' },
