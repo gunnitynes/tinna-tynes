@@ -2,8 +2,10 @@
    a short known text encrypted with it (PBKDF2-SHA256 600 000 → AES-256-GCM): the right password
    opens it, nothing is sent anywhere. Her work itself is never on the site: it lives in her browser
    and her Drive, so this door is about who can open the room on a computer, not about a server.
-   Once open it stays open for this tab, or on this computer if she ticks "remember". */
-import { h, L } from './ui.js?v=20261215b';
+   Once open it stays open for this tab, or on this computer if she ticks "remember".
+   A forgotten password, or a new one: a 6-digit code from Gunnar's phone (door.js, service/). */
+import { h, L } from './ui.js?v=20261215c';
+import * as DOOR from './door.js?v=20261215c';
 
 const CHECK = 'baksvid:ok';
 const b64u8 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -11,9 +13,12 @@ const b64u8 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 async function lockNow() {
   try {
     const r = await fetch('lock.json', { cache: 'no-store' });
-    if (r.status === 404) { localStorage.removeItem('bs.lock'); return null; }
+    if (r.status === 404) { localStorage.removeItem('bs.lock'); return DOOR.pending(null); }
     if (!r.ok) throw new Error(r.status);
     const j = await r.json();
+    // a new password made a moment ago: the site takes about a minute to show it
+    const nx = DOOR.pending(j && j.data ? j : null);
+    if (nx) return nx;
     if (j && j.data) { localStorage.setItem('bs.lock', JSON.stringify(j)); return j; }
     localStorage.removeItem('bs.lock'); return null;
   } catch {
@@ -31,6 +36,43 @@ export async function opens(pw, lock) {
 }
 let LOCK = null;
 export const locked = () => !!LOCK;
+
+/** the form for a new password with a code from Gunnar. onDone(lock) once it is saved. */
+export function codeForm({ onDone, cancel = null, fresh = false } = {}) {
+  if (!DOOR.ready()) return h('div', { class: 'bs-code' },
+    h('p', {}, L('Kóðaþjónustan er ekki komin upp enn, svo það er ekki hægt að skipta um lykilorð héðan. Láttu Gunnar vita.', 'The code service is not set up yet, so the password can’t be changed from here. Let Gunnar know.')),
+    cancel ? h('button', { class: 'bs-btn', type: 'button', onclick: cancel }, L('Til baka', 'Back')) : null);
+  const a = h('input', { type: 'password', autocomplete: 'new-password', 'aria-label': L('Nýtt lykilorð', 'New password'), placeholder: L('Nýtt lykilorð', 'New password') });
+  const b = h('input', { type: 'password', autocomplete: 'new-password', 'aria-label': L('Nýja lykilorðið aftur', 'The new password again'), placeholder: L('Aftur, til öryggis', 'Again, to be sure') });
+  const code = h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 7, 'aria-label': L('Kóði frá Gunnari', 'Code from Gunnar'), placeholder: L('Kóði (6 tölur)', 'Code (6 digits)'), class: 'bs-code__n' });
+  const see = h('input', { type: 'checkbox', onchange: () => { a.type = b.type = see.checked ? 'text' : 'password'; } });
+  const keep = h('input', { type: 'checkbox', checked: true });
+  const err = h('p', { class: 'bs-gate__err', 'aria-live': 'polite' });
+  const btn = h('button', { class: 'bs-btn bs-btn--accent', type: 'submit' }, L('Vista nýja lykilorðið', 'Save the new password'));
+  return h('form', { class: 'bs-code', onsubmit: async e => {
+    e.preventDefault(); err.textContent = '';
+    const c = code.value.replace(/\D/g, '');
+    if (a.value.length < 6) return (err.textContent = L('Lykilorðið þarf að vera að minnsta kosti 6 stafir.', 'The password needs at least 6 characters.'));
+    if (a.value !== b.value) return (err.textContent = L('Lykilorðin eru ekki eins. Hakaðu við „Sýna“ til að sjá hvað þú skrifaðir.', 'The passwords are not the same. Tick “Show” to see what you typed.'));
+    if (c.length !== 6) return (err.textContent = L('Kóðinn er 6 tölur, frá Gunnari.', 'The code is 6 digits, from Gunnar.'));
+    btn.disabled = true; btn.textContent = L('Vista …', 'Saving …');
+    try {
+      const lock = await DOOR.makeLock(a.value);
+      await DOOR.sendLock(c, lock);
+      sessionStorage.setItem('bs.open', lock.salt);
+      if (keep.checked) localStorage.setItem('bs.open', lock.salt); else localStorage.removeItem('bs.open');
+      LOCK = lock; localStorage.setItem('bs.lock', JSON.stringify(lock));
+      onDone && onDone(lock);
+    } catch (x) { err.textContent = (x && x.message) || L('Tókst ekki.', 'Did not work.'); btn.disabled = false; btn.textContent = L('Vista nýja lykilorðið', 'Save the new password'); }
+  } },
+    h('p', { class: 'bs-code__how' }, fresh ? L('Skrifaðu lykilorðið tvisvar. Biddu svo Gunnar um kóða: hann fær 6 tölur í símann sinn sem gilda í um mínútu.', 'Type the password twice. Then ask Gunnar for a code: his phone shows 6 digits that last about a minute.') : L('Skrifaðu nýja lykilorðið tvisvar. Biddu svo Gunnar um kóða: hann fær 6 tölur í símann sinn sem gilda í um mínútu.', 'Type the new password twice. Then ask Gunnar for a code: his phone shows 6 digits that last about a minute.')),
+    a, b,
+    h('label', { class: 'bs-gate__keep' }, see, h('span', {}, L('Sýna lykilorðin', 'Show the passwords'))),
+    code,
+    h('label', { class: 'bs-gate__keep' }, keep, h('span', {}, L('Muna á þessari tölvu', 'Remember on this computer'))),
+    btn, err,
+    cancel ? h('button', { class: 'bs-gate__back', type: 'button', onclick: cancel }, L('← Til baka', '← Back')) : null);
+}
 /** forget "remember on this computer" and close the door */
 export function lockAgain() { localStorage.removeItem('bs.open'); sessionStorage.removeItem('bs.open'); location.reload(); }
 
@@ -42,6 +84,8 @@ export async function gate() {
   document.body.classList.add('is-gated');
   return new Promise(done => {
     const pw = h('input', { type: 'password', autocomplete: 'current-password', 'aria-label': L('Lykilorð', 'Password'), placeholder: L('Lykilorð', 'Password') });
+    const see = h('input', { type: 'checkbox', onchange: () => { pw.type = see.checked ? 'text' : 'password'; } });
+    const open = () => { wrap.remove(); document.body.classList.remove('is-gated'); done(); };
     const keep = h('input', { type: 'checkbox' });
     const err = h('p', { class: 'bs-gate__err', 'aria-live': 'polite' });
     const btn = h('button', { class: 'bs-btn bs-btn--accent', type: 'submit' }, L('Opna', 'Open'));
@@ -51,17 +95,24 @@ export async function gate() {
       btn.disabled = true; btn.textContent = '…'; err.textContent = '';
       const ok = await opens(pw.value, LOCK);
       btn.disabled = false; btn.textContent = L('Opna', 'Open');
-      if (!ok) { err.textContent = L('Rangt lykilorð.', 'Wrong password.'); pw.select(); return; }
+      if (!ok) { err.textContent = L('Rangt lykilorð. Hakaðu við „Sýna“ til að sjá hvað þú skrifaðir.', 'Wrong password. Tick “Show” to see what you typed.'); pw.select(); return; }
       sessionStorage.setItem('bs.open', LOCK.salt);
       if (keep.checked) localStorage.setItem('bs.open', LOCK.salt);
-      wrap.remove(); document.body.classList.remove('is-gated'); done();
+      open();
     } },
       h('p', { class: 'bs-gate__mark' }, 'Baksviðs'),
       pw,
+      h('label', { class: 'bs-gate__keep' }, see, h('span', {}, L('Sýna', 'Show'))),
       h('label', { class: 'bs-gate__keep' }, keep, h('span', {}, L('Muna á þessari tölvu', 'Remember on this computer'))),
       btn, err,
+      h('button', { class: 'bs-gate__forgot', type: 'button', onclick: () => {
+        const back = () => { box.replaceChildren(form); pw.focus(); };
+        box.replaceChildren(h('div', { class: 'bs-gate__box' }, h('p', { class: 'bs-gate__mark' }, 'Baksviðs'), h('h2', { class: 'bs-code__t' }, L('Nýtt lykilorð', 'A new password')), codeForm({ onDone: open, cancel: back })));
+        box.querySelector('input').focus();
+      } }, L('Gleymt lykilorð? Nýtt með kóða frá Gunnari', 'Forgot the password? A new one with a code from Gunnar')),
       h('a', { class: 'bs-gate__back', href: '../' }, L('← Á vefinn', '← To the website')));
-    const wrap = h('div', { class: 'bs-gate', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Baksviðs' }, form);
+    const box = h('div', { class: 'bs-gate__outer' }, form);
+    const wrap = h('div', { class: 'bs-gate', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Baksviðs' }, box);
     document.body.append(wrap);
     pw.focus();
   });

@@ -8,13 +8,13 @@
    And the pages for others: an actor's sides, the cue sheet, the props list.
    Everything is read from the script itself; only what she adds (a costume, a note, a drawing) is kept,
    on the script (sc.plot, sc.props, sc.plans). */
-import * as F from './fountain.js?v=20261215b';
-import * as LX from './layout.js?v=20261215b';
-import { h, fill, L, EN, LANG, LOC, dateLong, help } from './ui.js?v=20261215b';
-import { pickSound, bank, srcOf } from './sounds.js?v=20261215b';
-import { renderSpaces, renderRehearsals } from './spaces.js?v=20261215b';
-import { SYMS, symName, symbolSVG, autoPlan, fromGemini, sceneLines } from './stageplan.js?v=20261215b';
-import { stagePlan, hasKey } from './ask.js?v=20261215b';
+import * as F from './fountain.js?v=20261215c';
+import * as LX from './layout.js?v=20261215c';
+import { h, fill, L, EN, LANG, LOC, dateLong, help } from './ui.js?v=20261215c';
+import { pickSound, bank, srcOf } from './sounds.js?v=20261215c';
+import { renderSpaces, renderRehearsals } from './spaces.js?v=20261215c';
+import { SYMS, symName, symbolSVG, autoPlan, fromGemini, sceneLines } from './stageplan.js?v=20261215c';
+import { stagePlan, hasKey } from './ask.js?v=20261215c';
 
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const nameRe = nm => new RegExp('(^|[^\\p{L}])' + reEsc(nm) + '([^\\p{L}]|$)', 'iu');

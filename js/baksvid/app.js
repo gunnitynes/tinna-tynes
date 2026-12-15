@@ -4,33 +4,33 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261215b';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261215b';
-import { createEditor, LABEL } from './editor.js?v=20261215b';
-import * as realDrive from './drive.js?v=20261215b';
+import * as F from './fountain.js?v=20261215c';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261215c';
+import { createEditor, LABEL } from './editor.js?v=20261215c';
+import * as realDrive from './drive.js?v=20261215c';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261215b';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num } from './ui.js?v=20261215b';
-import { items, media } from './store.js?v=20261215b';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261215b';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261215b';
-import { renderTranslation } from './translation.js?v=20261215b';
-import { openTableRead } from './tableread.js?v=20261215b';
-import { gate, locked, lockAgain } from './gate.js?v=20261215b';
-import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261215b';
-import { createBoard } from './board.js?v=20261215b';
-import { programmeDlg, packageDlg } from './pages.js?v=20261215b';
-import { runTour } from './tour.js?v=20261215b';
-import * as LX from './layout.js?v=20261215b';
-import { toFDX, fromFDX } from './fdx.js?v=20261215b';
-import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261215b';
-import { openLearn } from './learn.js?v=20261215b';
-import * as GC from './gcal.js?v=20261215b';
-import { actorLink } from './linkshare.js?v=20261215b';
-import { daySchedule } from './spaces.js?v=20261215b';
-import { makeDemo } from './demo.js?v=20261215b';
-import * as GD from './gdoc.js?v=20261215b';
+import { createSync } from './sync.js?v=20261215c';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num } from './ui.js?v=20261215c';
+import { items, media } from './store.js?v=20261215c';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261215c';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261215c';
+import { renderTranslation } from './translation.js?v=20261215c';
+import { openTableRead } from './tableread.js?v=20261215c';
+import { gate, locked, lockAgain, codeForm } from './gate.js?v=20261215c';
+import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261215c';
+import { createBoard } from './board.js?v=20261215c';
+import { programmeDlg, packageDlg } from './pages.js?v=20261215c';
+import { runTour } from './tour.js?v=20261215c';
+import * as LX from './layout.js?v=20261215c';
+import { toFDX, fromFDX } from './fdx.js?v=20261215c';
+import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261215c';
+import { openLearn } from './learn.js?v=20261215c';
+import * as GC from './gcal.js?v=20261215c';
+import { actorLink } from './linkshare.js?v=20261215c';
+import { daySchedule } from './spaces.js?v=20261215c';
+import { makeDemo } from './demo.js?v=20261215c';
+import * as GD from './gdoc.js?v=20261215c';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : num(Math.round(p * 10) / 10, p % 1 ? 1 : 0) + L(' bls', ' pp');
@@ -939,6 +939,18 @@ function actorLinkDlg(first) {
   ], [copy, share, look].filter(Boolean));
   make();
 }
+/* a new password for the door, with a code from Gunnar (gate.js codeForm, door.js) */
+function passwordDlg() {
+  const had = locked();
+  const d = dialog(had ? L('Skipta um lykilorð', 'Change the password') : L('Setja lykilorð', 'Set a password'), [
+    h('p', { class: 'bs-row' }, had ? L('Nýja lykilorðið gildir á öllum tækjum; það gamla hættir að virka.', 'The new password works on every device; the old one stops working.') : L('Þá spyr Baksviðs um lykilorð áður en nokkuð sést.', 'Then Baksviðs asks for a password before anything shows.'),
+      help(L('Gunnar fær 6 stafa kóða í símann sinn. Kóðinn sannar að þetta sért þú, svo enginn annar getur skipt um lykilorðið.', 'Gunnar gets a 6-digit code on his phone. The code proves it is you, so nobody else can change the password.'),
+        L('Lykilorðið sjálft fer hvergi: tölvan þín býr til lásinn og bara hann er sendur. Verkin þín eru aldrei á vefnum, bara í vafranum og Drive.', 'The password itself goes nowhere: your computer makes the lock and only that is sent. Your works are never on the website, only in the browser and Drive.'),
+        L('Tölvur sem mundu gamla lykilorðið biðja um það nýja næst þegar Baksviðs opnast.', 'Computers that remembered the old password ask for the new one next time Baksviðs opens.'))),
+    codeForm({ fresh: !had, onDone: () => { d.close(); status(L('Nýja lykilorðið er vistað. Það gildir á öllum tækjum eftir um mínútu.', 'The new password is saved. It works on every device in about a minute.'), 'is-ok'); } }),
+  ], [], 'bs-dlg--narrow');
+  d.querySelector('input')?.focus();
+}
 function moreMenu(btn) {
   const close = () => { m.remove(); removeEventListener('pointerdown', out, true); };
   const out = e => { if (!m.contains(e.target) && e.target !== btn) close(); };
@@ -993,6 +1005,7 @@ function moreMenu(btn) {
     item(L('Flýtilyklar og hjálp', 'Shortcuts and help'), helpDlg, '?'),
     item(L('Yfirferð um Baksviðs', 'A walk through Baksviðs'), () => tour(), L('stutta kynningin aftur', 'the short tour again')),
     item(L('Henda þessu verki', 'Throw this work away'), () => trashWork(SC.id)),
+    item(locked() ? L('Skipta um lykilorð…', 'Change the password…') : L('Setja lykilorð…', 'Set a password…'), passwordDlg, L('með kóða frá Gunnari', 'with a code from Gunnar')),
     locked() ? item(L('Læsa Baksviðs', 'Lock Baksviðs'), async () => { await save(); lockAgain(); }, L('lykilorðið næst þegar opnað er', 'the password next time it opens')) : null);
   const r = btn.getBoundingClientRect();
   m.style.top = r.bottom + 6 + 'px'; m.style.right = Math.max(8, innerWidth - r.right) + 'px';

@@ -1274,3 +1274,19 @@ html[lang="en"] .bs-paper .cm-line.sl-dual::after { content: "side by side"; }
 .bs button:focus-visible, .bs a:focus-visible, .bs summary:focus-visible, .bs select:focus-visible, .bs [tabindex]:focus-visible,
 .bs input[type=checkbox]:focus-visible, .bs input[type=radio]:focus-visible, .bs-dlg button:focus-visible, .bs-dlg a:focus-visible, .bs-dlg select:focus-visible, .bs-dlg summary:focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 2px; }
 .bs-row input:focus-visible, .bs-f input:focus-visible, .bs-f textarea:focus-visible, .bs-sel:focus-visible, .bs-search:focus-visible, .bs-urlbox:focus-visible, .bs-cellin:focus-visible { border-color: var(--cream); }
+/* the door: show the password, and a new one with a code from Gunnar */
+.bs-gate input[type=text] { background: var(--ink-2); border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px; color: var(--cream); font: 16px var(--sans); text-align: center; outline: none; }
+.bs-gate input[type=text]:focus { border-color: var(--accent); }
+.bs-gate__forgot { background: none; border: 0; color: var(--dim); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; margin-top: 6px; }
+.bs-gate__forgot:hover { color: var(--cream); }
+.bs-code { display: grid; gap: 12px; }
+.bs-code__t { margin: 0; font: 400 18px var(--sans); color: var(--cream); }
+.bs-code__how { margin: 0; color: var(--dim); font-size: 13.5px; line-height: 1.5; }
+.bs-code__n { letter-spacing: .3em; font-family: var(--mono) !important; }
+.bs-dlg .bs-code input[type=password], .bs-dlg .bs-code input[type=text] { background: var(--ink); border: 1px solid var(--rule); border-radius: 8px; padding: 9px 11px; color: var(--cream); font: 15px var(--sans); }
+.bs-dlg .bs-code .bs-gate__keep { justify-content: flex-start; color: var(--dim); font-size: 13px; display: flex; gap: 8px; align-items: center; }
+.bs-dlg .bs-code .bs-btn { justify-self: start; }
+.bs-dlg .bs-code .bs-gate__err { color: var(--accent); margin: 0; min-height: 1.2em; font-size: 13px; }
+button.bs-gate__back { background: none; border: 0; cursor: pointer; justify-self: center; }
+button.bs-gate__back:hover { color: var(--cream); }
+.bs-code__n:placeholder-shown { letter-spacing: normal; font-family: var(--sans) !important; }

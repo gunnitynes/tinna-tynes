@@ -1,0 +1,17 @@
+{
+  // The code service for Baksviðs' password (a free Cloudflare Worker). Set up with:  node setup.mjs
+  "name": "tinna-baksvid",
+  "main": "worker.js",
+  "compatibility_date": "2026-05-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": { "bindings": [{ "name": "DOOR", "class_name": "Door" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Door"] }],
+  "vars": {
+    "REPO": "gunnitynes/tinna-tynes",
+    "BRANCH": "main",
+    "ORIGINS": "https://tinnatynes.com https://www.tinnatynes.com https://gunnitynes.github.io http://localhost:8797",
+    "EPOCH": "1"   // change this number and deploy to lift every "wait and try again" pause
+  }
+  // secrets, set by setup.mjs: GITHUB_TOKEN, TOTP_SECRET
+}

@@ -1,3 +1,4 @@
 .claude/
 .DS_Store
 tools/google-sync/node_modules/
+service/node_modules/
