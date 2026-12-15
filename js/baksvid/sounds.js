@@ -10,10 +10,10 @@
    A kept sound is an item { kind:'sound', title, media:[id] (none for a BBC link), src:'openverse'|'own'|'bbc',
    by, license, licenseUrl, page, credit, tags, note, work, secs, nc } — it syncs to Drive like the rest.
    The cue player below plays them for the table read: a sound on {HLJÓÐ 2: …}, a tint on {LJÓS 4: …}. */
-import { h, fill, L, EN, LANG, dialog, grow, help, when } from './ui.js?v=20261215a';
-import { items, media, uid } from './store.js?v=20261215a';
-import * as M from './media.js?v=20261215a';
-import { hasKey, soundWords } from './ask.js?v=20261215a';
+import { h, fill, L, EN, LANG, dialog, grow, help, when } from './ui.js?v=20261215b';
+import { items, media, uid } from './store.js?v=20261215b';
+import * as M from './media.js?v=20261215b';
+import { hasKey, soundWords } from './ask.js?v=20261215b';
 
 /* shelves to start from: Icelandic names, English searches (the libraries are in English) */
 export const SHELVES = [
@@ -173,9 +173,9 @@ export function createSoundRoom(ctx) {
         h('p', { class: 'mono bs-ideas__head' }, (S.words && S.words !== S.q ? L(`Leitað að „${S.words}“ · `, `Searched for “${S.words}” · `) : '') + L(`${S.res.count >= 240 ? '240+' : S.res.count} hljóð`, `${S.res.count >= 240 ? '240+' : S.res.count} sounds`)),
         S.res.results.length ? h('ol', { class: 'bs-snd__list' }, ...S.res.results.map(resultRow)) : h('p', { class: 'bs-empty' }, L('Ekkert fannst. Prófaðu færri eða önnur orð (á ensku finnst mest).', 'Nothing found. Try fewer or other words.')),
         S.res.pages > 1 ? h('div', { class: 'bs-row' },
-          S.page > 1 ? h('button', { class: 'bs-btn', type: 'button', onclick: () => run(S.q, S.page - 1) }, '←') : null,
+          S.page > 1 ? h('button', { class: 'bs-btn', type: 'button', 'aria-label': L('Fyrri síða', 'Previous page'), onclick: () => run(S.q, S.page - 1) }, '←') : null,
           h('span', { class: 'mono' }, S.page + ' / ' + Math.min(12, S.res.pages)),
-          S.page < Math.min(12, S.res.pages) ? h('button', { class: 'bs-btn', type: 'button', onclick: () => run(S.q, S.page + 1) }, '→') : null) : null) : null,
+          S.page < Math.min(12, S.res.pages) ? h('button', { class: 'bs-btn', type: 'button', 'aria-label': L('Næsta síða', 'Next page'), onclick: () => run(S.q, S.page + 1) }, '→') : null) : null) : null,
       h('section', { class: 'bs-snd__bank' },
         h('header', { class: 'bs-row' }, h('h2', {}, L('Bankinn þinn', 'Your bank'), h('small', { class: 'mono' }, ' ' + live().length)),
           h('span', { class: 'bs-row' }, h('button', { class: 'bs-btn', type: 'button', onclick: () => file.click() }, L('Hlaða upp hljóði', 'Upload a sound')), mic,

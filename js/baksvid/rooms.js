@@ -6,10 +6,10 @@
               links, notes and colours; each picture's colours are read and the board's own palette
               is drawn from all of them.
    Dagbók     the process diary, one page a day, per work (or for nothing in particular). */
-import { $, $$, h, fill, when, dialog, grow, today, dayName, dateLong, L, EN, LANG, help } from './ui.js?v=20261215a';
-import { items, media, uid } from './store.js?v=20261215a';
-import * as M from './media.js?v=20261215a';
-import { drawQuestion, transcribe, hasKey, pictureQuestions } from './ask.js?v=20261215a';
+import { $, $$, h, fill, when, dialog, grow, today, dayName, dateLong, L, EN, LANG, help } from './ui.js?v=20261215b';
+import { items, media, uid } from './store.js?v=20261215b';
+import * as M from './media.js?v=20261215b';
+import { drawQuestion, transcribe, hasKey, pictureQuestions } from './ask.js?v=20261215b';
 
 export const ROOMS = EN ? { handrit: 'Script', hugmyndir: 'Ideas', utlit: 'Looks', hljod: 'Sounds', dagbok: 'Diary', umsoknir: 'Submissions' } : { handrit: 'Handrit', hugmyndir: 'Hugmyndir', utlit: 'Útlit', hljod: 'Hljóð', dagbok: 'Dagbók', umsoknir: 'Umsóknir' };
 // what a board is about is kept in Icelandic (so it is the same on every computer) and shown in her language
@@ -92,7 +92,7 @@ export function createRooms(ctx) {
     const showPend = async () => fill(strip, ...(await Promise.all(pend.media.map(async m => h('span', { class: 'bs-pend' }, await thumb(m.id),
       h('button', { type: 'button', class: 'bs-pend__x', 'aria-label': L('Taka út', 'Take out'), onclick: () => { pend.media = pend.media.filter(x => x !== m); showPend(); } }, '✕'))))),
       pend.audio ? h('span', { class: 'bs-pend bs-pend--audio' }, h('audio', { controls: true, src: URL.createObjectURL(pend.audio.blob) }),
-        h('button', { type: 'button', class: 'bs-pend__x', onclick: () => { pend.audio = null; showPend(); } }, '✕')) : null);
+        h('button', { type: 'button', class: 'bs-pend__x', 'aria-label': L('Taka upptökuna út', 'Take the recording out'), onclick: () => { pend.audio = null; showPend(); } }, '✕')) : null);
     const mic = h('button', { class: 'bs-tool', type: 'button', title: L('Taka upp rödd', 'Record your voice'), hidden: !M.canRecord(), onclick: async () => {
       if (pend.rec) {
         const r = await pend.rec.stop(); clearInterval(pend.timer); pend.rec = null;
@@ -139,7 +139,7 @@ export function createRooms(ctx) {
       pics, audio, t,
       it.audio && !(it.text || '').trim() && hasKey() ? h('button', { class: 'bs-link', type: 'button', onclick: async e => {
         e.target.textContent = L('Skrifa upp…', 'Writing out…');
-        try { const m = await import('./store.js?v=20261215a').then(s => s.media.get(it.audio)); it.text = await transcribe(m.blob); t.value = it.text; t.dispatchEvent(new Event('input')); put(it); }
+        try { const m = await import('./store.js?v=20261215b').then(s => s.media.get(it.audio)); it.text = await transcribe(m.blob); t.value = it.text; t.dispatchEvent(new Event('input')); put(it); }
         catch (err) { alert(err.message); } e.target.remove();
       } }, L('Skrifa upptökuna upp', 'Write out the recording')) : null,
       h('footer', {},
@@ -261,7 +261,10 @@ export function createRooms(ctx) {
           h('select', { class: 'bs-sel', onchange: e => { b.about = e.target.value; put(b); } }, ...KINDS.map(k => h('option', { value: k, selected: k === b.about }, KL(k)))),
           workSelect(b.work, v => { b.work = v; put(b); }),
           h('input', { class: 'bs-sel bs-sel--text', placeholder: L('fyrir … (t.d. Anna, 2. þáttur)', 'for … (e.g. Anna, Act 2)'), value: b.for || '', oninput: e => { b.for = e.target.value; later(b); } }))),
-      pal.length ? h('div', { class: 'bs-palette', title: L('Litir borðsins, lesnir úr myndunum. Smelltu til að afrita.', 'The board’s colours, read from the pictures. Click to copy.') }, ...pal.map(c => h('button', { type: 'button', style: `background:${c}`, title: c, onclick: e => { navigator.clipboard && navigator.clipboard.writeText(c); e.currentTarget.classList.add('is-copied'); } }, h('span', { class: 'mono' }, c)))) : null,
+      pal.length ? h('div', { class: 'bs-palette' },
+        h('span', { class: 'bs-palette__lab' }, L('Litir borðsins', 'The board’s colours'), help(L('Litirnir sem eru mest áberandi í myndunum á borðinu, lesnir sjálfkrafa. Þeir breytast þegar þú bætir við eða tekur myndir.', 'The colours that stand out most in the pictures on the board, read automatically. They change when you add or take away pictures.'), L('Smelltu á lit til að afrita litakóðann, t.d. til að senda hönnuði eða nota í leikskránni.', 'Click a colour to copy its code, e.g. to send to a designer or use in the programme.'))),
+        ...pal.map(c => h('button', { class: 'bs-palette__c', type: 'button', 'aria-label': L('Afrita litakóðann ', 'Copy the colour code ') + c, onclick: e => { navigator.clipboard && navigator.clipboard.writeText(c); const b = e.currentTarget; b.classList.add('is-copied'); setTimeout(() => b.classList.remove('is-copied'), 1600); } },
+          h('i', { style: `background:${c}` }), h('span', { class: 'mono' }, c)))) : null,
       h('div', { class: 'bs-boardtools' },
         h('button', { class: 'bs-tool', type: 'button', onclick: () => picker(fromImages) }, icon('photo'), h('span', {}, L('Myndir', 'Pictures'))),
         h('button', { class: 'bs-tool', type: 'button', onclick: () => { const n = { id: uid(), note: '', size: 1 }; b.cards.push(n); put(b); openCard(b, n); } }, icon('note'), h('span', {}, L('Texti', 'Text'))),

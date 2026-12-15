@@ -131,5 +131,19 @@ export async function push({ api, list, getCal, setCal, name = 'Baksviðs' }) {
   return { cal, made, changed, removed, invited };
 }
 
+/** the guests' answers: Map eventId → [{ email, name, answer: 'accepted'|'declined'|'tentative'|'needsAction' }] (only events with guests) */
+export async function answers({ api, cal }) {
+  const out = new Map(); if (!cal) return out;
+  let page = '';
+  do {
+    const r = await api.gapi(`${API}/calendars/${encodeURIComponent(cal)}/events?maxResults=2500&fields=${encodeURIComponent('nextPageToken,items(id,attendees(email,displayName,responseStatus))')}${page ? '&pageToken=' + page : ''}`);
+    if (!r.ok) return out;
+    const x = await r.json();
+    for (const e of x.items || []) if (e.attendees && e.attendees.length) out.set(e.id, e.attendees.map(a => ({ email: (a.email || '').toLowerCase(), name: a.displayName || '', answer: a.responseStatus || 'needsAction' })));
+    page = x.nextPageToken || '';
+  } while (page);
+  return out;
+}
+
 /** Google Calendar, to open in a new tab */
 export const CAL_URL = 'https://calendar.google.com/calendar/r';

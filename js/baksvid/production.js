@@ -8,13 +8,13 @@
    And the pages for others: an actor's sides, the cue sheet, the props list.
    Everything is read from the script itself; only what she adds (a costume, a note, a drawing) is kept,
    on the script (sc.plot, sc.props, sc.plans). */
-import * as F from './fountain.js?v=20261215a';
-import * as LX from './layout.js?v=20261215a';
-import { h, fill, L, EN, LANG, LOC, dateLong, help } from './ui.js?v=20261215a';
-import { pickSound, bank, srcOf } from './sounds.js?v=20261215a';
-import { renderSpaces, renderRehearsals } from './spaces.js?v=20261215a';
-import { SYMS, symName, symbolSVG, autoPlan, fromGemini, sceneLines } from './stageplan.js?v=20261215a';
-import { stagePlan, hasKey } from './ask.js?v=20261215a';
+import * as F from './fountain.js?v=20261215b';
+import * as LX from './layout.js?v=20261215b';
+import { h, fill, L, EN, LANG, LOC, dateLong, help } from './ui.js?v=20261215b';
+import { pickSound, bank, srcOf } from './sounds.js?v=20261215b';
+import { renderSpaces, renderRehearsals } from './spaces.js?v=20261215b';
+import { SYMS, symName, symbolSVG, autoPlan, fromGemini, sceneLines } from './stageplan.js?v=20261215b';
+import { stagePlan, hasKey } from './ask.js?v=20261215b';
 
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const nameRe = nm => new RegExp('(^|[^\\p{L}])' + reEsc(nm) + '([^\\p{L}]|$)', 'iu');
@@ -256,7 +256,7 @@ export function createStage(ctx) {
 
   /* ── Rými and Æfingar (spaces.js) ── */
   const S2 = { sel: null };
-  const sub = () => ({ touch: ctx.touch, goto: ctx.goto, print: (html, title) => ctx.print('html', { html, title }) });
+  const sub = () => ({ touch: ctx.touch, goto: ctx.goto, invite: ctx.invite, print: (html, title) => ctx.print('html', { html, title }) });
   const withPresence = d => ({ ...d, presence: presence(d.lines, d.types, d.names, d.scenes) });
   function spaces(box, d) { renderSpaces(box, sub(), withPresence(d), S2); }
   function reh(box, d) { renderRehearsals(box, sub(), withPresence(d), S2); }
@@ -346,8 +346,8 @@ export function createStage(ctx) {
         h('label', { class: 'bs-f' }, h('span', {}, L('Heiti', 'Label')), h('input', { type: 'text', value: it.label || '', lang: LANG, oninput: e => { it.label = e.target.value; draw(); save(); } })),
         it.t === 'piece' ? h('label', { class: 'bs-f' }, h('span', {}, L('Litur', 'Colour')), h('input', { type: 'color', value: it.color || '#b9a88f', oninput: e => { it.color = e.target.value; draw(); save(); } })) : null,
         h('div', { class: 'bs-row bs-row--wrap' },
-          h('button', { class: 'bs-btn', type: 'button', onclick: () => { it.rot = ((it.rot || 0) - 15) % 360; draw(); save(); } }, '⟲ 15°'),
-          h('button', { class: 'bs-btn', type: 'button', onclick: () => { it.rot = ((it.rot || 0) + 15) % 360; draw(); save(); } }, '⟳ 15°'),
+          h('button', { class: 'bs-btn', type: 'button', 'aria-label': L('Snúa 15° til vinstri', 'Turn 15° left'), onclick: () => { it.rot = ((it.rot || 0) - 15) % 360; draw(); save(); } }, '⟲ 15°'),
+          h('button', { class: 'bs-btn', type: 'button', 'aria-label': L('Snúa 15° til hægri', 'Turn 15° right'), onclick: () => { it.rot = ((it.rot || 0) + 15) % 360; draw(); save(); } }, '⟳ 15°'),
           h('button', { class: 'bs-btn', type: 'button', onclick: () => add({ ...it, x: it.x + 30, y: it.y + 30 }) }, L('Afrita', 'Duplicate')),
           h('button', { class: 'bs-link is-bad', type: 'button', onclick: () => { plan.items = plan.items.filter(x => x !== it); moves.forEach(m => delete (m.pos || {})[it.id]); sel = null; save(); draw(); inspector(); } }, L('Taka burt', 'Remove'))),
         it.t === 'person' && bp >= 0 && (moves[bp].pos || {})[it.id] ? h('button', { class: 'bs-link', type: 'button', onclick: () => { delete moves[bp].pos[it.id]; save(); draw(); inspector(); } }, L('Stendur kyrr á þessari línu', 'Stays put on this line')) : null);
@@ -419,9 +419,9 @@ export function createStage(ctx) {
       bp >= 0 ? h('button', { class: 'bs-link is-bad', type: 'button', onclick: () => { moves.splice(bp, 1); save(); setBp(bp - 1); } }, L('Taka hreyfinguna burt', 'Remove the move')) : null) : null;
     fill(box,
       h('div', { class: 'bs-plan__nav' },
-        h('button', { class: 'bs-btn', type: 'button', disabled: scene === 0, onclick: () => { scene--; sel = null; render(box.parentNode); } }, '←'),
+        h('button', { class: 'bs-btn', type: 'button', 'aria-label': L('Fyrra atriði', 'Previous scene'), disabled: scene === 0, onclick: () => { scene--; sel = null; render(box.parentNode); } }, '←'),
         h('select', { class: 'bs-sel', onchange: e => { scene = +e.target.value; sel = null; render(box.parentNode); } }, ...scenes.map((s, i) => h('option', { value: i, selected: i === scene }, (i + 1) + ' · ' + (s.title || L('Atriði', 'Scene')) + (sc.plans[s.key] ? ' ✓' : '')))),
-        h('button', { class: 'bs-btn', type: 'button', disabled: scene === scenes.length - 1, onclick: () => { scene++; sel = null; render(box.parentNode); } }, '→'),
+        h('button', { class: 'bs-btn', type: 'button', 'aria-label': L('Næsta atriði', 'Next scene'), disabled: scene === scenes.length - 1, onclick: () => { scene++; sel = null; render(box.parentNode); } }, '→'),
         h('button', { class: 'bs-link', type: 'button', onclick: () => ctx.goto(p.line + 1) }, L('Í handritið', 'To the script'))),
       h('div', { class: 'bs-plan__tools' },
         h('select', { class: 'bs-sel', title: L('Hlutur með eigin tákni', 'A thing with its own symbol'), onchange: e => { const k = e.target.value; e.target.value = ''; if (!k) return; if (k === '_') return add({ t: 'piece', x: S.x + S.w / 2, y: S.y + S.h / 2, w: 160, h: 80, label: L('Leikmynd', 'Set piece') }); add({ t: 'piece', sym: k, x: S.x + S.w / 2, y: S.y + S.h / 2, w: SYMS[k].w, h: SYMS[k].h, label: symName(k, EN) }); } },

@@ -8,10 +8,10 @@
    Æfingar   rehearsals: who plays whom, the days and who is free, and which scenes can be rehearsed on each day
              (everyone in them is free). A call sheet per day, with the time each person is needed.
              Kept on the script: sc.reh = { cast:{NAME:'actor'}, factor, days:[{id,date,from,to,place,note,free:{person:'n'|'m'},scenes:[key]}] } */
-import * as F from './fountain.js?v=20261215a';
-import { h, fill, L, EN, dateLong, help } from './ui.js?v=20261215a';
-import { uid } from './store.js?v=20261215a';
-import { renderNotes } from './notes.js?v=20261215a';
+import * as F from './fountain.js?v=20261215b';
+import { h, fill, L, EN, dateLong, help } from './ui.js?v=20261215b';
+import { uid } from './store.js?v=20261215b';
+import { renderNotes } from './notes.js?v=20261215b';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const COLORS = ['#ff5a36', '#5aa9ff', '#f2c46b', '#9be3a8', '#c98bff', '#ff8fc4', '#61d6d0', '#e8e2d6'];
@@ -276,13 +276,14 @@ export function renderRehearsals(box, ctx, d, state) {
   const actors = [...new Set(Object.values(reh.cast).map(x => (x || '').trim()).filter(Boolean))];
   const list = h('datalist', { id: 'bsActors' }, ...actors.map(a => h('option', { value: a })));
   const castBox = h('section', { class: 'bs-reh__cast' }, h('h3', {}, L('Hver leikur hvern', 'Who plays whom')),
-    h('div', { class: 'bs-reh__castgrid' }, ...d.names.map(n => h('label', { class: 'bs-f' }, h('span', {}, n),
-      h('input', { type: 'text', list: 'bsActors', value: reh.cast[n] || '', placeholder: L('leikari', 'actor'), onchange: e => { reh.cast[n] = e.target.value.trim(); if (!reh.cast[n]) delete reh.cast[n]; save(); redraw(); } })))), list,
-    h('details', { class: 'bs-reh__mail' },
-      h('summary', {}, L('Netföng', 'Emails'), h('small', {}, ' ' + L('fyrir boð í Google dagatal', 'for Google Calendar invites') + (Object.values(reh.mail || {}).filter(Boolean).length ? ` · ${Object.values(reh.mail).filter(Boolean).length}` : ''))),
-      h('p', { class: 'bs-hint' }, L('Valfrjálst. Þegar Google dagatal er tengt og kveikt á „Senda leikurunum boð“ fær hver boð um æfingarnar sem hann er boðaður á.', 'Optional. When Google Calendar is connected and “Send the cast invites” is on, each gets an invite for the rehearsals they are called to.')),
-      h('div', { class: 'bs-reh__castgrid' }, ...people.map(p => h('label', { class: 'bs-f' }, h('span', {}, p),
-        h('input', { type: 'email', value: (reh.mail || {})[p] || '', placeholder: L('netfang', 'email'), autocomplete: 'off', spellcheck: 'false', onchange: e => { reh.mail = reh.mail || {}; const v = e.target.value.trim(); if (v) reh.mail[p] = v; else delete reh.mail[p]; e.target.classList.toggle('is-bad', !!v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)); save(); } }))))),
+    h('p', { class: 'bs-hint' }, L('Netfangið er valfrjálst: þá getur leikarinn fengið boð um æfingarnar í Google dagatal („✉ Senda boð“ hér fyrir neðan).', 'The email is optional: with it the actor can get the rehearsals as Google Calendar invites (“✉ Send invites” below).')),
+    h('div', { class: 'bs-reh__castgrid' }, ...d.names.map(n => {
+      const p = personOf(reh, n), m = (reh.mail || {})[p] || '';
+      const bad = v => !!v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+      return h('div', { class: 'bs-f bs-reh__who' }, h('span', {}, n),
+        h('input', { type: 'text', list: 'bsActors', value: reh.cast[n] || '', placeholder: L('leikari', 'actor'), 'aria-label': L('Leikari sem leikur ', 'Actor playing ') + n, onchange: e => { reh.cast[n] = e.target.value.trim(); if (!reh.cast[n]) delete reh.cast[n]; save(); redraw(); } }),
+        h('input', { type: 'email', class: bad(m) ? 'is-bad' : '', value: m, placeholder: L('netfang (valfrjálst)', 'email (optional)'), autocomplete: 'off', spellcheck: 'false', 'aria-label': L('Netfang ', 'Email for ') + p, onchange: e => { reh.mail = reh.mail || {}; const v = e.target.value.trim(); if (v) reh.mail[p] = v; else delete reh.mail[p]; e.target.classList.toggle('is-bad', bad(v)); save(); } }));
+    })), list,
     h('label', { class: 'bs-fx__chk', title: L('Hve lengi atriði er æft, miðað við lengd þess á sviði', 'How long a scene is rehearsed, compared with its length on stage') }, h('span', {}, L('Æfingamínútur á hverja sviðsmínútu', 'Rehearsal minutes per stage minute')), h('input', { type: 'number', min: 1, max: 30, value: reh.factor || 4, onchange: e => { reh.factor = Math.max(1, +e.target.value || 4); save(); redraw(); } })));
 
   const dayCard = day => {
@@ -320,6 +321,7 @@ export function renderRehearsals(box, ctx, d, state) {
     help(L('Skrifaðu hver leikur hvern og hvaða daga er æft. Merktu hver kemst ekki, þá sést hvaða atriði má æfa þann dag (allir í þeim eru lausir). Boðunin segir hverjum hvenær hann á að mæta.', 'Write who plays whom and which days you rehearse. Mark who cannot come, and it shows which scenes can be rehearsed that day (everyone in them is free). The call sheet tells each person when to come.')),
     castBox,
     h('section', {}, h('header', { class: 'bs-row' }, h('h3', {}, L('Æfingadagar', 'Rehearsal days')), h('button', { class: 'bs-btn', type: 'button', onclick: addDay }, L('+ Dagur', '+ Day')),
+        ctx.invite ? h('button', { class: 'bs-btn', type: 'button', title: L('Leikararnir fá æfingarnar sem boð í Google dagatal, frá þér', 'The actors get the rehearsals as Google Calendar invites, from you'), onclick: () => ctx.invite() }, L('✉ Senda boð', '✉ Send invites')) : null,
         h('button', { class: 'bs-btn', type: 'button', title: L('Taktu tímann á hverju atriði í rennsli; Kortið sýnir hann við hlið áætlunarinnar', 'Time each scene in a run; the Map shows it beside the estimate'), onclick: () => stopwatch(ctx, d, redraw) }, L('⏱ Taka tímann', '⏱ Time a run'))),
       reh.days.length ? h('div', { class: 'bs-reh__days' }, ...reh.days.map(dayCard)) : h('p', { class: 'bs-empty' }, L('Engir æfingadagar enn.', 'No rehearsal days yet.'))),
     (d.sc.runs || []).length ? h('section', { class: 'bs-reh__runs' }, h('h3', {}, L('Tímatökur', 'Timed runs')),
