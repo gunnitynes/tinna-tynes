@@ -4,33 +4,33 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261216a';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261216a';
-import { createEditor, LABEL } from './editor.js?v=20261216a';
-import * as realDrive from './drive.js?v=20261216a';
+import * as F from './fountain.js?v=20261216b';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261216b';
+import { createEditor, LABEL } from './editor.js?v=20261216b';
+import * as realDrive from './drive.js?v=20261216b';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261216a';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num } from './ui.js?v=20261216a';
-import { items, media } from './store.js?v=20261216a';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261216a';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261216a';
-import { renderTranslation } from './translation.js?v=20261216a';
-import { openTableRead } from './tableread.js?v=20261216a';
-import { gate, locked, lockAgain, codeForm } from './gate.js?v=20261216a';
-import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261216a';
-import { createBoard } from './board.js?v=20261216a';
-import { programmeDlg, packageDlg } from './pages.js?v=20261216a';
-import { runTour } from './tour.js?v=20261216a';
-import * as LX from './layout.js?v=20261216a';
-import { toFDX, fromFDX } from './fdx.js?v=20261216a';
-import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261216a';
-import { openLearn } from './learn.js?v=20261216a';
-import * as GC from './gcal.js?v=20261216a';
-import { actorLink } from './linkshare.js?v=20261216a';
-import { daySchedule } from './spaces.js?v=20261216a';
-import { makeDemo, DEMO_V } from './demo.js?v=20261216a';
-import * as GD from './gdoc.js?v=20261216a';
+import { createSync } from './sync.js?v=20261216b';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num } from './ui.js?v=20261216b';
+import { items, media } from './store.js?v=20261216b';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261216b';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261216b';
+import { renderTranslation } from './translation.js?v=20261216b';
+import { openTableRead } from './tableread.js?v=20261216b';
+import { gate, locked, lockAgain, codeForm } from './gate.js?v=20261216b';
+import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261216b';
+import { createBoard } from './board.js?v=20261216b';
+import { programmeDlg, packageDlg } from './pages.js?v=20261216b';
+import { runTour } from './tour.js?v=20261216b';
+import * as LX from './layout.js?v=20261216b';
+import { toFDX, fromFDX } from './fdx.js?v=20261216b';
+import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261216b';
+import { openLearn } from './learn.js?v=20261216b';
+import * as GC from './gcal.js?v=20261216b';
+import { actorLink } from './linkshare.js?v=20261216b';
+import { daySchedule } from './spaces.js?v=20261216b';
+import { makeDemo, DEMO_V } from './demo.js?v=20261216b';
+import * as GD from './gdoc.js?v=20261216b';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : num(Math.round(p * 10) / 10, p % 1 ? 1 : 0) + L(' bls', ' pp');
@@ -970,9 +970,14 @@ function passwordDlg() {
 }
 function moreMenu(btn) {
   const close = () => { m.remove(); removeEventListener('pointerdown', out, true); };
-  const out = e => { if (!m.contains(e.target) && e.target !== btn) close(); };
+  const out = e => { if (!m.contains(e.target) && !btn.contains(e.target)) close(); };
+  if ($('.bs-menu')) { $('.bs-menu').dispatchEvent(new Event('bs:close')); return; }
+  drawer(false);
   const item = (label, fn, sub) => h('button', { type: 'button', role: 'menuitem', onclick: () => { close(); fn(); } }, h('span', {}, label), sub ? h('small', {}, sub) : null);
   const m = h('div', { class: 'bs-menu', role: 'menu' },
+    item((document.body.classList.contains('is-asking') ? '✓ ' : '') + L('Spyrja', 'Ask'), () => { if (prefs.room !== 'handrit') setRoom('handrit'); ASK.toggle(); }, L('spurningar um verkið, aldrei svör', 'questions about the play, never answers')),
+    item(L('Útgáfur…', 'Versions…'), () => { if (prefs.room !== 'handrit') setRoom('handrit'); versionsDlg(); }, L('geyma, bera saman, sækja eldri', 'keep, compare, bring back an older one')),
+    item(EN ? 'Íslenska' : 'English', async () => { await save(); setLang(EN ? 'is' : 'en'); }, EN ? 'skipta yfir á íslensku' : 'show Baksviðs in English'),
     h('p', { class: 'bs-menu__g', role: 'presentation' }, L('Handritið', 'The script')),
     item(L('Titilsíða…', 'Title page…'), titleDlg),
     item(L('Finna og skipta út…', 'Find and replace…'), () => { show('script'); ED.find(); }, '⌘F'),
@@ -1016,7 +1021,6 @@ function moreMenu(btn) {
     item(L('Letur: ', 'Font: ') + (EN ? { ritvel: 'Typewriter', bok: 'Book', hreint: 'Clean' } : { ritvel: 'Ritvél', bok: 'Bók', hreint: 'Hreint' })[prefs.font], () => { prefs.font = { ritvel: 'bok', bok: 'hreint', hreint: 'ritvel' }[prefs.font]; savePrefs(); applyPrefs(); }),
     item((prefs.typewriter ? '✓ ' : '') + L('Ritvélarskrun', 'Typewriter scrolling'), () => { prefs.typewriter = !prefs.typewriter; savePrefs(); ED.typewriter(prefs.typewriter); }, L('línan sem þú skrifar er alltaf í miðjunni', 'the line you write stays in the middle')),
     item((prefs.dark ? '✓ ' : '') + L('Dökk síða', 'Dark page'), () => { prefs.dark = !prefs.dark; savePrefs(); applyPrefs(); }),
-    item(EN ? 'Íslenska' : 'English', async () => { await save(); setLang(EN ? 'is' : 'en'); }, EN ? 'skipta yfir á íslensku' : 'show Baksviðs in English'),
     h('p', { class: 'bs-menu__g', role: 'presentation' }, L('Annað', 'Other')),
     item(L('Hætta í dag…', 'Stop for today…'), stopDay, L('hvar þú hættir, og ein spurning heim', 'where you stopped, and one question home')),
     item(L('Flýtilyklar og hjálp', 'Shortcuts and help'), helpDlg, '?'),
@@ -1029,6 +1033,7 @@ function moreMenu(btn) {
   // a long menu scrolls inside itself instead of running off the bottom of the screen
   m.style.maxHeight = `calc(100dvh - ${Math.round(r.bottom + 6 + 12)}px)`;
   document.body.append(m);
+  m.addEventListener('bs:close', close);
   addEventListener('pointerdown', out, true);
   // the keyboard: arrows move, Escape closes and goes back to the button
   const all = () => [...m.querySelectorAll('button[role=menuitem]')];
@@ -1128,7 +1133,7 @@ function setupDrive() {
   });
   const b = h('button', { class: 'bs-drive mono', id: 'bsDrive', type: 'button', onclick: () => drive.signedIn() ? SYNC.now().catch(() => { }) : connect() },
     h('i', { 'aria-hidden': 'true', html: SYNC_ICON }), h('span', { class: 'bs-drive__t' }));
-  $('#bsVersions').before(b); placeBar();
+  $('#bsFocus').before(b);
   driveState('off');
   drive.prepare();
   // her next click renews the pass (a click is the only thing Google's window may open from)
@@ -1325,7 +1330,7 @@ function setRoom(r) {
   $('#bsRoomName').textContent = r === 'handrit' ? '' : ROOMS[r];
   if (r !== 'handrit') ['#bsPaper', '#bsCards', '#bsCast', '#bsPlot', '#bsMap', '#bsTr', '#bsSB'].forEach(x => { $(x).hidden = true; });
   if (ASK) ASK.toggle(false);
-  if (r === 'handrit') show(prefs.view || 'script');
+  if (r === 'handrit') show(prefs.view || 'script'); else $$('.bs-views [data-v]').forEach(b => b.setAttribute('aria-pressed', 'false'));
   ROOMSX.show(r);
   $('.bs-desk').scrollTop = 0;
 }
@@ -1372,7 +1377,7 @@ function tour() {
       text: [L('Þetta herbergi er bara fyrir þig. Það er hvergi tengt af vefnum og enginn annar sér það.', 'This room is only for you. Nothing on the website links here, and no one else sees it.'),
         L('Hér er stutt yfirferð, eitt atriði í einu. Það tekur um mínútu, og þú getur sleppt henni hvenær sem er.', 'Here is a short walk-through, one thing at a time. It takes about a minute, and you can skip it at any point.')] },
     { at: '.bs-rooms', title: L('Herbergin', 'The rooms'), before: () => { setRoom('handrit'); side(true); },
-      text: L('Handrit, Hugmyndir (líka úr símanum: texti, myndir, rödd), Útlit (borð fyrir leikmynd, búninga og ljós), Hljóð, Dagbók og Umsóknir.', 'Script, Ideas (from your phone too: text, pictures, voice), Looks (boards for set, costumes and light), Sounds, Diary and Submissions.') },
+      text: (NARROW.matches ? '' : L('Handrit, ', 'Script, ')) + L('Hugmyndir (líka úr símanum: texti, myndir, rödd), Útlit (borð fyrir leikmynd, búninga og ljós), Hljóð, Dagbók og Umsóknir.', 'Ideas (from your phone too: text, pictures, voice), Looks (boards for set, costumes and light), Sounds, Diary and Submissions.') },
     { at: '#bsWorks', title: L('Verkin þín', 'Your works'), before: () => side(true),
       text: L('Hvert verk á sinn stað hér. Fyrir neðan er uppbygging verksins: smelltu á atriði til að fara þangað.', 'Each work has its place here. Below is the outline of the play: click a scene to go there.') },
     { at: '.bs-paper', title: L('Síðan', 'The page'), before: atScript,
@@ -1384,14 +1389,11 @@ function tour() {
       text: L('Felur merki og athugasemdir af síðunni þegar þú vilt bara textinn. Ekkert hverfur úr handritinu.', 'Hides cues and comments from the page when you just want the text. Nothing leaves the script.') },
     { at: '.bs-views', title: L('Sama verkið, aðrar hliðar', 'The same play, other sides'), before: atMenu,
       text: L('Spjöld (atriðin til að raða), Persónur, Kort (allt kvöldið í einni línu), Sviðið (búningar, leikmunir, ljós og hljóð, grunnmyndir, æfingar), Þýðing og Hljóðborð fyrir æfingar.', 'Cards (the scenes to arrange), Characters, Map (the whole evening in one line), Stage (costumes, props, light and sound, ground plans, rehearsals), Translation, and the Soundboard for rehearsals.') },
-    { at: '#bsAskBtn', title: L('Spyrja', 'Ask'), before: atMenu,
-      text: L('Dramatúrginn. Hann spyr spurninga um verkið, svo þú hugsir lengra, og skrifar aldrei neitt fyrir þig.', 'The dramaturg. It asks questions about the play, so you think further, and never writes anything for you.') },
     { at: '#bsDrive', title: L('Google Drive', 'Google Drive'), before: atScript,
       text: L('Allt er geymt í þessum vafra. Tengdu Drive-ið þitt og þá er það líka geymt þar og bíður þín á hinum tölvunum og í símanum.', 'Everything is kept in this browser. Connect your Drive and it is kept there too, waiting for you on your other computers and your phone.') },
-    { at: '#bsVersions', title: L('Útgáfur', 'Versions'), before: atMenu,
-      text: L('Geymdu handritið eins og það er núna, áður en þú breytir miklu. Þú getur alltaf borið saman eða sótt eldri útgáfu.', 'Keep the script as it is now, before a big change. You can always compare or bring back an older version.') },
-    { at: '#bsMore', title: L('Meira', 'More'), before: atMenu,
-      text: L('Prenta og vista sem PDF, samlestur upphátt, hlutverk handa leikurum, leikskrá, og þessi yfirferð aftur.', 'Print and save as PDF, a table read aloud, sides for actors, a programme, and this walk-through again.') },
+    { at: '#bsMore', title: L('Meira', 'More'), before: atScript,
+      text: [L('Spyrja: dramatúrgurinn spyr um verkið svo þú hugsir lengra, og skrifar aldrei neitt fyrir þig. Útgáfur: geymdu handritið eins og það er núna, áður en þú breytir miklu.', 'Ask: the dramaturg asks about the play so you think further, and never writes anything for you. Versions: keep the script as it is now, before a big change.'),
+        L('Líka: prenta og vista sem PDF, samlestur upphátt, hlutverk handa leikurum, leikskrá, tungumálið, og þessi yfirferð aftur.', 'Also: print and save as PDF, a table read aloud, sides for actors, a programme, the language, and this walk-through again.')] },
     { at: null, title: L('Eitt enn: ?', 'One more thing: ?'), before: atScript,
       text: [L('Litla ? á hverri síðu segir hvað hún gerir. Ýttu á ? á lyklaborðinu til að sjá flýtilyklana.', 'The little ? on each page says what it does. Press ? on the keyboard to see the shortcuts.'),
         L('Gangi þér vel.', 'Have a good time writing.')] },
@@ -1404,18 +1406,12 @@ function applyPrefs() {
 }
 // on a phone the side is a drawer: it opens on the button and closes when she picks something
 const drawer = open => document.body.classList.toggle('is-sideopen', open);
-// on a phone the bar keeps only the menu, the title and the sync sign: the views, Ask, Versions, the language
-// and ⋯ move to the top of the drawer (the same buttons, so every handler stays as it is), and back on a wide screen
+// on a phone the views (Handrit, Spjöld …) move from the bar to the top of the drawer: the same buttons, so every
+// handler stays as it is; back on a wide screen. ⋯ is in the bar everywhere.
 function placeBar() {
-  const bar = $('.bs-bar'), views = $('.bs-views'), ask = $('#bsAskBtn'), drv = $('#bsDrive'), more = [$('#bsVersions'), $('#bsLang'), $('#bsMore')];
-  if (NARROW.matches) {
-    $('#bsSideTop').prepend(views); $('#bsSideRow').append(ask, ...more);
-    if (drv) bar.append(drv);
-  } else if (views.parentElement !== bar) {
-    $('#bsSaved').after(views, ask);
-    $('#bsFocus').before(more[0]); $('#bsFocus').after(more[1], more[2]);
-    if (drv) more[0].before(drv);
-  }
+  const views = $('.bs-views');
+  if (NARROW.matches) $('#bsSideTop').append(views);
+  else if (views.parentElement !== $('.bs-bar')) $('#bsSaved').after(views);
 }
 
 /* ── start ── */
@@ -1443,26 +1439,24 @@ async function boot() {
   $('#bsTitle').addEventListener('input', e => { if (!SC) return; SC.title = e.target.value; SC.meta = { ...(SC.meta || {}), title: e.target.value }; touch(); });
   $('#bsNew').addEventListener('click', () => newScript());
   $('#bsMore').addEventListener('click', e => moreMenu(e.currentTarget));
-  $('#bsLang').addEventListener('click', async () => { await save(); setLang(EN ? 'is' : 'en'); });
-  if (EN) $('#bsLang').setAttribute('lang', 'is');
-  $('#bsVersions').addEventListener('click', versionsDlg);
   $('#bsSide').addEventListener('click', () => { if (NARROW.matches) return drawer(!document.body.classList.contains('is-sideopen')); prefs.side = !prefs.side; savePrefs(); applyPrefs(); });
   $('.bs-side').addEventListener('click', e => { if (NARROW.matches && e.target.closest('.bs-work, .bs-ol, #bsNew, .bs-filter, .bs-tag')) drawer(false); });
   $('.bs-desk').addEventListener('pointerdown', () => drawer(false));
   NARROW.addEventListener('change', () => { placeBar(); applyPrefs(); });
   placeBar();
-  // a choice made in the drawer's top half closes the drawer (⋯ keeps it open under its menu until she picks)
-  $('#bsSideTop').addEventListener('click', e => { if (NARROW.matches && e.target.closest('[data-v], #bsAskBtn, #bsVersions')) drawer(false); });
-  document.addEventListener('click', e => { if (NARROW.matches && e.target.closest('.bs-menu button')) drawer(false); });
+  $('#bsSideTop').addEventListener('click', e => { if (NARROW.matches && e.target.closest('[data-v]')) drawer(false); });
   $('#bsFocus').addEventListener('click', () => { document.body.classList.toggle('is-focus'); if (document.body.classList.contains('is-focus')) ED.view.focus(); });
-  $$('.bs-views [data-v]').forEach(b => b.addEventListener('click', () => show(b.dataset.v)));
+  // from another room (the phone's drawer shows the views there too) a view opens the script first
+  $$('.bs-views [data-v]').forEach(b => b.addEventListener('click', () => { if (prefs.room === 'handrit') return show(b.dataset.v); prefs.view = b.dataset.v; setRoom('handrit'); }));
   // the kind-of-line menu closes as soon as she has chosen (and on a click elsewhere, or Esc)
-  const elMenu = on => $('.bs-el').classList.toggle('is-open', on);
-  $$('.bs-el [data-t]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); ED.setType(b.dataset.t); elMenu(false); }));
-  $$('.bs-el [data-tag]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); elMenu(false); if (b.dataset.tag === 'SQend') endHere(); else ED.tag(b.dataset.tag); }));
-  $$('.bs-el [data-wrap]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); elMenu(false); ED.wrap('[[', ']]'); }));
-  $$('.bs-el [data-dual]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); elMenu(false); if (!ED.dual()) status(L('Settu bendilinn í seinni replikuna: hún fer við hlið þeirrar á undan', 'Put the cursor in the second speech: it goes beside the one before')); }));
-  $$('.bs-el [data-scrap]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); elMenu(false); toScraps(); }));
+  // click, not pointerdown: a finger can scroll the list; mousedown is stopped so the cursor stays in the script
+  const elMenu = on => { $('.bs-el').classList.toggle('is-open', on); $('#bsType').setAttribute('aria-expanded', String(on)); };
+  [$('.bs-el'), $('#bsType')].forEach(x => x.addEventListener('mousedown', e => e.preventDefault()));
+  $$('.bs-el [data-t]').forEach(b => b.addEventListener('click', () => { ED.setType(b.dataset.t); elMenu(false); }));
+  $$('.bs-el [data-tag]').forEach(b => b.addEventListener('click', () => { elMenu(false); if (b.dataset.tag === 'SQend') endHere(); else ED.tag(b.dataset.tag); }));
+  $$('.bs-el [data-wrap]').forEach(b => b.addEventListener('click', () => { elMenu(false); ED.wrap('[[', ']]'); }));
+  $$('.bs-el [data-dual]').forEach(b => b.addEventListener('click', () => { elMenu(false); if (!ED.dual()) status(L('Settu bendilinn í seinni replikuna: hún fer við hlið þeirrar á undan', 'Put the cursor in the second speech: it goes beside the one before')); }));
+  $$('.bs-el [data-scrap]').forEach(b => b.addEventListener('click', () => { elMenu(false); toScraps(); }));
   $('#bsType').addEventListener('click', () => elMenu(!$('.bs-el').classList.contains('is-open')));
   ED.hide?.(prefs.hide || []);
   showLabel();
@@ -1548,7 +1542,6 @@ async function boot() {
       return { title: acts[i].title, text: lines.slice(acts[i].line, acts[i + 1] ? acts[i + 1].line : lines.length).join('\n') };
     },
   });
-  $('#bsAskBtn').addEventListener('click', () => ASK.toggle());
   $$('.bs-rooms [data-room]').forEach(b => b.addEventListener('click', () => { setRoom(b.dataset.room); if (NARROW.matches) drawer(false); }));
   setupDrive();
   // a deadline within a week, not yet sent: a mark on the room button, and a word in the corner once a day
