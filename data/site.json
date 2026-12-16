@@ -10,11 +10,10 @@
     "english": true
   },
   "theme": {
-    "accent": "#ff5a36",
-    "ink": "#0c0a09",
-    "paper": "#efe7dc",
-    "type": "serif",
-    "grain": true
+    "accent": "#d42c16",
+    "ink": "#0b0b0c",
+    "paper": "#f4f4f2",
+    "type": "grotesk"
   },
   "loader": {
     "show": false,
@@ -120,12 +119,12 @@
     "items": [
       {
         "year": "2026",
-        "title": "Lof mér að tala",
-        "role": "Gestur — skrifaði fan fiction fyrir hlustendur",
-        "place": "Hlaðvarp, þáttur 38",
-        "link": "https://open.spotify.com/episode/3BHR7Qye6MVPzrmYTKxjvJ",
-        "role_en": "Guest — wrote fan fiction for the listeners",
-        "place_en": "Podcast, episode 38"
+        "title": "Hið Fullkomna Ísland",
+        "role": "Búningar",
+        "place": "Listaháskóli Íslands, Laugarnesi",
+        "link": "https://www.lhi.is/vidburdur/hid-fullkomna-island/",
+        "role_en": "Costumes",
+        "place_en": "Iceland University of the Arts, Laugarnes"
       },
       {
         "year": "2026",
@@ -138,12 +137,12 @@
       },
       {
         "year": "2026",
-        "title": "Hið Fullkomna Ísland",
-        "role": "Búningar",
-        "place": "Listaháskóli Íslands, Laugarnesi",
-        "link": "https://www.lhi.is/vidburdur/hid-fullkomna-island/",
-        "role_en": "Costumes",
-        "place_en": "Iceland University of the Arts, Laugarnes"
+        "title": "Lof mér að tala",
+        "role": "Gestur — skrifaði fan fiction fyrir hlustendur",
+        "place": "Hlaðvarp, þáttur 38",
+        "link": "https://open.spotify.com/episode/3BHR7Qye6MVPzrmYTKxjvJ",
+        "role_en": "Guest — wrote fan fiction for the listeners",
+        "place_en": "Podcast, episode 38"
       },
       {
         "year": "2026",
@@ -276,7 +275,7 @@
   },
   "gift": {
     "line": "Gleðileg jól, *Tinna*.",
-    "sub": "Þetta er síðan þín. Hún er tilbúin fyrir allt sem þú viltgera.",
+    "sub": "Þetta er síðan þín. Hún er tilbúin fyrir allt sem þú vilt gera.",
     "date": "24 · 12 · 2026",
     "from": ""
   },

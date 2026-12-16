@@ -10,7 +10,7 @@ Runs in a GitHub job whenever site.json changes (.github/workflows/share.yml), a
 Needs: pillow, fonttools, brotli. Only touches files it made (marked MADE below)."""
 import hashlib, io, json, os, re, shutil, sys, unicodedata, urllib.request
 from datetime import datetime, timezone
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 MADE = '<!-- made by tools/share/make.py: do not edit, it is made again from site.json -->'
@@ -30,34 +30,30 @@ def font(name, size):
     return ImageFont.truetype(io.BytesIO(_ttf[name]), size)
 
 
-def faces(size, italic=False):
-    # Instrument Serif has no ð/Ð: the site borrows them from Cormorant, and so does the card
-    main = font('instrument-serif-italic' if italic else 'instrument-serif', size)
-    eth = font('cormorant-eth-italic' if italic else 'cormorant-eth', size)
-    return main, eth
+def face(size, weight=500):
+    f = font('schibsted-grotesk', size); f.set_variation_by_axes([weight]); return f
+
+
+TRACK = -.035   # the titles are set tight, as on the site
 
 
 def runs(text):
-    """*starred* words are italic in the accent colour, like on the site"""
+    """*starred* words take the accent colour, like on the site"""
     out = []
     for k, part in enumerate(re.split(r'\*', text)):
         if part: out.append((part, k % 2 == 1))
     return out
 
 
-def measure(d, text, size, italic):
-    main, eth = faces(size, italic)
-    return sum(d.textlength(seg, font=eth if seg in ('ð', 'Ð') else main) for seg in re.split(r'([ðÐ])', text) if seg)
+def measure(d, text, size, _=False):
+    return d.textlength(text, font=face(size)) + TRACK * size * len(text)
 
 
-def draw_text(d, x, y, text, size, italic, fill):
-    main, eth = faces(size, italic)
-    for seg in re.split(r'([ðÐ])', text):   # whole stretches at once keep the font's own spacing
-        if not seg: continue
-        f = eth if seg in ('ð', 'Ð') else main
-        d.text((x, y), seg, font=f, fill=fill, anchor='ls')
-        x += d.textlength(seg, font=f)
-    return x
+def draw_text(d, x, y, text, size, _, fill):
+    f = face(size)
+    for k, c in enumerate(text):   # letter by letter for the tracking, keeping the font's own kerning
+        d.text((x + d.textlength(text[:k + 1], font=f) - d.textlength(c, font=f) + TRACK * size * k, y), c, font=f, fill=fill, anchor='ls')
+    return x + measure(d, text, size)
 
 
 def wrap(d, title, size, maxw):
@@ -99,58 +95,34 @@ def photo_of(src):
         print('  (no picture:', src, e, ')'); return None
 
 
-def glow(img, ink, accent):
-    """the red light at the end of the corridor, and faint rays, as on the site's own card"""
-    g = Image.new('RGB', (W, H), ink)
-    blob = Image.new('L', (W, H), 0); ImageDraw.Draw(blob).ellipse((840 - 230, 315 - 230, 840 + 230, 315 + 230), fill=120)
-    blob = blob.filter(ImageFilter.GaussianBlur(110))
-    g = Image.composite(Image.new('RGB', (W, H), accent), g, blob)
-    d = ImageDraw.Draw(g, 'RGBA')
-    import math
-    for k in range(28):
-        a = k / 28 * 2 * math.pi
-        d.line((840, 315, 840 + math.cos(a) * 1400, 315 + math.sin(a) * 1400), fill=(255, 255, 255, 9), width=1)
-    img.paste(g)
-
-
-def card(out, kicker, title, sub, theme, photo=None, foot='TINNATYNES.COM'):
-    ink, paper, accent = hexrgb(theme.get('ink'), '#0c0a09'), hexrgb(theme.get('paper'), '#efe7dc'), hexrgb(theme.get('accent'), '#ff5a36')
+def card(out, kicker, title, sub, theme, photo=None, foot='tinnatynes.com'):
+    """dark, like the corridor: the title large and plain, the facts below it, a picture on the right if there is one"""
+    ink, paper, accent = hexrgb(theme.get('ink'), '#0b0b0c'), hexrgb(theme.get('paper'), '#f4f4f2'), hexrgb(theme.get('accent'), '#d42c16')
+    lit = tuple(round(c * 255 / max(*accent, 1)) for c in accent)      # in the dark the red is lit, as on the site
+    dim = tuple(int(paper[i] * .64 + ink[i] * .36) for i in range(3))
     img = Image.new('RGB', (W, H), ink)
+    x0 = 64; edge = 700 if photo else W
     if photo:
-        # the picture fills the right side and fades into the dark behind the words
-        pw = 700; r = max(pw / photo.width, H / photo.height)
+        pw = W - edge; r = max(pw / photo.width, H / photo.height)
         ph = photo.resize((max(pw, round(photo.width * r)), max(H, round(photo.height * r))), Image.LANCZOS)
-        ph = ph.crop(((ph.width - pw) // 2, (ph.height - H) // 2, (ph.width - pw) // 2 + pw, (ph.height - H) // 2 + H))
-        mask = Image.linear_gradient('L').rotate(90).resize((pw, H))   # dark at the left edge, full at the right
-        mask = mask.point(lambda v: int(min(255, v * 1.25)))
-        img.paste(Image.composite(ph, Image.new('RGB', (pw, H), ink), mask), (W - pw, 0))
-        shade = Image.new('RGBA', (W, H), ink + (0,)); ImageDraw.Draw(shade).rectangle((0, 0, W, H), fill=ink + (40,))
-        img = Image.alpha_composite(img.convert('RGBA'), shade).convert('RGB')
-    else:
-        glow(img, ink, accent)
-    d = ImageDraw.Draw(img, 'RGBA')
-    x0, maxw = 88, (560 if photo else 720)
-    mono = font('jetbrains-mono', 22)
-    spaced = lambda s: ' '.join(s.upper())
-    d.text((x0, 112), spaced(kicker), font=mono, fill=accent, anchor='ls')
-    # the title, as large as fits in three lines
-    for size in (150, 132, 116, 102, 90, 78, 68, 60):
+        img.paste(ph.crop(((ph.width - pw) // 2, (ph.height - H) // 2, (ph.width - pw) // 2 + pw, (ph.height - H) // 2 + H)), (edge, 0))
+    d = ImageDraw.Draw(img); maxw = edge - x0 - (48 if photo else 64)
+    d.text((x0, 92), kicker, font=face(28, 400), fill=dim, anchor='ls')
+    for size in (190, 168, 150, 132, 116, 102, 90, 78, 68, 60):        # as large as fits in three lines
         lines = wrap(d, title, size, maxw)
-        if len(lines) <= 3 and all(sum(measure(d, w, size, it) for w, it in ln) <= maxw for ln in lines): break
-    lead = size * .98
-    y = 300 - (len(lines) - 1) * lead / 2 + size * .32
+        if len(lines) <= 3 and len(lines) * size < 400 and all(sum(measure(d, w, size) for w, _ in ln) <= maxw for ln in lines): break
+    y = 132 + size * .78
     for ln in lines:
-        x = x0
-        for w, it in ln: x = draw_text(d, x, y, w, size, it, accent if it else paper)
-        y += lead
-    d.rectangle((x0, 498, x0 + 40, 500), fill=accent)
-    if sub:
-        s = spaced(sub); f = mono
-        while d.textlength(s, font=f) > (W - 2 * x0 if not photo else 980) and f.size > 14: f = font('jetbrains-mono', f.size - 1)
-        d.text((x0, 545), s, font=f, fill=paper, anchor='ls')
-    d.text((x0, 584), spaced(foot), font=font('jetbrains-mono', 20), fill=tuple(int(paper[i] * .6 + ink[i] * .4) for i in range(3)), anchor='ls')
+        x = x0 - size * .05
+        for w, it in ln: x = draw_text(d, x, y, w, size, it, lit if it else paper)
+        y += size * .98
+    def fit(t, size, weight):
+        while d.textlength(t, font=face(size, weight)) > maxw and size > 16: size -= 1
+        return face(size, weight)
+    if sub: d.text((x0, 534), sub, font=fit(sub, 28, 500), fill=paper, anchor='ls')
+    d.text((x0, 574), foot, font=fit(foot, 28, 400), fill=dim, anchor='ls')
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    img.save(out, 'JPEG', quality=86, optimize=True, progressive=True)
+    img.save(out, 'JPEG', quality=88, optimize=True, progressive=True)
 
 
 # ---------- the same rules as the site ----------
@@ -209,16 +181,16 @@ def main():
         if not s or s in keep: continue
         keep.add(s)
         photos = (w.get('programme') or {}).get('photos') or []
-        kicker = ' · '.join(x for x in ['Verk', str(w.get('year') or '')] if x)
-        sub = ' / '.join(x for x in [plain(w.get('role')), plain(w.get('place'))] if x)
-        card(path('img', 'share', s + '.jpg'), kicker, str(w.get('title')), sub, theme, photo_of(photos[0] if photos else ''), foot=f'{name} · {site.replace("https://", "")}')
+        kicker = '  '.join(x for x in ['Verk', str(w.get('year') or '')] if x)
+        sub = ', '.join(x for x in [plain(w.get('role')), plain(w.get('place'))] if x)
+        card(path('img', 'share', s + '.jpg'), kicker, str(w.get('title')), sub, theme, photo_of(photos[0] if photos else ''), foot=f'{name}  {site.replace("https://", "")}')
         desc = ' · '.join(x for x in [plain(w.get('role')), plain(w.get('place')), str(w.get('year') or '')] if x) or name
         v = hashlib.md5(open(path('img', 'share', s + '.jpg'), 'rb').read()).hexdigest()[:8]   # a new picture, a new address: apps keep old cards a long time
         os.makedirs(path('verk', s), exist_ok=True)
         open(path('verk', s, 'index.html'), 'w', encoding='utf-8').write(page(template, s, w['title'], desc, f'{site}/img/share/{s}.jpg?{v}', site, name))
         print('verk/' + s + '/')
     # the portfolios' card (mappa/): the same for every portfolio, so it says nothing about who it is for
-    card(path('img', 'share', 'mappa.jpg'), 'Verk í úrvali', f"{plain(hero.get('first')) or 'Tinna'} *{plain(hero.get('last')) or 'Tynes'}*", ' / '.join(x for x in [plain(hero.get('role')), plain(hero.get('place'))] if x), theme, foot=site.replace('https://', ''))
+    card(path('img', 'share', 'mappa.jpg'), 'Verk í úrvali', f"{plain(hero.get('first')) or 'Tinna'} *{plain(hero.get('last')) or 'Tynes'}*", ', '.join(x for x in [plain(hero.get('role')), plain(hero.get('place'))] if x), theme, foot=site.replace('https://', ''))
     # works that no longer have a page: their made files go
     for e in os.listdir(path('verk')):
         f = path('verk', e, 'index.html')

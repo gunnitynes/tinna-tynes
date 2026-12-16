@@ -244,21 +244,21 @@
   }
 
   /* ── panels ────────────────────────────────────────── */
-  const SWATCH_ACCENT = ['#ff5a36', '#e8c547', '#7cc6fe', '#c792ea', '#5eead4', '#ff7eb6', '#f2efe8'];
+  const SWATCH_ACCENT = ['#d42c16', '#c2185b', '#7b3fc4', '#1f4fd8', '#0b6e6e', '#1f7a3d', '#a34a00'];
   const PANELS = {
     hero: () => [
       h('h2', {}, 'Forsíða'), h('p', { class: 'lede' }, 'Opnunin er ferðalag: gangur úr orðum (veggir, gólf og loft) sem maður flýgur eftir með því að skruna. Nafnið þitt er við innganginn, orð línunnar þinnar hanga í loftinu á leiðinni og fyrsti kaflinn bíður í dyrunum við endann.'),
-      group('Nafn', text('hero.first', 'Fyrri lína', { big: true }), text('hero.last', 'Seinni lína', { big: true, note: 'skáletrað' })),
+      group('Nafn', text('hero.first', 'Fyrri lína', { big: true }), text('hero.last', 'Seinni lína', { big: true, note: 'í lit' })),
       group('Undir nafninu',
         text('hero.role', 'Starfsheiti', { placeholder: 'Sviðshöfundur' }),
         text('hero.place', 'Staður', { placeholder: 'Reykjavík' }),
-        area('hero.line', 'Línan þín (birtist orð fyrir orð)', { rows: 3, hint: 'Hvert orð hangir eitt og sér á leiðinni, til skiptis vinstra og hægra megin. Settu *stjörnur* utan um orð til að lita það og stækka. 8–16 orð er fallegast; fleiri orð = lengra ferðalag.' })),
-      group('Orðin í veggjunum og borðanum', marqueeField()),
+        area('hero.line', 'Línan þín (birtist orð fyrir orð)', { rows: 3, hint: 'Hvert orð hangir eitt og sér á leiðinni, til skiptis vinstra og hægra megin. Settu *stjörnur* utan um orð til að lita það. 8–16 orð er fallegast; fleiri orð = lengra ferðalag.' })),
+      group('Orðin í veggjunum', marqueeField()),
       group('Leiðbeining', flag('hero.hint', 'Sýna „Skrunaðu ↓ eða smelltu“ og „Sleppa“', { hint: 'Litlu orðin neðst á opnuninni: vísbending um að skruna, og hnappur sem stekkur beint á Um mig.' })),
     ],
     about: () => [
-      h('h2', {}, 'Um mig'), h('p', { class: 'lede' }, 'Settu *stjörnur* utan um orð til að skáletra þau í lit.'),
-      group('Fyrirsögn', text('about.cue', 'Merki', { note: 'eins og ljósa-„cue“: Q1' }), text('about.heading', 'Fyrirsögn')),
+      h('h2', {}, 'Um mig'), h('p', { class: 'lede' }, 'Settu *stjörnur* utan um orð í innganginum til að lita þau.'),
+      group('Fyrirsögn', text('about.heading', 'Fyrirsögn')),
       group('Texti', area('about.lead', 'Inngangur (stórt letur, lýsist upp orð fyrir orð)', { rows: 3 }), area('about.body', 'Meginmál', { rows: 9, hint: 'Auð lína á milli = ný efnisgrein.' })),
       group('Staðreyndir', list('about.facts', {
         title: f => f.label, sub: f => f.value, blank: () => ({ label: '', value: '' }), addLabel: 'Bæta við línu',
@@ -270,7 +270,7 @@
     folios: () => folioPanel(),
     work: () => [
       h('h2', {}, 'Verk'), h('p', { class: 'lede' }, 'Sýningar og verkefni, eins og leikskrá. Þegar músin fer yfir línu rennur heiti verksins yfir hana.'),
-      group('Fyrirsögn', text('work.cue', 'Merki'), text('work.heading', 'Fyrirsögn'), area('work.intro', 'Stuttur inngangur', { rows: 2 })),
+      group('Fyrirsögn', text('work.heading', 'Fyrirsögn'), area('work.intro', 'Stuttur inngangur', { rows: 2 })),
       group('Sýnishorn (showreel)', text('work.reel', 'Hlekkur á myndband', { type: 'url', placeholder: 'https://youtu.be/… eða https://vimeo.com/…', hint: 'YouTube eða Vimeo. Þá birtist hnappur við Verk og myndbandið spilast beint á síðunni.' }), text('work.reelLabel', 'Texti á hnappi', { placeholder: 'Sýnishorn' })),
       group('Úr dagatalinu', pastShows()),
       group('Listinn', list('work.items', {
@@ -286,13 +286,13 @@
     ],
     gallery: () => [
       h('h2', {}, 'Myndir'), h('p', { class: 'lede' }, 'Einu myndirnar á síðunni. Kaflinn birtist þegar fyrsta myndin er komin inn. Dragðu myndir hingað eða smelltu á +, dragðu til að raða, smelltu á mynd til að breyta texta.'),
-      group('Fyrirsögn', text('gallery.cue', 'Merki'), text('gallery.heading', 'Fyrirsögn')),
+      group('Fyrirsögn', text('gallery.heading', 'Fyrirsögn')),
       driveGroup(),
       galleryGrid(),
     ],
     reviews: () => [
       h('h2', {}, 'Umsagnir'), h('p', { class: 'lede' }, 'Það sem hefur verið skrifað um verkin þín: gagnrýni, umsagnir, orð frá fólki. Kaflinn birtist þegar fyrsta umsögnin er komin inn. Stutt umsögn verður stærri.'),
-      group('Fyrirsögn', text('reviews.cue', 'Merki'), text('reviews.heading', 'Fyrirsögn'), area('reviews.intro', 'Stuttur inngangur (valfrjálst)', { rows: 2 })),
+      group('Fyrirsögn', text('reviews.heading', 'Fyrirsögn'), area('reviews.intro', 'Stuttur inngangur (valfrjálst)', { rows: 2 })),
       group('Umsagnirnar', list('reviews.items', {
         title: r => (r.quote || '').replace(/\*/g, '').slice(0, 60), sub: r => [r.source, r.work].filter(Boolean).join(' · '),
         blank: () => ({ quote: '', source: '', work: '', link: '' }), addLabel: 'Bæta við umsögn',
@@ -306,9 +306,9 @@
       group('Setningin', area('quote.text', 'Texti', { rows: 4 }), text('quote.by', 'Eftir')),
     ],
     contact: () => [
-      h('h2', {}, 'Samband'), h('p', { class: 'lede' }, 'Fyrirsögnin verður stór hlekkur: á netfangið, eða á fyrsta hlekkinn ef ekkert netfang er. Það sem er autt birtist ekki.'),
+      h('h2', {}, 'Samband'), h('p', { class: 'lede' }, 'Netfangið verður svartur hnappur, hlekkirnir koma við hliðina. Það sem er autt birtist ekki.'),
       ...(!get('contact.email') && !(get('contact.links') || []).some(l => /^https?:\/\/[^/]+\/[^/\s]+/.test(l.url || '')) ? [h('p', { class: 'warn' }, 'Hvorki netfang né hlekkur er komið inn, svo enginn getur haft samband ennþá.')] : []),
-      group('Fyrirsögn', text('contact.cue', 'Merki'), text('contact.heading', 'Fyrirsögn'), area('contact.text', 'Texti', { rows: 3 })),
+      group('Fyrirsögn', text('contact.heading', 'Fyrirsögn'), area('contact.text', 'Texti', { rows: 3 })),
       group('Leiðir', text('contact.email', 'Netfang', { type: 'email', placeholder: 'nafn@dæmi.is' }), text('contact.phone', 'Sími (valfrjálst)', { placeholder: '+354 …' })),
       group('Hlekkir', h('p', { class: 'hint', style: { margin: '0 0 12px' } }, 'Instagram, TikTok, hvað sem er. Settu alla slóðina, t.d. https://www.instagram.com/notandanafn'),
         list('contact.links', {
@@ -326,11 +326,10 @@
     look: () => [
       h('h2', {}, 'Útlit'), h('p', { class: 'lede' }, 'Litir og letur.'),
       group('Letur', typeChoices()),
-      group('Litir', color('theme.accent', 'Áherslulitur', SWATCH_ACCENT), color('theme.ink', 'Bakgrunnur', ['#0c0a09', '#0a0d14', '#140a0c', '#0b120e', '#17130f']), color('theme.paper', 'Letur', ['#efe7dc', '#ffffff', '#f4efe6', '#e6e1ff'])),
-      group('Áferð', toggle('theme.grain', 'Filmukorn yfir öllu')),
+      group('Litir', color('theme.accent', 'Áherslulitur', SWATCH_ACCENT), color('theme.ink', 'Myrkrið: gangurinn og letrið á ljósu síðunni', ['#0b0b0c', '#0b1020', '#1a0b10', '#0b1610']), color('theme.paper', 'Ljósið: bakgrunnur síðunnar', ['#f4f4f2', '#ffffff', '#f3efe7', '#eef1f4'])),
       group('Valmyndin efst',
         toggle('theme.calmLink', 'Sýna „Kyrr útgáfa“ neðst á síðunni', { hint: 'Gestir geta slökkt á hreyfingunum (ganginum, orðunum sem fljúga) og fengið síðuna kyrra. Tæki sem biðja um minni hreyfingu fá hana alltaf kyrra.' }),
-        toggle('theme.solidBar', 'Svartur borði undir valmyndinni', { hint: 'Eftir opnunina fær valmyndin svartan grunn svo hún blandist ekki textanum fyrir neðan. Slökktu til að hafa hana gegnsæja alla leið.' }),
+        toggle('theme.solidBar', 'Fastur borði undir valmyndinni', { hint: 'Eftir opnunina fær valmyndin sinn eigin grunn svo hún blandist ekki textanum fyrir neðan. Slökktu til að hafa hana gegnsæja alla leið.' }),
         h('p', { class: 'hint', style: { margin: '10px 0 0' } }, 'Hvaða kaflar eru í valmyndinni velurðu undir Röð kafla.')),
     ],
     meta: () => [
@@ -450,15 +449,15 @@
     const en = inEn({}), p = en ? 'hero.marquee_en' : 'hero.marquee';
     const ta = h('textarea', { rows: 5, placeholder: en ? (get('hero.marquee') || []).join('\n') : '' }); ta.value = (get(p) || []).join('\n');
     ta.addEventListener('input', () => set(p, ta.value.split('\n').map(s => s.trim()).filter(Boolean)));
-    return h('label', { class: 'f' + (en ? ' f--en' : '') }, h('span', {}, 'Orð í borðanum', en ? enTag() : null), ta, h('p', { class: 'hint', style: { margin: '2px 0 0' } }, 'Eitt orð eða orðasamband í hverja línu.'));
+    return h('label', { class: 'f' + (en ? ' f--en' : '') }, h('span', {}, 'Orð í veggjunum', en ? enTag() : null), ta, h('p', { class: 'hint', style: { margin: '2px 0 0' } }, 'Eitt orð eða orðasamband í hverja línu.'));
   }
 
   function typeChoices() {
-    const cur = get('theme.type') || 'serif';
-    const opts = [['serif', 'Aa', 'Klassískt', '"Instrument Serif", serif'], ['grotesk', 'Aa', 'Nútímalegt', '"Space Grotesk", sans-serif'], ['mono', 'Aa', 'Ritvél', '"JetBrains Mono", monospace']];
+    const cur = get('theme.type') || 'grotesk';
+    const opts = [['grotesk', 'Aa', 'Nútímalegt', '"Schibsted Grotesk", sans-serif'], ['serif', 'Aa', 'Klassískt', '"Instrument Serif", serif'], ['mono', 'Aa', 'Ritvél', '"JetBrains Mono", monospace']];
     const box = h('div', { class: 'choices' });
     opts.forEach(([v, s, l, ff]) => { const b = h('button', { class: v === cur ? 'on' : '', onclick: () => { set('theme.type', v, { instant: true }); $$('button', box).forEach(x => x.classList.toggle('on', x === b)); } }, h('b', { style: { fontFamily: ff } }, s), h('span', {}, l)); box.append(b); });
-    if (!document.querySelector('#gfx')) document.head.append(h('link', { id: 'gfx', rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500&display=swap' }));
+    if (!document.querySelector('#gfx')) document.head.append(h('link', { id: 'gfx', rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500&display=swap' }));
     return box;
   }
 
@@ -494,8 +493,7 @@
       h('p', { class: 'hint', style: { margin: '0 0 10px' } }, CHAP_TYPES[t] + ': ' + CHAP_HINTS[t]),
       si >= 0 ? toggle(`sections.${si}.show`, 'Sýna þennan kafla') : null,
       si >= 0 && t !== 'statement' ? toggle(`sections.${si}.nav`, 'Í valmyndinni efst') : null,
-      text(p + '.cue', 'Merki', { note: 'eins og ljósa-„cue“, t.d. Q7 (autt = sjálfvirkt)' }),
-      text(p + '.heading', t === 'statement' ? 'Smá fyrirsögn (valfrjálst)' : 'Fyrirsögn', { big: t !== 'statement', hint: t === 'statement' ? null : '*Stjörnur* utan um orð lita þau.' }),
+      t !== 'statement' ? text(p + '.heading', 'Fyrirsögn', { big: true }) : null,
       t !== 'statement' ? text(p + '.menuLabel', 'Styttra heiti í valmyndinni (valfrjálst)') : null,
       t !== 'statement' ? text(p + '.intro', 'Undirfyrirsögn (valfrjálst)', { hint: 'Ein lína við hlið fyrirsagnarinnar.' }) : null,
     ];
@@ -1064,7 +1062,7 @@
   const TOUR = [
     { t: 'Velkomin, Tinna', b: 'Þetta er stjórnborðið þitt. Hér breytir þú öllu á síðunni sjálf: textum, verkum, myndum, litum. Stutt hringferð, um það bil mínúta.' },
     { el: '#tabs', t: 'Kaflarnir', b: 'Hver flipi er einn hluti síðunnar, í sömu röð og á síðunni. Neðst eru stillingar: röð kafla, útlit, saga.' },
-    { el: '#panel', tab: 'hero', t: 'Hér skrifar þú', b: 'Breyttu texta og hann breytist strax í forskoðuninni. Settu *stjörnur* utan um orð til að skáletra þau.' },
+    { el: '#panel', tab: 'hero', t: 'Hér skrifar þú', b: 'Breyttu texta og hann breytist strax í forskoðuninni. Settu *stjörnur* utan um orð til að lita þau.' },
     { el: '#previewWrap', t: 'Forskoðun', b: 'Svona lítur síðan út með breytingunum þínum, áður en nokkur annar sér þær. Hún fylgir flipanum sem þú ert á.' },
     { el: '#device', t: 'Tölva eða sími', b: 'Flestir koma í síma. Kíktu reglulega á hvernig síðan lítur út þar.' },
     { el: '#tabs', tab: 'work', t: 'Verk', b: 'Hvert verk getur fengið sína eigin leikskrá með QR-kóða fyrir salinn, myndband og gestabók. Settu líka inn sýnishorn (showreel) ef þú átt.' },

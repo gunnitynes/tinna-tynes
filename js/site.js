@@ -5,7 +5,7 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  // *word* → italic accent; keeps everything else as text
+  // *word* → <em>; keeps everything else as text
   const rich = s => esc(s).replace(/\*([^*]+)\*/g, '<em>$1</em>');
   const paras = s => String(s || '').split(/\n\s*\n/).map(p => p.trim()).filter(Boolean).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
   // calm: no corridor, no flying words, no smooth-scroll; everything simply there. The visitor's own
@@ -16,7 +16,7 @@
   document.documentElement.classList.toggle('calm', REDUCED);
   const FINE = matchMedia('(hover: hover) and (pointer: fine)').matches;
   const hasGsap = !!window.gsap;
-  if (hasGsap) gsap.registerPlugin(ScrollTrigger, SplitText);
+  if (hasGsap) gsap.registerPlugin(ScrollTrigger);
 
   let NAME_H = null, JFAIL = false, DATA = null, lenis = null, ctx = null, booted = false, journey = null, HERO_ST = null, LAND_ST = null;
   // the site speaks Icelandic, or English when that is switched on and chosen (js/common.js)
@@ -24,14 +24,6 @@
   const T = (is, en) => (LANG === 'en' && en != null ? en : is);
 
   const NAMES = { about: 'about', work: 'work', reviews: 'reviews', gallery: 'gallery', events: 'events', booking: 'booking', quote: null, contact: 'contact' };
-  const ICONS = {
-    instagram: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r=".9" fill="currentColor" stroke="none"/></svg>',
-    tiktok: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.6 3c.4 2.2 1.8 3.7 4 3.9v3.2a7 7 0 0 1-4-1.3v6.3a5.9 5.9 0 1 1-5.9-5.9h.6v3.3a2.7 2.7 0 1 0 2.1 2.6V3z"/></svg>',
-    mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6 8.5 7 8.5-7"/></svg>',
-    phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg>',
-    link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 17 17 7M8 7h9v9"/></svg>',
-  };
-  const iconFor = (label, url) => { const s = (label + ' ' + url).toLowerCase(); return s.includes('instagram') ? ICONS.instagram : s.includes('tiktok') ? ICONS.tiktok : ICONS.link; };
   // the email address, scrambled (reversed, then base64) so it never sits in the page as text
   const mailKey = e => { try { return btoa(unescape(encodeURIComponent(String(e || '').split('').reverse().join('')))); } catch { return ''; } };
   const mailOf = k => { try { return decodeURIComponent(escape(atob(k))).split('').reverse().join(''); } catch { return ''; } };
@@ -117,14 +109,14 @@
     head.style.removeProperty('--land-pull');
     if (!lead) return;
     const H = head.offsetHeight, top = (H - core.offsetHeight) / 2;
-    const bottom = top + core.offsetHeight + (parseFloat(getComputedStyle(lead).marginTop) || 0) + lead.offsetHeight * (1 - LIFT);
+    const bottom = top + lead.offsetTop + lead.offsetHeight * (1 - LIFT);
     const gap = Math.max(48, Math.min(96, innerHeight * .095));
     head.style.setProperty('--land-pull', Math.round(gap - (H - bottom)) + 'px');
   };
   function snapSection(sec, hero) {
     if (!sec || !hero) return null;
-    const R = sec.getBoundingClientRect(), text = [], rules = [];
-    for (const root of [$('.cue', sec), $('h2', sec)].filter(el => el && el.offsetParent)) {
+    const R = sec.getBoundingClientRect(), text = [];
+    for (const root of [$('h2', sec)].filter(el => el && el.offsetParent)) {
       const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       for (let n; (n = tw.nextNode());) {
         const cs = getComputedStyle(n.parentElement);
@@ -138,17 +130,14 @@
         }
       }
     }
-    const cue = $('.cue', sec), after = cue && getComputedStyle(cue, '::after');
-    if (cue && cue.offsetParent && after.content !== 'none' && cue.lastElementChild) {
-      const c = cue.getBoundingClientRect(), lb = cue.lastElementChild.getBoundingClientRect(), hh = parseFloat(after.height) || 1;
-      rules.push({ x1: lb.right + (parseFloat(getComputedStyle(cue).columnGap) || 0) - R.left, x2: c.right - R.left, y: c.top + (c.height - hh) / 2 - R.top, h: hh, color: after.backgroundColor });
-    }
-    return { bg: getComputedStyle(document.body).backgroundColor, text, rules };
+    return { bg: getComputedStyle(document.body).backgroundColor, text };
   }
+  // the browser's own frame follows the page: dark in the corridor, light after it
+  const themeColor = light => { const t = getComputedStyle(document.body), m = $('meta[name=theme-color]'); if (m) m.content = t.getPropertyValue(light ? '--light' : '--dark').trim(); };
   function onLand(on) {
     if (!LANDING) return;
     $('.hero').classList.toggle('is-landed', on);
-    if (on) { const l = $('.sec--landing'); if (l) l.classList.add('is-landed'); }
+    themeColor(on);
   }
 
   /* ── render ─────────────────────────────────────────── */
@@ -162,12 +151,11 @@
     const th = d.theme || {};
     const root = document.documentElement.style;
     if (th.accent) root.setProperty('--accent', th.accent);
-    if (th.ink) root.setProperty('--ink', th.ink);
-    if (th.paper) root.setProperty('--paper', th.paper);
+    if (th.ink) root.setProperty('--dark', th.ink);
+    if (th.paper) root.setProperty('--light', th.paper);
     document.body.classList.remove('type-serif', 'type-grotesk', 'type-mono');
-    document.body.classList.add('type-' + (th.type || 'serif'));
-    document.body.classList.toggle('no-grain', th.grain === false);
-    $('meta[name=theme-color]').content = th.ink || '#0c0a09';
+    document.body.classList.add('type-' + (th.type || 'grotesk'));
+    themeColor(false);
 
     const m = d.meta || {};
     document.title = m.title || `${d.hero.first} ${d.hero.last}`;
@@ -183,9 +171,7 @@
     $('#heroName').textContent = fullName;
     $('#role').textContent = h.role || '';
     $('#place').textContent = h.place || '';
-    $('.hero__meta .sep').style.display = h.role && h.place ? '' : 'none';
     const tags = (h.marquee && h.marquee.length ? h.marquee : [h.role, ...T(['Skrif', 'Leikstjórn', 'Búningar', 'Sviðslistir'], ['Writing', 'Directing', 'Costume', 'Theatre'])]).filter(Boolean);
-    const run = tags.map(t => `<span>${esc(t)}</span>`).join('');
 
     // the opening journey is built from the same words
     let lean = false;
@@ -195,7 +181,7 @@
     });
     $('#heroLine').textContent = String(h.line || '').replace(/\*/g, '');
     const firstSec = (d.sections || []).find(s => s.show !== false && d[s.id] && NAMES[s.id]);
-    const gate = firstSec ? { cue: cueLabel(d[firstSec.id], 1), label: String(d[firstSec.id].heading || '').replace(/\*/g, '') } : { cue: '', label: '' };
+    const gate = { label: firstSec ? String(d[firstSec.id].heading || '').replace(/\*/g, '') : '' };
     if (journey) journey.destroy();
     journey = window.Journey && !REDUCED ? window.Journey.build($('#journey'), { first: h.first || '', last: h.last || '', meta: [h.role, h.place].filter(Boolean).join('  /  '), words, tags, gate,
       snap: () => LANDING ? snapSection($('.sec--landing'), $('.hero')) : null, onLand }) : null;
@@ -211,7 +197,6 @@
     const order = (d.sections || []).filter(s => s.show !== false && (d[s.id] || chap(s.id)));
     const out = [];
     const navItems = [];
-    CUE = 0;
     for (const s of order) {
       const c = chap(s.id), html = c ? SECTION.chapter(c, d) : SECTION[s.id] && SECTION[s.id](d[s.id], d);
       if (!html) continue;
@@ -226,30 +211,29 @@
     if (LANDING && land) {
       land.classList.add('sec--landing');
       const h2 = $('h2', land);
-      [...land.children].forEach(ch => { if (!ch.classList.contains('cue') && !(h2 && ch.contains(h2))) ch.classList.add('land-rest'); });
+      [...land.children].forEach(ch => { if (!(h2 && ch.contains(h2))) ch.classList.add('land-rest'); });
       if (h2 && h2.parentElement !== land) [...h2.parentElement.children].forEach(ch => { if (ch !== h2) ch.classList.add('land-rest'); });
-      // the cue and heading hold the middle of the screen you land on; the rest follows below
-      const cue = $('.cue', land);
-      if (cue && h2 && h2.parentElement === land && cue.parentElement === land) {
+      // the heading holds the middle of the screen you land on; the rest follows below
+      if (h2 && h2.parentElement === land) {
         const head = document.createElement('div'); head.className = 'land-head';
         const core = document.createElement('div'); core.className = 'land-core';
         const lead = h2.nextElementSibling && h2.nextElementSibling.matches('p') ? h2.nextElementSibling : null;
-        cue.before(head); head.append(core); core.append(cue, h2);
+        h2.before(head); head.append(core); core.append(h2);
         if (lead) { lead.classList.remove('land-rest'); lead.classList.add('land-lead'); lead.removeAttribute('data-read'); core.append(lead); }
       }
-      land.after($('.marquee'));               // the band of tags would show through: it follows the landing instead
-    } else $('.hero').after($('.marquee'));
+    }
     heroHeight();
     const plain = s => esc(String(s).replace(/\*/g, ''));
-    // desktop: the label rolls up and comes back in the accent colour
-    $('#nav').innerHTML = navItems.map(it => `<a href="#${it.id}" data-link data-nav="${it.id}"><span class="roll"><span>${plain(it.label)}</span><span aria-hidden="true">${plain(it.label)}</span></span></a>`).join('');
-    const calmBtn = (d.theme || {}).calmLink !== false && !OS_CALM ? `<button type="button" class="calm-switch mono" data-calm aria-pressed="${CALM}">${CALM ? T('Full útgáfa', 'Full version') : T('Kyrr útgáfa', 'Calm version')}</button>` : '';
+    $('#nav').innerHTML = navItems.map(it => `<a href="#${it.id}" data-link data-nav="${it.id}">${plain(it.label)}</a>`).join('');
+    const calmBtn = (d.theme || {}).calmLink !== false && !OS_CALM ? `<button type="button" class="calm-switch" data-calm aria-pressed="${CALM}">${CALM ? T('Full útgáfa', 'Full version') : T('Kyrr útgáfa', 'Calm version')}</button>` : '';
     $('#sheetNav').innerHTML = navItems.map(it => `<a href="#${it.id}" data-link data-nav="${it.id}">${plain(it.label)}</a>`).join('') + calmBtn;
 
     const c = d.contact || {};
     const footLinks = [c.email ? `<a href="#contact" data-mail="${mailKey(c.email)}">${T('Tölvupóstur', 'Email')}</a>` : '', ...(c.links || []).filter(l => l.label && usableUrl(l.url)).map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`)];
-    $('#footLinks').innerHTML = footLinks.filter(Boolean).join('') + calmBtn;
-    $('#footName').textContent = fullName;
+    $('#footLinks').innerHTML = footLinks.filter(Boolean).join('');
+    $('#footCalm').innerHTML = calmBtn;
+    $('#footName').textContent = fullName; $('#footRole').textContent = [h.role, h.place].filter(Boolean).join(', ');
+    $('#footNav').innerHTML = navItems.map(it => `<a href="#${it.id}" data-link>${plain(it.label)}</a>`).join('');
     $('#year').textContent = new Date().getFullYear();
   }
 
@@ -262,39 +246,33 @@
     const go = $('.hero__foot .hero__go span'); if (go) go.textContent = String((d.contact || {}).heading || T('Hafðu samband', 'Get in touch')).replace(/\*/g, '');
     set('.bar__mark', 'Efst á síðu', 'Top of page', 'aria-label');
     set('#menuBtn', 'Valmynd', 'Menu', 'aria-label');
-    set('.foot__row a[href="#top"]', 'Upp ↑', 'Up ↑');
+    set('.foot__end a[href="#top"]', 'Efst á síðu', 'Back to top');
     const on = !!(DATA.meta && DATA.meta.english) && !PREVIEW;
     let sw = $('#langBtn');
-    if (on && !sw) { sw = document.createElement('a'); sw.id = 'langBtn'; sw.className = 'bar__lang mono'; $('.bar').insertBefore(sw, $('#menuBtn')); }
+    if (on && !sw) { sw = document.createElement('a'); sw.id = 'langBtn'; sw.className = 'bar__lang'; $('.bar').insertBefore(sw, $('#menuBtn')); }
     if (sw) {
       sw.hidden = !on;
       const other = LANG === 'en' ? 'is' : 'en';
-      sw.textContent = other === 'en' ? 'EN' : 'ÍS'; sw.href = '?lang=' + other; sw.setAttribute('hreflang', other);
+      sw.textContent = other === 'en' ? 'English' : 'Íslenska'; sw.href = '?lang=' + other; sw.setAttribute('hreflang', other);
       sw.setAttribute('aria-label', other === 'en' ? 'English' : 'Íslenska');
       sw.onclick = e => { e.preventDefault(); if (window.TTC) TTC.setLang(other); location.href = location.pathname + '?lang=' + other; };
     }
   }
 
-  // words that light up as you read; *stars* become italic accent
+  // words that light up as you read; *stars* take the accent
   const readWords = t => { let on = false; return String(t).split(/\s+/).filter(Boolean).map(w => { const o = w.startsWith('*'), c = w.endsWith('*') && w.length > 1; if (o) on = true; const x = `<span class="word${on ? ' is-lean' : ''}">${esc(w.replace(/\*/g, ''))}</span>`; if (c) on = false; return x; }).join(' '); };
-
-  // cues count themselves in page order (Q1, Q2…); a custom label like "Inngangur" is kept as written
-  let CUE = 0;
-  const cueLabel = (o, n) => (o.cue && !/^Q\d*$/i.test(o.cue.trim()) ? o.cue : 'Q' + n);
-  const cueHtml = o => `<div class="cue mono"><b>${esc(cueLabel(o, ++CUE))}</b><span>${esc(String(o.heading || '').replace(/\*/g, ''))}</span></div>`;
 
   const SECTION = {
     about(a) {
       const facts = (a.facts || []).filter(f => f.label || f.value).map(f => `<li><span class="k mono">${esc(f.label)}</span><span class="v">${esc(f.value)}</span></li>`).join('');
       return `<section class="sec" id="about" data-sec>
-        ${cueHtml(a, 'Q1')}
-        <h2 class="h2" data-split>${rich(a.heading || '')}</h2>
+        <h2 class="h2">${rich(a.heading || '')}</h2>
         ${a.lead ? `<p class="about__lead" data-read>${readWords(a.lead)}</p>` : ''}
         <div class="about">
           <div class="about__body" data-fade>${paras(a.body)}</div>
           ${facts ? `<ul class="facts" data-stagger>${facts}</ul>` : ''}
         </div>
-        ${(a.cv === true && scriptUrl(DATA)) || a.kit !== false ? `<div class="about__cv" data-fade>${a.kit !== false ? `<a class="pill cvbtn" href="ferilskra/${LANG === 'en' ? '?lang=en' : ''}"><span>${esc(a.kitLabel || T('Ferilskrá', 'CV'))}</span><i class="mono">A4 ↗</i></a>` : ''}${a.cv === true && scriptUrl(DATA) ? `<button type="button" class="pill cvbtn" data-cv><span>${esc(a.cvLabel || T('Ferilskrá', 'CV'))}</span><i class="mono">PDF ↓</i></button>` : ''}</div>` : ''}
+        ${(a.cv === true && scriptUrl(DATA)) || a.kit !== false ? `<div class="about__cv" data-fade>${a.kit !== false ? `<a class="pill cvbtn" href="ferilskra/${LANG === 'en' ? '?lang=en' : ''}"><span>${esc(a.kitLabel || T('Ferilskrá', 'CV'))}</span><i class="mono">A4</i></a>` : ''}${a.cv === true && scriptUrl(DATA) ? `<button type="button" class="pill cvbtn" data-cv><span>${esc(a.cvLabel || T('Ferilskrá', 'CV'))}</span><i class="mono">PDF</i></button>` : ''}</div>` : ''}
       </section>`;
     },
     work(w, d) {
@@ -311,16 +289,12 @@
         const page = hasPage(i, d), prog = i.programme && i.programme.on, vid = i.video && window.TTC && TTC.video(i.video);
         const ext = /^https?:/i.test(i.link || '') && !/(^|\.)tinnatynes\.com$/i.test(host(i.link)) ? i.link : '';
         const id = 'verk-' + progSlug(i);
-        const plainT = esc(String(i.title).replace(/\*/g, ''));
-        const runOne = `<span>${plainT}</span><i>${esc(i.role || i.year || '')}</i>`;
         const P = i.programme || {};
         const text = String(i.text || '').trim() || (prog ? String(P.text || '').trim() : '');
         const photos = (P.photos || []).filter(Boolean).slice(0, 6);
         const credits = (P.credits || []).filter(c => c && (c.role || c.name));
         const said = (((d || {}).reviews || {}).items || []).filter(r => r && r.work && slug(r.work) === slug(i.title) && String(r.quote || '').trim());
-        const facts = [[T('Ár', 'Year'), i.year], [T('Hlutverk', 'Role'), i.role], [T('Hvar', 'Where'), i.place]].filter(f => String(f[1] || '').trim());
         const pop = `<section class="work__pop" id="${esc(id)}-pop" aria-labelledby="${esc(id)}-btn"><div class="work__popin"><div class="work__popbody">
-          <dl class="work__facts">${facts.map(([k, v]) => `<div><dt class="mono">${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
           ${text ? `<div class="work__text">${paras(text).replace(/\*([^*]+)\*/g, '<em>$1</em>')}</div>` : ''}
           ${photos.length ? `<div class="work__pics">${photos.map(src => `<img src="${esc(src)}" alt="" loading="lazy" decoding="async">`).join('')}</div>` : ''}
           ${credits.length ? `<dl class="work__credits">${credits.map(c => `<div><dt class="mono">${esc(c.role || '')}</dt><dd>${esc(c.name || '')}</dd></div>`).join('')}</dl>` : ''}
@@ -330,18 +304,16 @@
             ${prog ? `<a class="pill" href="${esc(progUrl(progSlug(i)))}"><span>${T('Leikskrá', 'Programme')}</span></a>` : ''}
             ${page && !prog ? `<a class="pill" href="${esc(workUrl(progSlug(i)))}"><span>${T('Öll síðan um verkið', 'The whole page')}</span></a>` : ''}
           </div>
-          ${ext ? `<a class="work__out" href="${esc(ext)}" target="_blank" rel="noopener"><span class="mono">${esc(goWord(ext))} · ${esc(host(ext))}</span><span class="work__outarr" aria-hidden="true">↗</span></a>` : ''}
+          ${ext ? `<a class="work__out" href="${esc(ext)}" target="_blank" rel="noopener"><span>${esc(goWord(ext))} ${T('á', 'on')} ${esc(host(ext))} ↗</span></a>` : ''}
         </div></div></section>`;
-        const inner = `<span class="work__year">${esc(i.year)}</span>
-          <span class="work__title">${rich(i.title)}</span>
+        const inner = `<span class="work__title">${rich(i.title)}</span>
           <span class="work__meta"><span class="work__role">${esc(i.role)}</span><span class="work__place">${esc(i.place)}</span></span>
-          <span class="work__go" data-magnet><span class="work__golabel">${T('Opna', 'Open')}</span><span class="work__gocirc">${plus}</span></span>
-          <span class="work__run" aria-hidden="true"><span class="work__runin">${runOne.repeat(6)}</span></span>`;
+          <span class="work__year">${esc(i.year)}</span>
+          <span class="work__go"><span class="work__golabel">${T('Opna', 'Open')}</span>${plus}</span>`;
         return `<li class="work__row" id="${esc(id)}"><button type="button" class="work__open" id="${esc(id)}-btn" aria-expanded="false" aria-controls="${esc(id)}-pop">${inner}</button>${pop}</li>`;
       }).join('');
       return `<section class="sec" id="work" data-sec>
-        ${cueHtml(w, 'Q2')}
-        <div class="work__head"><h2 class="h2" data-split>${rich(w.heading || '')}</h2>${w.intro || reel ? `<div class="work__side">${w.intro ? `<p class="work__intro work__intro--line" data-fade>${esc(w.intro)}</p>` : ''}${reel}</div>` : ''}</div>
+        <div class="work__head"><h2 class="h2">${rich(w.heading || '')}</h2>${w.intro || reel ? `<div class="work__side">${w.intro ? `<p class="work__intro" data-fade>${esc(w.intro)}</p>` : ''}${reel}</div>` : ''}</div>
         <ul class="work__list" data-stagger>${rows}</ul>
       </section>`;
     },
@@ -362,16 +334,14 @@
           return `<figure class="gal__item gal__item--free" data-k="${k}" style="--x:${p.x.toFixed(2)};--y:${p.y.toFixed(2)};--w:${p.w.toFixed(2)};--r:${p.r.toFixed(4)};z-index:${Math.round(p.z) || 1}"><div class="gal__frame"><img ${galImg(i, `${p.w.toFixed(1)}vw`)} data-gal></div>
           ${i.caption || i.credit ? `<figcaption class="mono"><span>${esc(i.caption || '')}</span><span>${esc(i.credit ? '© ' + i.credit : '')}</span></figcaption>` : ''}</figure>`; }).join('');
         return `<section class="sec gal gal--free" id="gallery" data-sec>
-        ${cueHtml(g, 'Q3')}
-        <div class="gal__head"><h2 class="h2" data-split>${rich(g.heading || '')}</h2></div>
+        <div class="gal__head"><h2 class="h2">${rich(g.heading || '')}</h2></div>
         <div class="gal__board"><div class="gal__stage" id="galStage" style="--h:${H.toFixed(2)}">${figs}</div></div>
       </section>`;
       }
       const figs = items.map((i, k) => `<figure class="gal__item" data-k="${k}"><div class="gal__frame"><img ${galImg(i)} data-gal></div>
-        <figcaption class="mono"><span><span class="n">${String(k + 1).padStart(2, '0')}</span> ${esc(i.caption || '')}</span><span>${esc(i.credit ? '© ' + i.credit : '')}</span></figcaption></figure>`).join('');
+        <figcaption class="mono"><span>${esc(i.caption || '')}</span><span>${esc(i.credit ? '© ' + i.credit : '')}</span></figcaption></figure>`).join('');
       return `<section class="sec gal" id="gallery" data-sec>
-        ${cueHtml(g, 'Q3')}
-        <div class="gal__head"><h2 class="h2" data-split>${rich(g.heading || '')}</h2><div class="gal__side"><div class="gal__count"><b id="galN">01</b> / ${String(items.length).padStart(2, '0')}</div><div class="gal__nav"><button type="button" class="gal__prev" aria-label="${T('Fyrri mynd', 'Previous')}">←</button><button type="button" class="gal__next" aria-label="${T('Næsta mynd', 'Next')}">→</button></div></div></div>
+        <div class="gal__head"><h2 class="h2">${rich(g.heading || '')}</h2><div class="gal__side"><div class="gal__count"><b id="galN">1</b> / ${items.length}</div><div class="gal__nav"><button type="button" class="gal__prev" aria-label="${T('Fyrri mynd', 'Previous')}">←</button><button type="button" class="gal__next" aria-label="${T('Næsta mynd', 'Next')}">→</button></div></div></div>
         <div class="gal__track" id="galTrack">${figs}</div>
       </section>`;
     },
@@ -379,13 +349,12 @@
       const items = (r.items || []).filter(x => x && String(x.quote || '').trim());
       if (!items.length) return '';
       return `<section class="sec rev" id="reviews" data-sec>
-        ${cueHtml(r, 'Q')}
-        <div class="work__head"><h2 class="h2" data-split>${rich(r.heading || '')}</h2>${r.intro ? `<p class="work__intro work__intro--line" data-fade>${esc(r.intro)}</p>` : ''}</div>
-        <ul class="rev__list">${items.map((x, k) => {
+        <div class="work__head"><h2 class="h2">${rich(r.heading || '')}</h2>${r.intro ? `<p class="work__intro" data-fade>${esc(r.intro)}</p>` : ''}</div>
+        <ul class="rev__list">${items.map(x => {
           const who = esc(x.source || ''), work = x.work ? `<span class="rev__work"> · ${esc(String(x.work).replace(/\*/g, ''))}</span>` : '';
-          return `<li class="rev__item${k % 2 ? ' rev__item--r' : ''}${String(x.quote).length < 90 ? ' rev__item--big' : ''}" data-fade>
-            <blockquote class="rev__q"><span class="rev__mark" aria-hidden="true">“</span>${rich(x.quote)}</blockquote>
-            <p class="rev__by mono">${x.link ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">— ${who} ↗</a>` : `— ${who}`}${work}</p></li>`;
+          return `<li class="rev__item" data-fade>
+            <blockquote class="rev__q">${T('„', '“')}${rich(x.quote)}${T('“', '”')}</blockquote>
+            <p class="rev__by mono">${x.link ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">${who} ↗</a>` : who}${work}</p></li>`;
         }).join('')}</ul>
       </section>`;
     },
@@ -393,8 +362,7 @@
       const url = scriptUrl(d);
       if (!url) return '';
       return `<section class="sec" id="events" data-sec>
-        ${cueHtml(ev, 'Q')}
-        <div class="work__head"><h2 class="h2" data-split>${rich(ev.heading || '')}</h2>${ev.text ? `<p class="work__intro work__intro--line" data-fade>${esc(ev.text)}</p>` : ''}</div>
+        <div class="work__head"><h2 class="h2">${rich(ev.heading || '')}</h2>${ev.text ? `<p class="work__intro" data-fade>${esc(ev.text)}</p>` : ''}</div>
         <ol class="ev" id="evList" data-src="${esc(url)}" data-empty="${esc(ev.empty || '')}"><li class="ev__wait mono">${T('Sæki dagskrá…', 'Loading…')}</li></ol>
         ${ev.notify !== false ? `<form class="notify" id="notify" novalidate data-fade>
           <p class="notify__t">${rich(ev.notifyText || T('Viltu vita þegar *næsta sýning* kemur á dagskrá?', 'Want to know when the *next show* is announced?'))}</p>
@@ -410,11 +378,10 @@
       if (!url && !own) return '';
       const embed = bookingEmbed(url);
       return `<section class="sec" id="booking" data-sec>
-        ${cueHtml(b, 'Q')}
-        <div class="work__head"><h2 class="h2" data-split>${rich(b.heading || '')}</h2>${b.text ? `<p class="work__intro" data-fade>${esc(b.text)}</p>` : ''}</div>
-        ${own ? `<div class="bk" id="bk" data-src="${esc(script)}" data-alt="${esc(url)}" data-fade><p class="bk__wait mono">${T('Sæki lausa tíma…', 'Loading times…')}</p></div>` : embed ? `<div class="book" data-fade><div class="book__bar mono"><span><i></i> ${T('Beint í dagatalið mitt', 'Straight into my calendar')}</span><a href="${esc(url)}" target="_blank" rel="noopener">${T('Opna í nýjum glugga', 'Open in a new window')} ↗</a></div>
+        <div class="work__head"><h2 class="h2">${rich(b.heading || '')}</h2>${b.text ? `<p class="work__intro" data-fade>${esc(b.text)}</p>` : ''}</div>
+        ${own ? `<div class="bk" id="bk" data-src="${esc(script)}" data-alt="${esc(url)}" data-fade><p class="bk__wait mono">${T('Sæki lausa tíma…', 'Loading times…')}</p></div>` : embed ? `<div class="book" data-fade><div class="book__bar mono"><span>${T('Beint í dagatalið mitt', 'Straight into my calendar')}</span><a href="${esc(url)}" target="_blank" rel="noopener">${T('Opna í nýjum glugga', 'Open in a new window')} ↗</a></div>
           <iframe class="book__frame" data-src="${esc(embed)}" title="${esc(String(b.heading || T('Bókun', 'Booking')).replace(/\*/g, ''))}" loading="lazy"></iframe></div>`
-        : `<a class="hero__go book__go" href="${esc(url)}" target="_blank" rel="noopener"><span>${esc(b.button || T('Bóka tíma', 'Book a time'))}</span><i>→</i></a>`}
+        : `<a class="hero__go" href="${esc(url)}" target="_blank" rel="noopener"><span>${esc(b.button || T('Bóka tíma', 'Book a time'))}</span></a>`}
       </section>`;
     },
     // a chapter she made herself; the kinds: text, image (text + picture), statement (one big sentence), list, video
@@ -424,12 +391,11 @@
       if (t === 'statement') {
         if (!c.text) return '';
         return `<section class="sec quote chap chap--statement" id="${id}" data-sec>
-          ${c.heading ? cueHtml(c, 'K') : ''}
-          <blockquote class="quote__text" data-read style="margin:0 auto">${readWords(c.text)}</blockquote>
-          ${c.by ? `<div class="quote__by mono">— ${esc(c.by)}</div>` : ''}
+          <blockquote class="quote__text" data-read>${readWords(c.text)}</blockquote>
+          ${c.by ? `<div class="quote__by">${esc(c.by)}</div>` : ''}
         </section>`;
       }
-      const head = `${cueHtml(c, 'K')}<div class="work__head"><h2 class="h2" data-split>${rich(c.heading || '')}</h2>${c.intro ? `<p class="work__intro${String(c.intro).length < 60 ? ' work__intro--line' : ''}" data-fade>${esc(c.intro)}</p>` : ''}</div>`;
+      const head = `<div class="work__head"><h2 class="h2">${rich(c.heading || '')}</h2>${c.intro ? `<p class="work__intro" data-fade>${esc(c.intro)}</p>` : ''}</div>`;
       const text = c.text ? `<div class="chap__text${t === 'text' && c.wide ? ' chap__text--wide' : ''}" data-fade>${paras(c.text)}</div>` : '';
       let body = '';
       if (t === 'image') {
@@ -453,21 +419,17 @@
     quote(q) {
       if (!q.text) return '';
       return `<section class="sec quote" id="quote">
-        <blockquote class="quote__text" data-read style="margin:0 auto">${readWords(q.text)}</blockquote>
-        ${q.by ? `<div class="quote__by mono">— ${esc(q.by)}</div>` : ''}
+        <blockquote class="quote__text" data-read>${readWords(q.text)}</blockquote>
+        ${q.by ? `<div class="quote__by">${esc(q.by)}</div>` : ''}
       </section>`;
     },
     contact(c) {
       const links = (c.links || []).filter(l => l.label && usableUrl(l.url));
-      const pills = [
-        c.email ? `<button class="pill" data-copy-mail="${mailKey(c.email)}">${ICONS.mail} ${T('Afrita netfang', 'Copy email')}</button>` : '',
-        c.phone ? `<a class="pill" href="tel:${esc(c.phone.replace(/\s/g, ''))}">${ICONS.phone} ${esc(c.phone)}</a>` : '',
-        ...links.map(l => `<a class="pill" href="${esc(l.url)}" target="_blank" rel="noopener">${iconFor(l.label, l.url)} ${esc(l.label)}</a>`),
+      const mail = c.email ? `<a class="hero__go" href="#contact" data-mail="${mailKey(c.email)}">${T('Senda tölvupóst', 'Send an email')}</a><button type="button" class="pill" data-copy-mail="${mailKey(c.email)}">${T('Afrita netfang', 'Copy address')}</button>` : '';
+      const pills = [mail,
+        c.phone ? `<a class="pill" href="tel:${esc(c.phone.replace(/\s/g, ''))}">${esc(c.phone)}</a>` : '',
+        ...links.map(l => `<a class="pill" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`),
       ].join('');
-      // the heading is the link: write to her, or else open her first profile
-      const go = c.email ? { href: '#contact', mail: mailKey(c.email), show: T('Senda tölvupóst', 'Send an email'), ext: false }
-        : links[0] ? { href: links[0].url, show: links[0].url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''), ext: true } : null;
-      const head = `<h2 class="h2" data-split>${rich(c.heading || '')}</h2>`;
       const formOn = c.form !== false && scriptUrl(DATA);
       const form = formOn ? `<form class="cform" id="cform" data-fade novalidate>
           <label class="cform__f"><span class="mono">${T('Nafn', 'Name')}</span><input name="name" required autocomplete="name" maxlength="120"></label>
@@ -475,15 +437,11 @@
           <label class="cform__f cform__wide"><span class="mono">${T('Efni', 'Subject')} <em>(${T('valfrjálst', 'optional')})</em></span><input name="subject" maxlength="160"></label>
           <label class="cform__f cform__wide"><span class="mono">${T('Skilaboð', 'Message')}</span><textarea name="message" rows="5" required maxlength="5000"></textarea></label>
           <label class="cform__hp" aria-hidden="true">${T('Ekki fylla út', 'Leave empty')} <input name="website" tabindex="-1" autocomplete="off"></label>
-          <div class="cform__row cform__wide"><button class="hero__go" type="submit"><span>${T('Senda', 'Send')}</span><i>→</i></button><p class="cform__msg mono" role="status"></p></div>
+          <div class="cform__row cform__wide"><button class="hero__go" type="submit">${T('Senda', 'Send')}</button><p class="cform__msg mono" role="status"></p></div>
         </form>` : '';
       return `<section class="sec contact" id="contact" data-sec>
-        ${cueHtml(c, 'Q4')}
+        <h2 class="h2">${rich(c.heading || '')}</h2>
         ${c.text ? `<p class="contact__text" data-fade>${esc(c.text)}</p>` : ''}
-        ${go ? `<a class="contact__link" href="${esc(go.href)}"${go.mail ? ` data-mail="${go.mail}"` : ''}${go.ext ? ' target="_blank" rel="noopener"' : ''}>
-            ${head}<span class="contact__arrow" aria-hidden="true"><i>→</i></span>
-            <span class="contact__addr mono">${esc(go.show)}</span>
-          </a>` : head}
         ${pills ? `<div class="contact__row">${pills}</div>` : ''}
         ${form}
       </section>`;
@@ -504,8 +462,8 @@
         const s = new Date(e.start), t = e.allDay ? '' : `${T('kl.', 'at')} ${String(s.getHours()).padStart(2, '0')}:${String(s.getMinutes()).padStart(2, '0')}`;
         return `<li class="ev__row">
           <span class="ev__date">${tonightWord(e) || soonWord(e)}<b>${s.getDate()}</b><span class="mono">${MONTHS[s.getMonth()]} ${s.getFullYear() !== new Date().getFullYear() ? s.getFullYear() : ''}</span></span>
-          <span class="ev__main"><span class="ev__title">${esc(e.title)}</span><span class="ev__meta mono">${[DAYS[s.getDay()], t, e.place].filter(Boolean).map(esc).join('  ·  ')}</span>${e.note ? `<span class="ev__note">${esc(e.note)}</span>` : ''}
-            <span class="ev__tools mono"><button type="button" data-ics="${esc(e.key)}">${T('+ Í dagatalið', '+ Add to calendar')}</button><a href="${esc(gcalUrl(e))}" target="_blank" rel="noopener">${T('Google dagatal', 'Google Calendar')} ↗</a><button type="button" data-share="${esc(e.key)}">${T('Deila', 'Share')} ↗</button></span></span>
+          <span class="ev__main"><span class="ev__title">${esc(e.title)}</span><span class="ev__meta">${[[DAYS_LONG[s.getDay()].replace(/^./, c => c.toUpperCase()), t].filter(Boolean).join(' '), e.place].filter(Boolean).map(esc).join(', ')}</span>${e.note ? `<span class="ev__note">${esc(e.note)}</span>` : ''}
+            <span class="ev__tools mono"><button type="button" data-ics="${esc(e.key)}">${T('Setja í dagatalið', 'Add to calendar')}</button><a href="${esc(gcalUrl(e))}" target="_blank" rel="noopener">${T('Google dagatal', 'Google Calendar')} ↗</a><button type="button" data-share="${esc(e.key)}">${T('Deila', 'Share')} ↗</button></span></span>
           <span class="ev__act">${e.seats > 0 ? `<span class="ev__left mono${e.left > 0 ? '' : ' is-full'}">${e.left > 0 ? seatsText(e.left) : T('Uppselt', 'Sold out')}</span>${e.left > 0 ? `<button type="button" class="pill ev__res" data-res="${esc(e.key)}">${T('Taka frá sæti', 'Reserve seats')}</button>` : `<button type="button" class="pill ev__res ev__wl" data-res="${esc(e.key)}">${T('Biðlisti', 'Waiting list')}</button>`}` : ''}${progOf(DATA, e) ? `<a class="pill ev__go" href="${esc(progUrl(progOf(DATA, e)))}">${T('Leikskrá', 'Programme')}</a>` : ''}${e.link ? `<a class="pill ev__go${TIX.test(e.link) ? ' ev__tix' : ''}" href="${esc(e.link)}" target="_blank" rel="noopener">${TIX.test(e.link) ? T('Miðar', 'Tickets') : T('Nánar', 'More')} ↗</a>` : ''}</span>
           ${e.seats > 0 && e.left > 0 ? `<form class="res" data-key="${esc(e.key)}" hidden novalidate>
             <label><span class="mono">${T('Nafn', 'Name')}</span><input name="name" autocomplete="name" required maxlength="80"></label>
@@ -526,7 +484,7 @@
       }).join('');
       list._evs = evs;
       reserve(list, src); showTools(list);
-      if (hasGsap) { gsap.from($$('.ev__row', list), { rotateX: -80, opacity: 0, transformPerspective: 900, transformOrigin: '50% 0%', duration: 1.1, ease: 'expo.out', stagger: .08 }); ScrollTrigger.refresh(); }
+      if (hasGsap) { gsap.from($$('.ev__row', list), { opacity: 0, duration: .5, ease: 'power1.out', stagger: .06 }); ScrollTrigger.refresh(); }
     });
   }
 
@@ -535,7 +493,7 @@
      where, and how many seats are left, and the light at the end of the corridor burns hotter
      as curtain time comes. During the show the site goes quiet. After it, until noon the next
      day, it says thank you and points to the show's guestbook. */
-  let NIGHT = null, QUIET = false, nightTimer = 0;
+  let NIGHT = null, nightTimer = 0;
   function nightOf(evs, t) {
     const shows = (evs || []).filter(e => !e.allDay && isFinite(at(e.start)) && isFinite(at(e.end)));
     const live = shows.find(e => at(e.start) <= t && t < at(e.end));
@@ -555,7 +513,7 @@
   function soonWord(e) {
     const day = ms => Math.floor(ms / 864e5), n = day(at(e.start)) - day(now());
     if (!(n >= 0 && n <= 13)) return '';
-    return `<i class="ev__now ev__soon mono">${n === 0 ? T('Í dag', 'Today') : n === 1 ? T('Á morgun', 'Tomorrow') : T(`Eftir ${n} daga`, `In ${n} days`)}</i>`;
+    return `<i class="ev__now">${n === 0 ? T('Í dag', 'Today') : n === 1 ? T('Á morgun', 'Tomorrow') : T(`Eftir ${n} daga`, `In ${n} days`)}</i>`;
   }
   function gcalUrl(e) {
     const z = s => new Date(at(s)).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
@@ -565,7 +523,7 @@
   }
   function tonightWord(e) {
     const n = NIGHT && NIGHT.e.key === e.key && NIGHT.e.start === e.start ? NIGHT.mode : '';
-    return n === 'soon' ? `<i class="ev__now mono">${T('Í kvöld', 'Tonight')}</i>` : n === 'live' ? `<i class="ev__now mono is-live">${T('Í gangi', 'On now')}</i>` : '';
+    return n === 'soon' ? `<i class="ev__now">${T('Í kvöld', 'Tonight')}</i>` : n === 'live' ? `<i class="ev__now is-live">${T('Í gangi', 'On now')}</i>` : '';
   }
   function showNight() {
     const src = scriptUrl(DATA || {});
@@ -581,13 +539,12 @@
     let strip = $('#night');
     document.body.classList.toggle('has-night', !!n);
     document.body.classList.toggle('is-live', !!n && n.mode === 'live');
-    QUIET = !!n && n.mode === 'live';
     if (journey && journey.heat) {
       const t = now(), h = !n ? 0 : n.mode === 'live' ? 1 : n.mode === 'after' ? .25 : Math.max(.15, 1 - (at(n.e.start) - t) / (8 * 36e5));
       journey.heat(h);
     }
     if (!n) { if (strip) strip.remove(); return; }
-    if (!strip) { strip = document.createElement('div'); strip.id = 'night'; strip.className = 'night mono'; document.body.prepend(strip); }
+    if (!strip) { strip = document.createElement('div'); strip.id = 'night'; strip.className = 'night mono dark'; document.body.prepend(strip); }
     const e = n.e, t = now(), prog = progOf(DATA, e);
     const left = e.seats > 0 ? (e.left > 0 ? seatsText(e.left) : T('Uppselt', 'Sold out')) : '';
     const mins = Math.round((at(e.start) - t) / 6e4);
@@ -599,7 +556,7 @@
     } else if (n.mode === 'live') {
       html = `<span class="night__dot"></span><b>${T('Sýning í gangi', 'Show in progress')}</b><span>${esc(String(e.title).replace(/\*/g, ''))}</span><span class="night__place">${T('til kl.', 'until')} ${hhmm(at(e.end))}</span>${prog ? `<a class="night__go" href="${esc(progUrl(prog))}">${T('Leikskrá', 'Programme')} →</a>` : ''}`;
     } else {
-      html = `<span class="night__star">✦</span><b>${T('Takk fyrir komuna', 'Thank you for coming')}</b><span>${esc(String(e.title).replace(/\*/g, ''))}</span>${prog ? `<a class="night__go" href="${esc(progUrl(prog, '#gestabok'))}">${T('Skildu eftir orð í gestabókinni', 'Leave a word in the guestbook')} →</a>` : ''}`;
+      html = `<span class="night__dot"></span><b>${T('Takk fyrir komuna', 'Thank you for coming')}</b><span>${esc(String(e.title).replace(/\*/g, ''))}</span>${prog ? `<a class="night__go" href="${esc(progUrl(prog, '#gestabok'))}">${T('Skildu eftir orð í gestabókinni', 'Leave a word in the guestbook')} →</a>` : ''}`;
     }
     strip.dataset.mode = n.mode;
     if (strip._h !== html) { strip.innerHTML = `<div class="night__in">${html}</div>`; strip._h = html; }
@@ -709,7 +666,7 @@
   // videos (her showreel, a work's trailer) play over the page
   function videoBox() {
     const box = document.createElement('div');
-    box.className = 'vb'; box.innerHTML = `<div class="vb__frame"></div><button class="vb__x mono" type="button">${T('Loka', 'Close')} ✕</button>`;
+    box.className = 'vb dark'; box.innerHTML = `<div class="vb__frame"></div><button class="vb__x mono" type="button">${T('Loka', 'Close')} ✕</button>`;
     document.body.append(box);
     const frame = $('.vb__frame', box);
     const close = () => { box.classList.remove('on'); setTimeout(() => { frame.innerHTML = ''; }, 400); lenis && lenis.start(); };
@@ -769,7 +726,7 @@
     const src = box.dataset.src, alt = box.dataset.alt;
     let S = null, day = null, pick = null, born = Date.now(), STRIP_X = 0;
     const fail = () => {
-      box.innerHTML = `<div class="bk__empty"><p>${T('Bókunardagatalið svarar ekki í augnablikinu.', 'The booking calendar is not answering right now.')}</p>${alt ? `<a class="hero__go" href="${esc(alt)}" target="_blank" rel="noopener"><span>${T('Bóka á bókunarsíðu Google', 'Book on Google’s booking page')}</span><i>→</i></a>` : `<a class="hero__go" href="#contact" data-link><span>${T('Sendu mér línu', 'Send me a line')}</span><i>→</i></a>`}</div>`;
+      box.innerHTML = `<div class="bk__empty"><p>${T('Bókunardagatalið svarar ekki í augnablikinu.', 'The booking calendar is not answering right now.')}</p>${alt ? `<a class="hero__go" href="${esc(alt)}" target="_blank" rel="noopener"><span>${T('Bóka á bókunarsíðu Google', 'Book on Google’s booking page')}</span></a>` : `<a class="hero__go" href="#contact" data-link><span>${T('Sendu mér línu', 'Send me a line')}</span></a>`}</div>`;
     };
     const load = () => fetch(src + '?a=slots').then(r => r.json()).then(j => { if (!j || !j.ok) throw 0; S = j; draw(); }).catch(fail);
     function draw() {
@@ -778,7 +735,7 @@
       else (S.slots || []).forEach(x => { const d = new Date(x); (by[dayKey(d)] = by[dayKey(d)] || []).push(d); });
       const keys = Object.keys(by).sort();
       if (!S.on || !keys.length) {
-        box.innerHTML = `<div class="bk__empty"><p>${T('Engir lausir tímar næstu vikurnar.', 'No open times in the coming weeks.')}</p><a class="hero__go" href="#contact" data-link><span>${T('Sendu mér frekar línu', 'Send me a line instead')}</span><i>→</i></a></div>`;
+        box.innerHTML = `<div class="bk__empty"><p>${T('Engir lausir tímar næstu vikurnar.', 'No open times in the coming weeks.')}</p><a class="hero__go" href="#contact" data-link><span>${T('Sendu mér frekar línu', 'Send me a line instead')}</span></a></div>`;
         return;
       }
       if (!day || !by[day]) day = keys[0];
@@ -806,7 +763,7 @@
             <label class="cform__f"><span class="mono">${T('Netfang', 'Email')}</span><input name="email" type="email" required autocomplete="email" maxlength="160"></label>
             <label class="cform__f"><span class="mono">${T('Um hvað?', 'What about?')} <em>(${T('valfrjálst', 'optional')})</em></span><textarea name="note" rows="3" maxlength="1500"></textarea></label>
             <label class="cform__hp" aria-hidden="true">${T('Ekki fylla út', 'Leave empty')} <input name="website" tabindex="-1" autocomplete="off"></label>
-            <div class="cform__row"><button class="hero__go" type="submit"><span>${T('Bóka tímann', 'Book this time')}</span><i>→</i></button><p class="cform__msg mono" role="status"></p></div>`
+            <div class="cform__row"><button class="hero__go" type="submit"><span>${T('Bóka tímann', 'Book this time')}</span></button><p class="cform__msg mono" role="status"></p></div>`
             : `<p class="bk__hint">${T('Veldu tíma — staðfesting og fundarboð kemur í tölvupósti.', 'Pick a time — a confirmation and invitation come by email.')}</p>`}
           </form>
         </div>`;
@@ -875,7 +832,7 @@
     const u = String(x.src || '').trim(), name = String(x.title || '').replace(/\*/g, ''), title = rich(x.title || '');
     const note = x.note ? `<span class="aud__note">${esc(x.note)}</span>` : '';
     const sp = u.match(/open\.spotify\.com\/(?:intl-[\w-]+\/)?(track|episode|show|album|playlist)\/(\w+)/i);
-    const col = String(((d || DATA || {}).theme || {}).accent || '#ff5a36').replace('#', '');
+    const col = String(((d || DATA || {}).theme || {}).accent || '#d42c16').replace('#', '');
     const head = x.title ? `<b class="aud__title">${title}</b>` : '';
     if (/^https:\/\/(on\.|m\.)?soundcloud\.com\//i.test(u)) return `<div class="aud aud--embed">${head}${note}<iframe data-src="https://w.soundcloud.com/player/?url=${encodeURIComponent(u)}&color=%23${esc(col)}&auto_play=false&hide_related=true&show_comments=false&show_reposts=false&show_teaser=false&visual=false" height="120" allow="autoplay" title="${esc(name || 'SoundCloud')}"></iframe></div>`;
     if (sp) return `<div class="aud aud--embed">${head}${note}<iframe data-src="https://open.spotify.com/embed/${sp[1].toLowerCase()}/${sp[2]}?theme=0" height="${/track|episode/i.test(sp[1]) ? 152 : 352}" allow="encrypted-media; clipboard-write" title="${esc(name || 'Spotify')}"></iframe></div>`;
@@ -969,66 +926,17 @@
       const mm = gsap.matchMedia();
 
       if (!REDUCED) {
-      // headings: letters rise out of a mask
-      $$('[data-split]').forEach(el => {
-        const s = new SplitText(el, { type: 'lines,words,chars', linesClass: 'line-mask' });
-        el._chars = s.chars;
-        if (el.closest('.sec--landing')) return;   // the journey lands on it: it is already there
-        if (el.closest('#sections') && el.classList.contains('h2')) return;   // section headings fly in instead
-        gsap.from(s.chars, { yPercent: 110, rotateX: -95, z: -60, transformPerspective: 500, transformOrigin: '50% 100%', duration: 1.3, ease: 'expo.out', stagger: .025, scrollTrigger: { trigger: el, start: 'top 88%' } });
-      });
-      $$('[data-lines]').forEach(el => {
-        const s = new SplitText(el, { type: 'lines', linesClass: 'line-mask' });
-        const inner = s.lines.map(l => { const w = document.createElement('span'); w.style.display = 'block'; while (l.firstChild) w.appendChild(l.firstChild); l.appendChild(w); return w; });
-        gsap.from(inner, { yPercent: 105, duration: 1.2, ease: 'expo.out', stagger: .08, scrollTrigger: { trigger: el, start: 'top 85%' } });
-      });
-      $$('[data-fade]').filter(el => !el.closest('.sec--landing')).forEach(el => gsap.from(el, { y: 30, opacity: 0, duration: 1.2, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 88%' } }));
-      // lists fold down toward you, one line after another
-      // (the work list only rises: tilted, its big titles leaned like italics while they came in)
-      $$('.work__list').forEach(el => gsap.from(el.children, { y: 40, opacity: 0, duration: 1.1, ease: 'expo.out', stagger: .09, scrollTrigger: { trigger: el, start: 'top 85%' } }));
-      $$('[data-stagger]').filter(el => !el.closest('.sec--landing') && !el.matches('.work__list')).forEach(el => gsap.from(el.children, { rotateX: -80, y: 30, opacity: 0, transformPerspective: 900, transformOrigin: '50% 0%', duration: 1.2, ease: 'expo.out', stagger: .09, scrollTrigger: { trigger: el, start: 'top 85%' } }));
-      $$('.cue').filter(el => !el.closest('.sec--landing')).forEach(el => gsap.fromTo(el, { '--rule-x': 0 }, { '--rule-x': 1, duration: 1.6, ease: 'expo.inOut', scrollTrigger: { trigger: el, start: 'top 90%' } }));
-
-      // headings fly in from the far right and come to rest only as they near the top of the screen
-      // the words beside a heading are uncovered in its wake: hidden where the title has not yet passed, so they never show through it
-      $$('#sections .h2').filter(el => !el.closest('.sec--landing')).forEach(el => {
-        const link = el.closest('.contact__link'), arrow = link && $('.contact__arrow', link);   // Hafðu samband: its arrow travels with it
-        const head = el.parentElement, follow = head && head.matches('.work__head, .gal__head') ? el.nextElementSibling : null;
-        const SOFT = 90;
-        const wake = () => {
-          if (!follow) return;
-          const t = el.getBoundingClientRect(), f = follow.getBoundingClientRect();
-          const x = t.right - f.left, beside = f.top < t.bottom && f.bottom > t.top;
-          const m = beside && x > -SOFT ? `linear-gradient(to right, transparent ${Math.round(x)}px, #000 ${Math.round(x + SOFT)}px)` : '';
-          if (follow._m !== m) { follow._m = m; follow.style.maskImage = m; follow.style.webkitMaskImage = m; }
-        };
-        gsap.fromTo(arrow ? [el, arrow] : el, { x: () => innerWidth * .8 }, { x: 0, ease: 'power1.out', onUpdate: wake, scrollTrigger: { trigger: el, start: 'top 100%', end: 'top 14%', scrub: true, invalidateOnRefresh: true, onRefresh: wake } });
-        if (follow) requestAnimationFrame(wake);
-      });
-
-      // Verk: each title is pulled into focus, word by word, like a lens finding it
-      $$('.work__title').forEach(t => {
-        const sp = new SplitText(t, { type: 'words' });
-        gsap.fromTo(sp.words, { opacity: 0, filter: 'blur(14px)', scale: 1.18, transformOrigin: '0% 60%' },
-          { opacity: 1, filter: 'blur(0px)', scale: 1, ease: 'power2.out', stagger: .14, scrollTrigger: { trigger: t, start: 'top 94%', end: 'top 58%', scrub: .4 } });
-      });
-
-      // read-along text: words light up as the reader reaches them
-      // words come forward out of the depth and light up as the reader reaches them
-      // on a phone the text is only a few lines tall, so the same reading would be over in one flick:
-      // there the whole section is the trigger, and the words come in over most of a screen and a half of scrolling
-      const readIn = (el, st) => gsap.fromTo($$('.word', el), { opacity: 0, z: -260, rotateX: 50, transformPerspective: 700 }, { opacity: 1, z: 0, rotateX: 0, stagger: .1, ease: 'none', scrollTrigger: { scrub: true, ...st } });
-      // finished while the whole text is still on the screen (it used to end with the text half gone)
-      mm.add('(min-width: 861px)', () => $$('[data-read]').forEach(el => readIn(el, { trigger: el, start: 'top 92%', end: 'bottom 64%' })));
-      mm.add('(max-width: 860px)', () => $$('[data-read]').forEach(el => { const sec = el.closest('.quote') || el; readIn(el, { trigger: sec === el ? el : $('.quote__text', sec) || el, start: 'top 92%', end: 'bottom 66%' }); }));
+      // the page is still. What comes into view fades up a little, once, and is then simply there
+      const rise = (els, trigger, stagger = 0) => gsap.from(els, { y: 18, opacity: 0, duration: .7, ease: 'power2.out', stagger, scrollTrigger: { trigger, start: 'top 92%', once: true } });
+      $$('[data-fade]').filter(el => !el.closest('.sec--landing')).forEach(el => rise(el, el));
+      $$('[data-stagger]').filter(el => !el.closest('.sec--landing')).forEach(el => rise(el.children, el, .05));
+      // the one sentence on red is read aloud: its words light up as the reader reaches them, done while all of it is on the screen
+      $$('[data-read]').forEach(el => gsap.fromTo($$('.word', el), { opacity: .28 }, { opacity: 1, stagger: .1, ease: 'none', scrollTrigger: { trigger: el, start: 'top 82%', end: 'bottom 60%', scrub: true } }));
       }
 
-      // past the opening, the bar sits on its own black ground, so the menu never runs into the page's words
+      // past the opening, the bar sits on its own ground, so the menu never runs into the page's words
       const bar = $('.bar');
-      if (bar && (DATA.theme || {}).solidBar !== false) REDUCED ? bar.classList.add('is-solid') : ScrollTrigger.create({ start: () => HERO_ST ? HERO_ST.end - 2 : $('.hero').offsetHeight * .6, end: 'max', onToggle: s => bar.classList.toggle('is-solid', s.isActive) });
-
-      // reading progress, a hairline along the top
-      gsap.fromTo('#progress', { scaleX: 0 }, { scaleX: 1, ease: 'none', scrollTrigger: { start: 0, end: 'max', scrub: true } });
+      if (bar && (DATA.theme || {}).solidBar !== false) ScrollTrigger.create({ start: () => HERO_ST ? HERO_ST.end - 2 : $('.hero').offsetHeight - 66, end: 'max', onEnter: () => bar.classList.add('is-solid'), onLeaveBack: () => bar.classList.remove('is-solid') });
 
       // hero: the journey. Pinned; scrolling flies the camera down the corridor and through the doorway.
       const hero = $('.hero');
@@ -1043,7 +951,7 @@
           .to('.hero__foot', { opacity: 0, y: 20, duration: .04, ease: 'power1.in' }, 0);
       }
       // landing: the line under the heading is written in while the heading holds still,
-      // each word turning up out of the dark the way the journey's words did, the heading rising to make room
+      // word by word, the heading rising to make room
       const lead = $('.land-lead');
       if (lead) {
         const words = $$('.word', lead), core = $('.land-core');
@@ -1052,20 +960,19 @@
         LAND_ST = tl.scrollTrigger;
         // written in over the first part of the pin; the rest of it is the beat where the line sits alone
         tl.to(core, { y: () => -lead.offsetHeight * LIFT, ease: 'power1.inOut', duration: WRITE }, 0)
-          .fromTo(words, { opacity: 0, z: -340, yPercent: 60, rotateX: -55, filter: 'blur(10px)', transformPerspective: 700 },
-            { opacity: 1, z: 0, yPercent: 0, rotateX: 0, filter: 'blur(0px)', ease: 'power2.out', duration: .33, stagger: { each: (WRITE - .38) / Math.max(1, words.length) } }, .05)
+          .fromTo(words, { opacity: 0, yPercent: 35 },
+            { opacity: 1, yPercent: 0, ease: 'power2.out', duration: .33, stagger: { each: (WRITE - .38) / Math.max(1, words.length) } }, .05)
           .set({}, {}, 1);
         // then the heading and its line rise to the top of the screen, and the rest of the section joins below them
-        const rest = $$('.sec--landing .land-rest'), cue = $('.land-core .cue');
+        const rest = $$('.sec--landing .land-rest');
         // paragraph by paragraph, fact by fact, in reading order (top to bottom, left to right), each its own soft rise
         const pieces = rest.flatMap(el => el.matches('.about') ? $$('.about__body > *, .facts > li', el) : [el])
           .map(el => ({ el, r: el.getBoundingClientRect() })).sort((a, b) => (a.r.top - b.r.top) || (a.r.left - b.r.left)).map(o => o.el);
         pieces.forEach((el, k) => {
           const st = () => LAND_ST.end - innerHeight * .09 + innerHeight * .045 * k;
-          gsap.fromTo(el, { opacity: 0, y: 34, filter: 'blur(6px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', ease: 'power2.out',
+          gsap.fromTo(el, { opacity: 0, y: 20 }, { opacity: 1, y: 0, ease: 'power2.out',
             scrollTrigger: { start: st, end: () => st() + innerHeight * .26, scrub: .7, invalidateOnRefresh: true } });
         });
-        if (cue) gsap.to(cue, { opacity: 0, ease: 'none', scrollTrigger: { start: () => LAND_ST.end, end: () => LAND_ST.end + (landTop() - LAND_ST.end) * .6, scrub: true } });
       }
 
       // gallery: a row of pictures you move sideways (swipe, trackpad, drag, or the arrows); the page scrolls on past it
@@ -1073,7 +980,7 @@
       if (track) {
         const items = () => $$('.gal__item', track).filter(f => f.style.display !== 'none');
         const pad = () => parseFloat(getComputedStyle(track).paddingLeft) || 0;
-        const count = n => { const el = $('#galN'); if (el) el.textContent = String(n).padStart(2, '0'); };
+        const count = n => { const el = $('#galN'); if (el) el.textContent = n; };
         const prev = $('.gal__prev'), next = $('.gal__next');
         const on = () => {
           const its = items(); if (!its.length) return;
@@ -1115,14 +1022,10 @@
         const drop = () => { const f = img.closest('.gal__item'); if (f && f.style.display !== 'none') { f.style.display = 'none'; ScrollTrigger.refresh(); } };
         if (img.complete && !img.naturalWidth && img.src) drop(); else img.addEventListener('error', drop, { once: true });
       });
-      // free arrangement: each picture rises into place, and drifts a little with its depth
+      // free arrangement: each picture rises into place
       const stage = $('#galStage');
       if (stage && !REDUCED) mm.add('(min-width: 861px)', () => {
-        $$('.gal__item', stage).forEach(fig => {
-          gsap.from(fig, { y: 70, opacity: 0, duration: 1.3, ease: 'expo.out', scrollTrigger: { trigger: fig, start: 'top 92%' } });
-          const depth = ((parseInt(fig.style.zIndex) || 1) % 3) + 1;
-          gsap.fromTo($('.gal__frame', fig), { y: 24 * depth }, { y: -24 * depth, ease: 'none', scrollTrigger: { trigger: fig, start: 'top bottom', end: 'bottom top', scrub: true } });
-        });
+        $$('.gal__item', stage).forEach(fig => gsap.from(fig, { y: 24, opacity: 0, duration: .8, ease: 'power2.out', scrollTrigger: { trigger: fig, start: 'top 92%', once: true } }));
       });
 
       // nav: mark the section in view
@@ -1140,20 +1043,6 @@
       window.__ttRO = new ResizeObserver(() => { const h = document.body.scrollHeight; if (Math.abs(h - hh) < 3) return; hh = h; clearTimeout(t); t = setTimeout(() => ScrollTrigger.refresh(), 250); });
       window.__ttRO.observe(document.body);
     }
-  }
-
-  // marquee runs forever, faster and in the scroll direction while scrolling
-  function marquee() {
-    const tr = $('#marquee'); if (!tr || !hasGsap || REDUCED) return;
-    let x = 0, dir = -1;
-    gsap.ticker.add((t, dt) => {
-      const v = lenis ? lenis.velocity : 0;
-      if (Math.abs(v) > .3) dir = v > 0 ? -1 : 1;
-      x += dir * (0.045 + Math.min(Math.abs(v) * .02, .5)) * dt * (QUIET ? .15 : 1);
-      const half = tr.scrollWidth / 2;
-      if (half > 0) { if (x <= -half) x += half; if (x > 0) x -= half; }
-      tr.style.transform = `translate3d(${x}px,0,0)`;
-    });
   }
 
   // Verk: a row opens its own panel in place; one open at a time; #verk-… opens (and shows) that one
@@ -1178,31 +1067,6 @@
     if (m && m.classList.contains('work__row')) { setOpen(m, true); setTimeout(() => m.scrollIntoView({ block: 'start', behavior: 'smooth' }), 400); }
   }
 
-  // phones have no hover: a still line across the middle of the screen lights the work it passes through
-  let focusOff = null;
-  function workFocus() {
-    if (focusOff) focusOff();
-    focusOff = null;
-    if (FINE) return;
-    const rows = $$('.work__row');
-    if (!rows.length) return;
-    let on = null, queued = false;
-    const pick = () => {
-      queued = false;
-      const y = innerHeight * .5;
-      const hit = rows.find(r => { const b = r.getBoundingClientRect(); return b.top <= y && b.bottom > y; }) || null;
-      if (hit === on) return;
-      if (on) on.classList.remove('is-on');
-      if (hit) hit.classList.add('is-on');
-      on = hit;
-    };
-    const tick = () => { if (!queued) { queued = true; requestAnimationFrame(pick); } };
-    addEventListener('scroll', tick, { passive: true });
-    addEventListener('resize', tick);
-    pick();
-    focusOff = () => { removeEventListener('scroll', tick); removeEventListener('resize', tick); if (on) on.classList.remove('is-on'); };
-  }
-
   /* the door backstage: hold the name in the bar (about a second) and Baksviðs opens — her own room.
      Nothing on the page says it is there; a plain click still goes to the top. */
   function backstage() {
@@ -1220,17 +1084,6 @@
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => mark.addEventListener(ev, stop));
     mark.addEventListener('click', e => { if (went) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
     mark.addEventListener('contextmenu', e => { if (t || went) e.preventDefault(); });
-  }
-
-  function magnets() {
-    if (!FINE || !hasGsap || REDUCED) return;
-    document.addEventListener('pointermove', e => {
-      $$('[data-magnet]').forEach(el => {
-        const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-        const dx = e.clientX - cx, dy = e.clientY - cy, d = Math.hypot(dx, dy);
-        gsap.to(el, d < 110 ? { x: dx * .3, y: dy * .3, duration: .5, ease: 'power3' } : { x: 0, y: 0, duration: .8, ease: 'elastic.out(1,.4)' });
-      });
-    }, { passive: true });
   }
 
   /* a click on her name (or a link whose way runs through the opening) does not play the words:
@@ -1333,13 +1186,13 @@
   // gallery lightbox: click a picture, arrows/swipe to step, Esc or click to close
   function lightbox() {
     const box = document.createElement('div');
-    box.className = 'lb'; box.innerHTML = `<img alt=""><div class="lb__cap mono"></div><button class="lb__x mono" aria-label="${T('Loka', 'Close')}">${T('Loka', 'Close')} ✕</button><button class="lb__p" aria-label="${T('Fyrri', 'Previous')}">←</button><button class="lb__n" aria-label="${T('Næsta', 'Next')}">→</button>`;
+    box.className = 'lb dark'; box.innerHTML = `<img alt=""><div class="lb__cap mono"></div><button class="lb__x mono" aria-label="${T('Loka', 'Close')}">${T('Loka', 'Close')} ✕</button><button class="lb__p" aria-label="${T('Fyrri', 'Previous')}">←</button><button class="lb__n" aria-label="${T('Næsta', 'Next')}">→</button>`;
     document.body.appendChild(box);
     let k = 0, items = [];
     const show = i => {
       k = (i + items.length) % items.length; const it = items[k];
       const img = $('img', box); img.src = it.full || it.src; img.alt = it.caption || '';
-      $('.lb__cap', box).textContent = `${String(k + 1).padStart(2, '0')} / ${String(items.length).padStart(2, '0')}  ${it.caption || ''}${it.credit ? '  © ' + it.credit : ''}`;
+      $('.lb__cap', box).textContent = `${k + 1} / ${items.length}   ${it.caption || ''}${it.credit ? '  © ' + it.credit : ''}`;
     };
     const open = i => { items = ((DATA.gallery || {}).items || []).filter(x => x.src); show(i); box.classList.add('on'); lenis && lenis.stop(); };
     const close = () => { box.classList.remove('on'); lenis && lenis.start(); };
@@ -1374,7 +1227,7 @@
     const wrap = n => { if (n.nodeType === 3) { const f = document.createDocumentFragment(); n.data.split(/(\s+)/).forEach(t => { if (!t) return; if (/^\s+$/.test(t)) return f.append(t); const s = document.createElement('span'); s.className = 'w'; s.style.animationDelay = (.9 + k++ * .22) + 's'; s.textContent = t; f.append(s); }); n.replaceWith(f); } else [...n.childNodes].forEach(wrap); };
     [...line.childNodes].forEach(wrap);
     const snow = $('.gift__snow', el);
-    if (snow && !snow.children.length) snow.innerHTML = Array.from({ length: 26 }, () => `<i style="left:${(Math.random() * 100).toFixed(1)}%;font-size:${(6 + Math.random() * 10).toFixed(0)}px;animation-duration:${(9 + Math.random() * 14).toFixed(1)}s;animation-delay:-${(Math.random() * 20).toFixed(1)}s;--dx:${(Math.random() * 120 - 60).toFixed(0)}px">✦</i>`).join('');
+    if (snow && !snow.children.length) snow.innerHTML = Array.from({ length: 26 }, () => `<i style="left:${(Math.random() * 100).toFixed(1)}%;font-size:${(6 + Math.random() * 10).toFixed(0)}px;animation-duration:${(9 + Math.random() * 14).toFixed(1)}s;animation-delay:-${(Math.random() * 20).toFixed(1)}s;--dx:${(Math.random() * 120 - 60).toFixed(0)}px"></i>`).join('');
     return new Promise(res => {
       const go = () => { el.classList.add('is-out'); setTimeout(() => { el.remove(); document.documentElement.classList.remove('has-gift'); }, 1200); res(); };
       $('#giftOpen').addEventListener('click', go, { once: true });
@@ -1423,17 +1276,18 @@
     RAW = d;
     if (ctx) { ctx.revert(); ctx = null; }
     render(d);
-    loadEvents(); lazyFrames(); audioPlayers(); calmSwitch(); contactForm(); booking(); cvButton(); showNight(); notifyForm(); workFocus(); workPops();
+    loadEvents(); lazyFrames(); audioPlayers(); calmSwitch(); contactForm(); booking(); cvButton(); showNight(); notifyForm(); workPops();
     if (!booted) {
       booted = true;
-      smooth(); magnets(); links(); backstage();
+      smooth(); links(); backstage();
       // whenever the scroll comes to rest past the opening, the opening has landed (even if frames were skipped on the way)
-      ScrollTrigger.addEventListener('scrollEnd', () => { if (journey && HERO_ST && scrollY >= HERO_ST.end) journey.finish(); }); lightbox(); videoBox(); marquee();
+      ScrollTrigger.addEventListener('scrollEnd', () => { if (journey && HERO_ST && scrollY >= HERO_ST.end) journey.finish(); }); lightbox(); videoBox();
       // rebuild the corridor when the width changes (phones change height while scrolling; ignore that)
       let rw = innerWidth; addEventListener('resize', () => { heroHeight(); if (!journey) { drawName(); return; } journey.resize(); if (innerWidth !== rw) { rw = innerWidth; ScrollTrigger.refresh(); } });
       if (FINE) addEventListener('pointermove', e => { if (journey && scrollY < innerHeight * 8) journey.look(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); }, { passive: true });
       // the journey paints its words into textures, so repaint once the real fonts are in
-      const faces = [...((DATA.theme || {}).type === 'grotesk' ? ['400 100px "Space Grotesk"'] : []),'400 100px "Cormorant"', 'italic 400 100px "Cormorant"', '400 100px "Instrument Serif"', 'italic 400 100px "Instrument Serif"', '400 100px "JetBrains Mono"', '500 40px "JetBrains Mono"'];
+      const cs = getComputedStyle(document.body), disp = cs.getPropertyValue('--display').trim(), dw = cs.getPropertyValue('--dw').trim() || 500;
+      const faces = [`${dw} 100px ${disp}`, `${cs.getPropertyValue('--lean').trim() || 'normal'} ${dw} 100px ${disp}`];
       (document.fonts ? Promise.all(faces.map(f => document.fonts.load(f, 'Ððabc'))).then(() => document.fonts.ready) : Promise.resolve()).then(() => { if (journey) journey.size(); else drawName(); ScrollTrigger.refresh(); loaded('type', 10); });
       animate(); intro();
       // the page is drawn: now fetch the corridor (in the admin's preview too, so she sees the real thing)
