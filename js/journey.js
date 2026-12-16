@@ -6,8 +6,8 @@
    Everything is painted once into textures; scrolling only moves the camera, and the camera
    glides toward the scroll position every frame, so motion never steps or flickers.
 
-   The corridor ends, the dark opens, and far ahead hangs the light page: a copy of the first
-   section's top (its heading), drawn from the real page (o.snap). The camera slows and
+   The corridor ends, the dark opens, and far ahead hangs a lit page: a copy of the first
+   section's top (cue + heading), drawn from the real page (o.snap). The camera slows and
    lands on it until it fills the screen exactly, then hands over: o.onLand(true) tells the
    page to hide the scene, and the real section is waiting underneath, pixel for pixel.
 
@@ -16,7 +16,7 @@
    ends, and at her name) and eases up between them, and it slows a long way into the landing.
    Scroll and camera never stop and start: only the pace changes, gently.
 
-   Journey.build(root, {first, last, words:[{t, lean}], tags, gate:{label}, snap(), onLand(bool)})
+   Journey.build(root, {first, last, words:[{t, lean}], tags, gate:{cue, label}, snap(), onLand(bool)})
    → { set(p 0..1), look(x, y -1..1), flip(bool), size(), resize(), screens, destroy() } */
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 
@@ -50,8 +50,11 @@ const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
 let shared = null;        // one WebGL context for the page, reused across rebuilds (the admin preview rebuilds often)
 
-// the colours and the type come from the page (index.html: TTType, shared with the first drawing of her name)
-const css = () => window.TTType();
+function css() {
+  const r = getComputedStyle(document.documentElement), b = getComputedStyle(document.body);
+  const v = (n, d) => (b.getPropertyValue(n) || r.getPropertyValue(n) || d).trim();   // body wins: the font choice lives there
+  return { ink: v('--ink', '#0c0a09'), paper: v('--paper', '#efe7dc'), accent: v('--accent', '#ff5a36'), display: v('--display', '"Instrument Serif", serif'), mono: v('--mono', 'monospace') };
+}
 
 function build(root, o) {
   if (!shared) {
@@ -84,18 +87,22 @@ function build(root, o) {
   const mat = (map, extra = {}) => { const m = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, fog: true, ...extra }); disposables.push(m); return m; };
   const plane = (w, h) => { const g = new THREE.PlaneGeometry(w, h); disposables.push(g); return g; };
 
-  const face = (fs, lean) => `${lean ? C.lean : 'normal'} ${C.dw} ${fs}px ${C.display}`;
-  const type = (ctx, fs, lean) => { ctx.font = face(fs, lean); if ('letterSpacing' in ctx) ctx.letterSpacing = fs * C.track + 'px'; };
-  // one line of her words, measured so it can be drawn and tiled
+  // one line of tags, measured so it can be drawn and tiled
   function runOf(ctx, tags, k, fs) {
-    const t = tags.slice(k % tags.length).concat(tags.slice(0, k % tags.length)), air = fs * .55;
-    type(ctx, fs);
-    const parts = t.map(w => ({ w, tw: ctx.measureText(w).width + air }));
-    return { parts, width: parts.reduce((a, p) => a + p.tw, 0) };
+    const t = tags.slice(k % tags.length).concat(tags.slice(0, k % tags.length));
+    const parts = t.map((w, i) => ({ w, it: (i + k) % 3 === 1 }));
+    let width = 0;
+    parts.forEach(p => { ctx.font = `${p.it ? 'italic ' : ''}400 ${fs}px ${C.display}`; p.tw = ctx.measureText(p.w).width; width += p.tw + fs * 1.05; });
+    return { parts, width };
   }
   function drawRun(ctx, run, x, y, fs, color) {
-    type(ctx, fs); ctx.fillStyle = color;
-    for (const p of run.parts) { ctx.fillText(p.w, x, y); x += p.tw; }
+    for (const p of run.parts) {
+      ctx.font = `${p.it ? 'italic ' : ''}400 ${fs}px ${C.display}`;
+      ctx.fillStyle = color; ctx.fillText(p.w, x, y);
+      x += p.tw + fs * .38;
+      ctx.fillStyle = C.accent; ctx.font = `400 ${fs * .3}px ${C.display}`; ctx.fillText('✦', x, y - fs * .22);
+      x += fs * .67;
+    }
   }
   // colours with alpha, computed in JS (canvas does not understand color-mix everywhere)
   const rgba = (hex, a) => { const c = new THREE.Color(hex); return `rgba(${Math.round(c.r * 255)},${Math.round(c.g * 255)},${Math.round(c.b * 255)},${a})`; };
@@ -110,18 +117,19 @@ function build(root, o) {
     scene.fog = new THREE.Fog(C.ink, 260, FAR);
 
     // ---- where things hang -------------------------------------------------
-    const W0 = root.clientWidth || innerWidth, H0 = root.clientHeight || innerHeight, asp = W0 / H0;
     let d = 430;
     const spots = [];
-    spots.push(...window.TTSpots(o.first, o.last, W0, H0));
+    spots.push({ t: o.first, x: -.36 * A, y: .2 * A, d, h: 150, align: 'left' });
+    spots.push({ t: o.last, x: .36 * A, y: -.24 * A, d: d + 40, h: 150, align: 'right', lean: true });
     stations = [{ c: 0, n: 0 }];
     d += 1000;   // room after her name: the first word comes out of the dark slowly
+    const W0 = root.clientWidth || innerWidth, H0 = root.clientHeight || innerHeight, asp = W0 / H0;
     const visH = 2 * READ * Math.tan(THREE.MathUtils.degToRad(fovOf(asp) / 2)), visW = visH * asp;
     const ends = new Set(); let k = 0;
     phrasesOf(o.words).forEach(ph => { k += ph.length; ends.add(k - 1); });   // the last word of each phrase
     o.words.forEach((w, i) => {
       const [side, y] = SPOTS[i % SPOTS.length];
-      spots.push({ t: w.t, lean: w.lean, x: side * 14, y: y * A, d, h: 84, align: side < 0 ? 'right' : 'left', word: true, visW, first: i === 0 });
+      spots.push({ t: w.t, lean: w.lean, x: side * 14, y: y * A, d, h: w.lean ? 94 : 76, align: side < 0 ? 'right' : 'left', word: true, visW, first: i === 0 });
       stations.push({ c: d - READ, end: ends.has(i) });
       d += GAP;
     });
@@ -138,7 +146,7 @@ function build(root, o) {
       const runs = [];
       for (let r = 0; r < ROWS; r++) runs.push(runOf(ctx, o.tags, r + s * 2, fs));
       cv.width = Math.ceil(runs[0].width); cv.height = ROWS * RH;   // every row holds the same tags = same width = seamless
-      runs.forEach((run, r) => drawRun(ctx, run, 0, r * RH + RH * .74, fs, rgba(C.paper, .2)));
+      runs.forEach((run, r) => drawRun(ctx, run, 0, r * RH + RH * .74, fs, (r + s) % 4 === 2 ? rgba(C.accent, .8) : rgba(C.paper, .34)));
       return cv;
     };
     const flatCanvas = s => {
@@ -147,7 +155,7 @@ function build(root, o) {
       cv.width = 1024; cv.height = n * RH;
       for (let r = 0; r < n; r++) {
         const run = runOf(ctx, o.tags, r + s, fs);
-        drawRun(ctx, run, 512 - run.width / 2 + (r % 2 ? 70 : -70), r * RH + RH * .74, fs, rgba(C.paper, .12));
+        drawRun(ctx, run, 512 - run.width / 2 + (r % 2 ? 70 : -70), r * RH + RH * .74, fs, (r + s) % 5 === 3 ? rgba(C.accent, .7) : rgba(C.paper, .22));
       }
       return cv;
     };
@@ -163,10 +171,10 @@ function build(root, o) {
     wall(floor, 2 * A, Lw, [1, Lw / flatLen], m => { m.rotation.x = -Math.PI / 2; m.position.set(0, -A, -Lw / 2 + 200); });
     wall(ceil, 2 * A, Lw, [1, Lw / flatLen], m => { m.rotation.x = Math.PI / 2; m.position.set(0, A, -Lw / 2 + 200); });
 
-    // ---- the light far ahead: the page itself, seen from the dark ----------
+    // ---- warm light far ahead ---------------------------------------------
     const glow = document.createElement('canvas'); glow.width = glow.height = 256;
     const g = glow.getContext('2d'), gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-    for (let k = 0; k <= 16; k++) gr.addColorStop(k / 16, rgba(C.paper, +(.5 * Math.pow(1 - k / 16, 3.2)).toFixed(4)));   // an even fall-off, no rings
+    gr.addColorStop(0, rgba(C.accent, .5)); gr.addColorStop(.35, rgba(C.accent, .14)); gr.addColorStop(1, rgba(C.accent, 0));
     g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
     const light = new THREE.Mesh(plane(1600, 1600), mat(tex(glow), { fog: false, blending: THREE.AdditiveBlending }));
     light.renderOrder = -1;
@@ -193,9 +201,10 @@ function build(root, o) {
       if (!s.t) continue;
       const fs = 220, pad = fs * .25;
       const cv = document.createElement('canvas'), ctx = cv.getContext('2d');
-      type(ctx, fs, s.lean);
+      const font = `${s.lean ? 'italic ' : ''}400 ${fs}px ${C.display}`;
+      ctx.font = font;
       cv.width = Math.max(4, Math.ceil(ctx.measureText(s.t).width + pad * 2)); cv.height = Math.ceil(fs * 1.25);
-      type(ctx, fs, s.lean); ctx.textBaseline = 'middle';
+      ctx.font = font; ctx.textBaseline = 'middle';
       ctx.fillStyle = s.lean ? C.accent : C.paper;
       if (s.word) { ctx.shadowColor = C.ink; ctx.shadowBlur = fs * .1; }   // a thin dark edge keeps it off the lettered walls
       ctx.fillText(s.t, pad, cv.height * .52);
@@ -227,7 +236,7 @@ function build(root, o) {
       if (!s.word) {
         // her name: the same letters in each other's colour, for the moment the walk is started
         const c2 = document.createElement('canvas'); c2.width = cv.width; c2.height = cv.height;
-        const x2 = c2.getContext('2d'); type(x2, fs, s.lean); x2.textBaseline = 'middle';
+        const x2 = c2.getContext('2d'); x2.font = font; x2.textBaseline = 'middle';
         x2.fillStyle = s.lean ? C.paper : C.accent; x2.fillText(s.t, pad, c2.height * .52);
         it.maps = [m.material.map, tex(c2)];
         if (flipped) m.material.map = it.maps[1];
@@ -263,7 +272,7 @@ function build(root, o) {
   // drawn at screen resolution from the real section (o.snap), so the last frame IS the page
   function buildGate(W, H) {
     gateParts.forEach(m => { path.remove(m); m.geometry.dispose(); m.material.map && m.material.map.dispose(); m.material.dispose(); });
-    items = items.filter(it => !it.gate); gateParts = [];
+    items = items.filter(it => !it.gate && !it.frame); gateParts = [];
     const aspect = W / H;
     gateH = 2 * A * 1.25;
     fill = (gateH / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));   // distance at which it fills the screen
@@ -287,8 +296,9 @@ function build(root, o) {
     cv.width = Math.round(W * r); cv.height = Math.round(H * r);
     x.scale(cv.width / W, cv.height / H);
     const S = o.snap ? o.snap() : null;
-    x.fillStyle = (S && S.bg) || C.paper; x.fillRect(0, 0, W, H);
+    x.fillStyle = (S && S.bg) || C.ink; x.fillRect(0, 0, W, H);
     if (S) {
+      for (const l of S.rules) { x.fillStyle = l.color; x.fillRect(l.x1, l.y, l.x2 - l.x1, l.h); }
       for (const t of S.text) {
         x.font = t.font; x.fillStyle = t.color;
         if ('letterSpacing' in x) x.letterSpacing = t.ls;
@@ -296,12 +306,25 @@ function build(root, o) {
         const asc = m.fontBoundingBoxAscent || m.actualBoundingBoxAscent, desc = m.fontBoundingBoxDescent || m.actualBoundingBoxDescent;
         x.fillText(t.t, t.x, t.y + (t.h - (asc + desc)) / 2 + asc);
       }
+    } else {                                     // before the page exists: the old doorway lettering
+      x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillStyle = C.accent; x.font = `500 ${Math.round(H * .03)}px ${C.mono}`; x.fillText((o.gate.cue || '').split('').join(' '), W / 2, H * .4);
+      x.fillStyle = C.paper; x.font = `400 ${Math.round(Math.min(W * .16, H * .2))}px ${C.display}`; x.fillText(o.gate.label || '', W / 2, H * .55);
     }
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
     const gate = new THREE.Mesh(new THREE.PlaneGeometry(gateH * aspect, gateH), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, fog: false }));
     gate.position.set(0, 0, -gateD); gate.renderOrder = 2;
     path.add(gate); gateParts.push(gate); items.push({ m: gate, gate: true });
 
+    // a glowing edge that marks the page while it is far away, and lets go as you land
+    const fw = 1280, fh = Math.round(fw / aspect * (1200 / 1280) + 80), fc = document.createElement('canvas'), f = fc.getContext('2d');
+    fc.width = fw; fc.height = fh;
+    f.shadowColor = C.accent; f.shadowBlur = 36; f.strokeStyle = C.accent; f.lineWidth = 5;
+    f.strokeRect(40, 40, fw - 80, fh - 80); f.strokeRect(40, 40, fw - 80, fh - 80);
+    const ft = new THREE.CanvasTexture(fc); ft.colorSpace = THREE.SRGBColorSpace;
+    const frame = new THREE.Mesh(new THREE.PlaneGeometry(gateH * aspect * fw / (fw - 80), gateH * fh / (fh - 80)), new THREE.MeshBasicMaterial({ map: ft, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+    frame.position.set(0, 0, -gateD + 1); frame.renderOrder = 3;
+    path.add(frame); gateParts.push(frame); items.push({ m: frame, frame: true });
   }
 
   // where the camera is for a scroll position: invert the running sum of the pace
@@ -330,7 +353,8 @@ function build(root, o) {
         it.m.scale.setScalar(1 + heat * .8); it.m.material.color.setScalar(1 + heat * 1.8);   // show night: the light burns hotter as curtain time comes
         continue;
       }   // the light only comes up once her name has passed
-      if (it.gate) { const lit = clamp(seen * 1.6); it.m.material.opacity = lit; it.m.visible = lit > .002; continue; }
+      if (it.frame) { it.m.visible = false; continue; }   // no frame around the page
+      if (it.gate) { it.m.material.opacity = seen; it.m.visible = seen > .002; continue; }
       if (bare && it.word) { it.m.visible = false; continue; }
       const dist = it.d + z;                        // how far ahead of the camera
       // fade out just before it reaches us, so nothing ever slices through the lens

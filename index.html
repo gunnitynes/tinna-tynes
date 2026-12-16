@@ -15,10 +15,12 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Tinna Tynes — sviðshöfundur, Reykjavík">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#0b0b0c">
+<meta name="theme-color" content="#0c0a09">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="preload" href="fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/site.css?v=20261216a">
+<link rel="preload" href="fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/site.css?v=20261211b">
 <!-- the content is asked for at once (below), not after all the code has run. The 3D corridor (three.js,
      the heaviest part) is not loaded up front: the page opens on her name, and the corridor is fetched
      once the page is up and fades in when it is ready -->
@@ -27,7 +29,7 @@
 <script>(function () {
   var calm = false; try { var q = new URLSearchParams(location.search).get('calm'); calm = (q || localStorage.getItem('tt.calm')) === '1'; } catch (e) { }
   if (calm || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  ['js/journey.js?v=20261216a', 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js'].forEach(function (h) {
+  ['js/journey.js?v=20261210a', 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js'].forEach(function (h) {
     var l = document.createElement('link'); l.rel = 'modulepreload'; l.href = h; l.setAttribute('fetchpriority', 'low'); if (/^https/.test(h)) l.crossOrigin = 'anonymous'; document.head.appendChild(l);
   });
 })();</script>
@@ -42,77 +44,68 @@
 <body>
 
 <!-- a Christmas greeting, only for the link tinnatynes.com/jol (?jol); the words come from data/site.json → gift -->
-<div class="gift dark" id="gift" role="dialog" aria-label="Kveðja">
+<div class="gift" id="gift" role="dialog" aria-label="Kveðja">
   <div class="gift__snow" aria-hidden="true"></div>
   <div class="gift__in">
     <p class="gift__date mono" id="giftDate">24 · 12 · 2026</p>
     <h2 class="gift__line" id="giftLine">Gleðileg jól, <em>Tinna</em>.</h2>
     <p class="gift__sub" id="giftSub">Þetta er síðan þín.</p>
-    <button class="hero__go gift__open" id="giftOpen" type="button"><span>Opna</span></button>
+    <button class="hero__go gift__open" id="giftOpen" type="button"><span>Opna</span><i>→</i></button>
     <p class="gift__from mono" id="giftFrom"></p>
   </div>
 </div>
 <script>if (/[?&]jol(&|=|$)/.test(location.search) && !/[?&]preview/.test(location.search)) document.documentElement.classList.add('has-gift');</script>
 
+<div class="grain" aria-hidden="true"></div>
+<div class="progress" id="progress" aria-hidden="true"></div>
 
 <header class="bar">
   <a class="bar__mark" href="#top" data-link aria-label="Efst á síðu"><span id="mark">Tinna Tynes</span></a>
   <nav class="bar__nav" id="nav"></nav>
   <button class="bar__menu" id="menuBtn" aria-label="Valmynd" aria-expanded="false"><span></span><span></span></button>
 </header>
-<div class="sheet dark" id="sheet"><nav id="sheetNav"></nav></div>
+<div class="sheet" id="sheet"><nav id="sheetNav"></nav></div>
 
 <main id="main">
-  <section class="hero dark" id="top">
+  <section class="hero" id="top">
     <h1 class="sr" id="heroName"></h1>
     <p class="sr" id="heroLine"></p>
     <!-- the opening is a journey: a corridor built from her words, flown through by scrolling (js/journey.js) -->
     <div class="journey" id="journey" aria-hidden="true"><div class="j-flat"><span>Tinna</span><em>Tynes</em></div></div>
 <script>
-/* where her name hangs in the corridor, in the world's units (the corridor is 600 wide): as large as the
-   walls and the screen leave room for. The drawing below and the corridor (js/journey.js) both ask here. */
-window.TTType = function () {
-  const st = getComputedStyle(document.body), v = (n, d) => (st.getPropertyValue(n) || d).trim();
-  // in the dark the red is lit: the same hue at full strength, since the fog takes some of it
-  const lit = c => { const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c); if (!m) return c; const a = m.slice(1).map(x => parseInt(x, 16)), k = 255 / Math.max(...a, 1); return `rgb(${a.map(x => Math.round(x * k)).join(',')})`; };
-  return { ink: v('--dark', '#0b0b0c'), paper: v('--light', '#f4f4f2'), accent: lit(v('--accent', '#d42c16')), lean: v('--lean', 'normal'), dw: v('--dw', '500'), display: v('--display', 'sans-serif'), track: parseFloat(v('--display-track', '-.03em')) || 0 };
-};
-window.TTSpots = function (first, last, W, H) {
-  const C = TTType(), FS = 220, CH = Math.ceil(FS * 1.25), half = d => d * Math.tan((W / H < .8 ? 84 : 72) * Math.PI / 360) * W / H;
-  const x = document.createElement('canvas').getContext('2d');
-  const wide = (t, lean) => { x.font = `${lean ? C.lean : 'normal'} ${C.dw} ${FS}px ${C.display}`; if ('letterSpacing' in x) x.letterSpacing = FS * C.track + 'px'; return x.measureText(t || '').width / CH; };
-  const a = wide(first, false), b = wide(last, true);
-  const h = Math.min(205, Math.min(400, half(430) * 1.72) / Math.max(a, .01), Math.min(400, half(470) * 1.72) / Math.max(b, .01));
-  const edge = d => Math.min(205, half(d) * .88);
-  return [{ t: first, x: -edge(430), y: h * .37, d: 430, h, align: 'left' }, { t: last, x: edge(470), y: -h * .45, d: 470, h, align: 'right', lean: true }];
-};
-/* her name, drawn at once exactly where the corridor will hold it: the corridor later fades in around it
-   and the name never moves (lens 72°, 84° on tall screens, a breath of fog). Calm visitors get the plain name. */
+/* her name, drawn at once exactly where the corridor (js/journey.js) will hold it: the corridor later
+   fades in around it and the name never moves. Same numbers as journey.js: name 430 and 470 ahead,
+   150 units tall, lens 72° (84° on tall screens), a breath of fog. Calm visitors get the plain name. */
 window.TTName = function (cv, first, last) {
   if (!cv) return;
   function paint() {
     const W = cv.parentNode.clientWidth || innerWidth, H = cv.parentNode.clientHeight || innerHeight, r = Math.min(devicePixelRatio || 1, 2);
     cv.width = Math.round(W * r); cv.height = Math.round(H * r);
     const x = cv.getContext('2d'); x.scale(r, r);
-    const C = TTType(), FS = 220, PAD = FS * .25, CH = Math.ceil(FS * 1.25), tanH = Math.tan((W / H < .8 ? 84 : 72) * Math.PI / 360);
-    const rgb = c => { const t = document.createElement('i'); t.style.color = c; document.body.append(t); const m = getComputedStyle(t).color.match(/[\d.]+/g).map(Number); t.remove(); return m; };
-    const lin = c => { c /= 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; }, srgb = c => 255 * (c <= .0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - .055);
-    const fogged = (col, d) => { const t = Math.min(1, Math.max(0, (d - 260) / 2040)), f = t * t * (3 - 2 * t), a = rgb(col), b = rgb(C.ink); return `rgb(${[0, 1, 2].map(i => Math.round(srgb(lin(a[i]) * (1 - f) + lin(b[i]) * f))).join(',')})`; };
-    for (const s of TTSpots(first, last, W, H)) {
-      if (!s.t) continue;
-      const set = sz => { x.font = `${s.lean ? C.lean : 'normal'} ${C.dw} ${sz}px ${C.display}`; if ('letterSpacing' in x) x.letterSpacing = sz * C.track + 'px'; };
-      set(FS); const cw = Math.max(4, Math.ceil(x.measureText(s.t).width + PAD * 2)), u = s.h / CH;   // world units per texture pixel
-      const k = (H / 2) / (s.d * tanH);                                                                // screen px per world unit at that distance
-      const left = s.align === 'right' ? s.x - cw * u + 2 * PAD * u : s.x;                             // where the letters start, in the world
-      const fr = Math.min(1, Math.max(0, (880 - s.d) / 470));
-      x.globalAlpha = fr * fr * (3 - 2 * fr);
-      x.fillStyle = fogged(s.lean ? C.accent : C.paper, s.d);
-      set(FS * u * k); x.textBaseline = 'middle';
-      x.fillText(s.t, W / 2 + left * k, H / 2 - (s.y - .02 * s.h) * k);
-    }
+  const st = getComputedStyle(document.body), root = getComputedStyle(document.documentElement);
+  const v = (n, dflt) => (st.getPropertyValue(n) || root.getPropertyValue(n) || dflt).trim();
+  const ink = v('--ink', '#0c0a09'), paper = v('--paper', '#efe7dc'), accent = v('--accent', '#ff5a36'), display = v('--display', '"Instrument Serif", serif');
+  const A = 300, FS = 220, PAD = FS * .25, CH = Math.ceil(FS * 1.25), HW = 150;
+  const tanH = Math.tan((W / H < .8 ? 84 : 72) * Math.PI / 360);
+  const rgb = c => { const t = document.createElement('i'); t.style.color = c; document.body.append(t); const m = getComputedStyle(t).color.match(/[\d.]+/g).map(Number); t.remove(); return m; };
+  const lin = c => { c /= 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; }, srgb = c => 255 * (c <= .0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - .055);
+  const fogged = (col, d) => { const t = Math.min(1, Math.max(0, (d - 260) / 2040)), f = t * t * (3 - 2 * t), a = rgb(col), b = rgb(ink); return `rgb(${[0, 1, 2].map(i => Math.round(srgb(lin(a[i]) * (1 - f) + lin(b[i]) * f))).join(',')})`; };
+  for (const s of [{ t: first, x: -.36 * A, y: .2 * A, d: 430, right: false, lean: false }, { t: last, x: .36 * A, y: -.24 * A, d: 470, right: true, lean: true }]) {
+    if (!s.t) continue;
+    const font = sz => `${s.lean ? 'italic ' : ''}400 ${sz}px ${display}`;
+    x.font = font(FS); const cw = Math.max(4, Math.ceil(x.measureText(s.t).width + PAD * 2)), u = HW / CH;   // world units per texture pixel
+    const k = (H / 2) / (s.d * tanH);                                                                        // screen px per world unit at that distance
+    const left = s.right ? s.x - cw * u + 2 * PAD * u : s.x;                                                // where the letters start, in the world
+    const fr = Math.min(1, Math.max(0, (880 - s.d) / 470));
+    x.globalAlpha = fr * fr * (3 - 2 * fr);
+    x.fillStyle = fogged(s.lean ? accent : paper, s.d);
+    x.font = font(FS * u * k); x.textBaseline = 'middle';
+    x.fillText(s.t, W / 2 + left * k, H / 2 - (s.y - .02 * HW) * k);
+  }
     cv.classList.add('on');
   }
-  const C = TTType(), faces = [`${C.dw} 100px ${C.display}`, `${C.lean} ${C.dw} 100px ${C.display}`];
+  const st = getComputedStyle(document.body).getPropertyValue('--display') || getComputedStyle(document.documentElement).getPropertyValue('--display') || '"Instrument Serif", serif';
+  const faces = ['400 100px ' + st.trim(), 'italic 400 100px ' + st.trim()];
   // the real letters only: never a stand-in font that would change shape a moment later
   if (!document.fonts || faces.every(f => document.fonts.check(f, 'Tinna'))) return paint();
   let done = false; const go = () => { if (!done) { done = true; paint(); } };
@@ -126,29 +119,28 @@ window.TTName = function (cv, first, last) {
 })();
 </script>
     <div class="hero__foot">
-      <div class="hero__meta"><span id="role"></span><span id="place"></span></div>
+      <div class="hero__meta mono"><span id="role"></span><span class="sep">/</span><span id="place"></span></div>
       <span class="hero__mid"><span class="hero__hint mono" aria-hidden="true">Skrunaðu ↓ eða smelltu</span><button class="hero__skip mono" id="skip" type="button">Sleppa <i aria-hidden="true">↓</i></button></span>
-      <a class="hero__go" href="#contact" data-link><span>Hafðu samband</span></a>
+      <a class="hero__go" href="#contact" data-link><span>Hafðu samband</span><i>→</i></a>
     </div>
   </section>
+
+  <div class="marquee" aria-hidden="true"><div class="marquee__track" id="marquee"></div></div>
 
   <div id="sections"></div>
 </main>
 
-<footer class="foot dark">
-  <div class="foot__row">
-    <p class="foot__name"><span id="footName">Tinna Tynes</span><small id="footRole"></small></p>
-    <div class="foot__cols"><nav class="foot__links" id="footNav"></nav><div class="foot__links" id="footLinks"></div></div>
-    <div class="foot__end mono"><span>© <span id="year"></span></span><span id="footCalm"></span><a href="#top" data-link>Efst á síðu</a></div>
-  </div>
+<footer class="foot">
+  <div class="foot__row mono"><span>© <span id="year"></span> <span id="footName"></span></span><span class="foot__links" id="footLinks"></span><a href="#top" data-link>Upp ↑</a></div>
 </footer>
 
 <!-- deferred: nothing here holds up the first paint; they still run in this order, before site.js -->
 <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrollTrigger.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/SplitText.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/lenis@1.3.15/dist/lenis.min.js"></script>
 <script defer src="js/common.js?v=20261209c"></script>
 <script defer src="js/collage.js?v=20261209c"></script>
-<script type="module" src="js/site.js?v=20261216a"></script>
+<script type="module" src="js/site.js?v=20261211b"></script>
 </body>
 </html>

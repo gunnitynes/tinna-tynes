@@ -40,9 +40,10 @@
   function theme(d) {
     const th = d.theme || {}, root = document.documentElement.style;
     if (th.accent) root.setProperty('--accent', th.accent);
-    if (th.ink) root.setProperty('--dark', th.ink);
-    if (th.paper) root.setProperty('--light', th.paper);
-    document.body.classList.add('type-' + (th.type || 'grotesk'));
+    if (th.ink) root.setProperty('--ink', th.ink);
+    if (th.paper) root.setProperty('--paper', th.paper);
+    document.body.classList.add('type-' + (th.type || 'serif'));
+    document.body.classList.toggle('no-grain', th.grain === false);
     $('meta[name=robots]').content = (d.meta || {}).indexable ? 'index,follow' : 'noindex';
   }
 
@@ -87,7 +88,7 @@
       ${p.text ? `<section class="pg-text" id="texti">${paras(p.text)}</section>` : '<span id="texti"></span>'}
       ${vid ? `<section class="pg-video">${vid.file ? `<video src="${esc(vid.file)}" controls playsinline preload="metadata"></video>` : `<iframe src="${esc(vid.src)}" loading="lazy" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen title="${esc(plain(w.title))}"></iframe>`}</section>` : ''}
       ${photos.length ? `<section class="pg-photos">${photos.map((s, k) => `<figure class="pg-ph pg-ph--${k % 3}"><img src="${esc(s)}" alt="" loading="lazy"></figure>`).join('')}</section>` : ''}
-      ${revs.length ? `<section class="pg-revs"><h2 class="pg-h2">${T('Umsagnir', 'Reviews')}</h2>${revs.map(r => `<figure class="pg-rev"><blockquote>${rich(r.quote)}</blockquote><figcaption class="mono">${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.source || '')} ↗</a>` : esc(r.source || '')}</figcaption></figure>`).join('')}</section>` : ''}
+      ${revs.length ? `<section class="pg-revs"><h2 class="pg-h2">${T('Umsagnir', 'Reviews')}</h2>${revs.map(r => `<figure class="pg-rev"><blockquote>${rich(r.quote)}</blockquote><figcaption class="mono">${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">— ${esc(r.source || '')} ↗</a>` : `— ${esc(r.source || '')}`}</figcaption></figure>`).join('')}</section>` : ''}
       ${credits.length ? `<section class="pg-credits"><h2 class="pg-h2">${T('Aðstandendur', 'Credits')}</h2>
         <ol class="pg-roll">${credits.map(c => `<li><span class="mono">${esc(c.role)}</span><b>${esc(c.name)}</b></li>`).join('')}</ol></section>` : ''}
       ${w.link ? `<p class="pg-more"><a class="pill" href="${esc(w.link)}" target="_blank" rel="noopener">${T('Nánar um verkið', 'More about the work')} ↗</a></p>` : ''}
@@ -147,7 +148,7 @@
       ${words ? `<section class="pg-text" id="texti">${paras(words)}</section>` : '<span id="texti"></span>'}
       ${vid ? `<section class="pg-video">${vid.file ? `<video src="${esc(vid.file)}" controls playsinline preload="metadata"></video>` : `<iframe src="${esc(vid.src)}" loading="lazy" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen title="${esc(plain(w.title))}"></iframe>`}</section>` : ''}
       ${photos.length ? `<section class="pg-photos">${photos.map((s, n) => `<figure class="pg-ph pg-ph--${n % 3}"><img src="${esc(s)}" alt="" loading="lazy"></figure>`).join('')}</section>` : ''}
-      ${revs.length ? `<section class="pg-revs"><h2 class="pg-h2">${T('Umsagnir', 'Reviews')}</h2>${revs.map(r => `<figure class="pg-rev"><blockquote>${rich(r.quote)}</blockquote><figcaption class="mono">${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.source || '')} ↗</a>` : esc(r.source || '')}</figcaption></figure>`).join('')}</section>` : ''}
+      ${revs.length ? `<section class="pg-revs"><h2 class="pg-h2">${T('Umsagnir', 'Reviews')}</h2>${revs.map(r => `<figure class="pg-rev"><blockquote>${rich(r.quote)}</blockquote><figcaption class="mono">${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">— ${esc(r.source || '')} ↗</a>` : `— ${esc(r.source || '')}`}</figcaption></figure>`).join('')}</section>` : ''}
       ${credits.length ? `<section class="pg-credits"><h2 class="pg-h2">${T('Aðstandendur', 'Credits')}</h2>
         <ol class="pg-roll">${credits.map(c => `<li><span class="mono">${esc(c.role)}</span><b>${esc(c.name)}</b></li>`).join('')}</ol></section>` : ''}
       ${p.on || w.link ? `<p class="pg-more pg-more--row">${p.on ? `<a class="pill" href="${at_('leikskra/?v=' + encodeURIComponent(progSlug(w)))}">${T('Leikskrá og gestabók', 'Programme and guestbook')} →</a>` : ''}${w.link ? `<a class="pill" href="${esc(w.link)}" target="_blank" rel="noopener">${T('Nánar um verkið', 'More about the work')} ↗</a>` : ''}</p>` : ''}
@@ -192,7 +193,7 @@
       if (!mine.length) return;
       const e = mine[0], live = at(e.start) <= now();
       const left = e.seats > 0 ? (e.left > 0 ? seatsText(e.left) : T('Uppselt', 'Sold out')) : '';
-      box.innerHTML = `<span class="mono pg-next__k">${live ? T('Í gangi núna', 'On now') : mine.length > 1 ? T(`Næsta sýning · ${mine.length} á dagskrá`, `Next show · ${mine.length} scheduled`) : T('Næsta sýning', 'Next show')}</span>
+      box.innerHTML = `<span class="mono pg-next__k">${live ? T('● Í gangi núna', '● On now') : mine.length > 1 ? T(`Næsta sýning · ${mine.length} á dagskrá`, `Next show · ${mine.length} scheduled`) : T('Næsta sýning', 'Next show')}</span>
         <span class="pg-next__when">${when(at(e.start))}</span>
         <span class="mono pg-next__meta">${[e.place, left].filter(Boolean).map(esc).join(' · ')}</span>
         ${!live && e.seats > 0 && e.left > 0 ? `<a class="pill pg-next__go" href="${at_('#events')}">${T('Taka frá sæti', 'Reserve seats')} →</a>` : ''}`;

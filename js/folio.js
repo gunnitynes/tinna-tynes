@@ -31,9 +31,10 @@
   function theme(d) {
     const th = d.theme || {}, root = document.documentElement.style;
     if (th.accent) root.setProperty('--accent', th.accent);
-    if (th.ink) root.setProperty('--dark', th.ink);
-    if (th.paper) root.setProperty('--light', th.paper);
-    document.body.classList.add('type-' + (th.type || 'grotesk'));
+    if (th.ink) root.setProperty('--ink', th.ink);
+    if (th.paper) root.setProperty('--paper', th.paper);
+    document.body.classList.add('type-' + (th.type || 'serif'));
+    document.body.classList.toggle('no-grain', th.grain === false);
   }
 
   const revsOf = (d, w) => (((d.reviews || {}).items) || []).filter(r => r && String(r.quote || '').trim() && r.work && slug(r.work) === slug(w.title));
@@ -79,7 +80,7 @@
         ${words ? `<div class="fo-work__x"><p>${rich(words).replace(/\n/g, '<br>')}</p></div>` : ''}
         ${vid ? `<div class="fo-work__v">${vid.file ? `<video src="${esc(vid.file)}" controls playsinline preload="metadata"></video>` : `<iframe src="${esc(vid.src)}" loading="lazy" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen title="${esc(plain(w.title))}"></iframe>`}</div>`
           : ph ? `<figure class="fo-work__p"><img src="${esc(ph)}" alt="" loading="lazy"></figure>` : ''}
-        ${rv ? `<figure class="fo-work__r"><blockquote>${rich(rv.quote)}</blockquote><figcaption class="mono">${esc(rv.source || '')}</figcaption></figure>` : ''}
+        ${rv ? `<figure class="fo-work__r"><blockquote>${rich(rv.quote)}</blockquote><figcaption class="mono">— ${esc(rv.source || '')}</figcaption></figure>` : ''}
         ${page || w.link ? `<p class="fo-work__go">${page ? `<a class="pill" href="${at_('verk/?v=' + encodeURIComponent(progSlug(w)))}">${T('Meira um verkið', 'More about the work')} →</a>` : ''}${w.link ? `<a class="pg-link mono" href="${esc(w.link)}" target="_blank" rel="noopener">${T('Ytri hlekkur', 'External link')} ↗</a>` : ''}</p>` : ''}
       </article>`;
     };
