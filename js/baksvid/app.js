@@ -4,33 +4,33 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261215e';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261215e';
-import { createEditor, LABEL } from './editor.js?v=20261215e';
-import * as realDrive from './drive.js?v=20261215e';
+import * as F from './fountain.js?v=20261216a';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261216a';
+import { createEditor, LABEL } from './editor.js?v=20261216a';
+import * as realDrive from './drive.js?v=20261216a';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261215e';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num } from './ui.js?v=20261215e';
-import { items, media } from './store.js?v=20261215e';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261215e';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261215e';
-import { renderTranslation } from './translation.js?v=20261215e';
-import { openTableRead } from './tableread.js?v=20261215e';
-import { gate, locked, lockAgain, codeForm } from './gate.js?v=20261215e';
-import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261215e';
-import { createBoard } from './board.js?v=20261215e';
-import { programmeDlg, packageDlg } from './pages.js?v=20261215e';
-import { runTour } from './tour.js?v=20261215e';
-import * as LX from './layout.js?v=20261215e';
-import { toFDX, fromFDX } from './fdx.js?v=20261215e';
-import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261215e';
-import { openLearn } from './learn.js?v=20261215e';
-import * as GC from './gcal.js?v=20261215e';
-import { actorLink } from './linkshare.js?v=20261215e';
-import { daySchedule } from './spaces.js?v=20261215e';
-import { makeDemo } from './demo.js?v=20261215e';
-import * as GD from './gdoc.js?v=20261215e';
+import { createSync } from './sync.js?v=20261216a';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num } from './ui.js?v=20261216a';
+import { items, media } from './store.js?v=20261216a';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261216a';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261216a';
+import { renderTranslation } from './translation.js?v=20261216a';
+import { openTableRead } from './tableread.js?v=20261216a';
+import { gate, locked, lockAgain, codeForm } from './gate.js?v=20261216a';
+import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261216a';
+import { createBoard } from './board.js?v=20261216a';
+import { programmeDlg, packageDlg } from './pages.js?v=20261216a';
+import { runTour } from './tour.js?v=20261216a';
+import * as LX from './layout.js?v=20261216a';
+import { toFDX, fromFDX } from './fdx.js?v=20261216a';
+import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261216a';
+import { openLearn } from './learn.js?v=20261216a';
+import * as GC from './gcal.js?v=20261216a';
+import { actorLink } from './linkshare.js?v=20261216a';
+import { daySchedule } from './spaces.js?v=20261216a';
+import { makeDemo, DEMO_V } from './demo.js?v=20261216a';
+import * as GD from './gdoc.js?v=20261216a';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : num(Math.round(p * 10) / 10, p % 1 ? 1 : 0) + L(' bls', ' pp');
@@ -117,6 +117,27 @@ function renderList() {
           await scripts.destroy(s.id); if (SYNC) { SYNC.forget(s.id); changed(500); } ALL = await scripts.all(); renderList();
         } }, L('Eyða alveg', 'Delete forever'))))) : null].filter(Boolean));
 }
+/** the demo's ideas, boards, diary days, submissions, drafts and sounds (they never left this computer) */
+async function clearDemoItems() {
+  for (const it of (await items.all()).filter(x => x.demo)) { for (const m of it.media || []) await media.destroy(m).catch(() => { }); await items.destroy(it.id); }
+}
+/** a demo play from before the latest one gives its place to the new one. The old one goes to the bin, not away, and so does
+    any of its examples she has changed; the rest are made again. Nothing happens if she has put the demo in the bin herself. */
+async function freshDemo() {
+  const old = ALL.filter(s => s.demo && !s.trashed && s.demoV !== DEMO_V);
+  if (!old.length) return false;
+  const made = Math.max(...old.map(s => s.created || 0)) + 60e3;
+  const examples = (await items.all()).filter(x => x.demo);
+  const id = await makeDemo();
+  for (const s of old) await scripts.put({ ...s, trashed: true });
+  for (const it of examples) {
+    if ((it.updated || 0) > made) { if (!it.trashed) await items.put({ ...it, trashed: true }); continue; }
+    await items.destroy(it.id);
+  }
+  ALL = await scripts.all();
+  if (old.some(s => s.id === prefs.last)) { prefs.last = id; savePrefs(); }
+  return true;
+}
 /** a work into the bin (never deleted here: the bin, under the list, brings it back or deletes it for good) */
 async function trashWork(id) {
   const title = (id === SC?.id ? SC.title : ALL.find(x => x.id === id)?.title) || L('Án titils', 'Untitled');
@@ -125,11 +146,7 @@ async function trashWork(id) {
     : L(`Setja „${title}“ í ruslafötuna? Þú getur sótt það þangað aftur.`, `Put “${title}” in the bin? You can bring it back from there.`))) return;
   if (id === SC?.id) await save();
   const s = await scripts.get(id); s.trashed = true; s.updated = Date.now(); await scripts.put(s);
-  if (s.demo) {
-    // the demo's ideas, boards, diary days, submissions and sounds go with it (they never left this computer)
-    for (const it of (await items.all()).filter(x => x.demo)) { for (const m of it.media || []) await media.destroy(m).catch(() => { }); await items.destroy(it.id); }
-    if (ROOMSX && ROOMSX.reload) ROOMSX.reload();
-  }
+  if (s.demo) { await clearDemoItems(); if (ROOMSX && ROOMSX.reload) ROOMSX.reload(); }
   ALL = await scripts.all();
   if (id === SC?.id) { const next = ALL.find(x => !x.trashed); next ? await open(next.id) : await newScript(); }
   renderList(); changed(500);
@@ -1544,6 +1561,7 @@ async function boot() {
   due().then(d => { d = d.filter(x => !x.demo); const k = 'bs.dueTold'; if (d.length && localStorage.getItem(k) !== new Date().toDateString()) { localStorage.setItem(k, new Date().toDateString()); setTimeout(() => status(L('Skilafrestur: ', 'Deadline: ') + d[0].to + ' — ' + (d[0].days <= 0 ? L('í dag', 'today') : d[0].days === 1 ? L('á morgun', 'tomorrow') : L(`eftir ${d[0].days} daga`, `in ${d[0].days} days`)), 'is-due'), 1500); } }).catch(() => { });
   setInterval(() => due().catch(() => { }), 10 * 60e3);
   ALL = await scripts.all();
+  try { if (await freshDemo() && ROOMSX && ROOMSX.reload) ROOMSX.reload(); } catch (e) { console.warn('demo', e); }
   if (!ALL.length && !localStorage.getItem('bs.demoMade')) {
     // the first time on this computer: a whole play with something in every corner, instead of an empty page
     localStorage.setItem('bs.demoMade', '1');

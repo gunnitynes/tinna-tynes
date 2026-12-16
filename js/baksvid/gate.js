@@ -4,8 +4,8 @@
    and her Drive, so this door is about who can open the room on a computer, not about a server.
    Once open it stays open for this tab, or on this computer if she ticks "remember".
    A forgotten password, or a new one: a 6-digit code from Gunnar's phone (door.js, service/). */
-import { h, L } from './ui.js?v=20261215e';
-import * as DOOR from './door.js?v=20261215e';
+import { h, L } from './ui.js?v=20261216a';
+import * as DOOR from './door.js?v=20261216a';
 
 const CHECK = 'baksvid:ok';
 const b64u8 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
