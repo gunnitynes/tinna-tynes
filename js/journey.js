@@ -408,10 +408,11 @@ function build(root, o) {
     tube.rotation.z = (w.z / Math.max(1, D)) * -Math.PI / 2;      // the corridor turns a full quarter as you travel: walls become floor and ceiling
     const now = performance.now(), up = smooth(clamp((now - born) / REVEAL)), t = now / 1000;
     for (const m of tube.children) if (!m.isPoints && m.renderOrder === 0) m.material.opacity = up;
-    if (dust) dust.material.opacity = .62 * up;
+    const air = up * smooth(clamp((w.z - 4) / 380));   // no haze at all at the opening: it gathers as the way in begins
+    if (dust) { dust.material.opacity = .62 * air; dust.visible = air > .003; }
     for (const c of haze) {
       const ahead = c.d + z;   // comes out of the dark, swells, and lets go before it touches the lens
-      const op = c.o * up * smooth(clamp((ahead - 50) / 260)) * smooth(clamp((1900 - ahead) / 1100));
+      const op = c.o * air * smooth(clamp((ahead - 50) / 260)) * smooth(clamp((1900 - ahead) / 1100));
       c.m.visible = op > .003; if (!c.m.visible) continue;
       c.m.material.opacity = op;
       c.m.position.set(c.x + Math.sin(t * .11 + c.ph) * 16, c.y + Math.cos(t * .09 + c.ph) * 12, -c.d);
@@ -450,7 +451,7 @@ function build(root, o) {
     const dp = target - cur, dlx = tx - lx, dly = ty - ly;
     cur += dp * k; lx += dlx * kl; ly += dly * kl;
     const moving = Math.abs(dp) > 1e-5 || Math.abs(dlx) + Math.abs(dly) > 1e-4;
-    const l = cur > .9995, coming = now - born < REVEAL + 100, drift = ALIVE && !l;
+    const l = cur > .9995, coming = now - born < REVEAL + 100, drift = ALIVE && !l && walk(cur).z > 4;
     // at rest the haze still drifts, at half the pace of the screen
     if (moving || dirty || coming || (drift && now - drawn > 30)) { apply(cur); renderer.render(scene, camera); dirty = false; drawn = now; }
     if (moving || coming || drift) kick(); else last = 0;
