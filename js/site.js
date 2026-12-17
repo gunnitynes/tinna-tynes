@@ -18,6 +18,13 @@
   const hasGsap = !!window.gsap;
   if (hasGsap) gsap.registerPlugin(ScrollTrigger, SplitText);
 
+  /* the corridor's code and the letters it is painted with are asked for at the very start, not after the
+     page is up: when they are here in time (nearly always), the page is drawn once, with the corridor in it */
+  const CORRIDOR = REDUCED ? null : import(new URL('journey.js' + new URL(import.meta.url).search, import.meta.url).href);
+  if (CORRIDOR) CORRIDOR.catch(() => { });
+  let LETTERS = false, WAIT = !!CORRIDOR;   // WAIT: until code and letters are both here, the page shows the drawn name
+  const letters = !document.fonts ? Promise.resolve() : Promise.race([new Promise(r => setTimeout(r, 2500)), Promise.all(['400 100px "Cormorant"', 'italic 400 100px "Cormorant"', '400 100px "Instrument Serif"', 'italic 400 100px "Instrument Serif"'].map(f => document.fonts.load(f, 'Ððabc'))).then(() => { LETTERS = true; }, () => { })]);
+
   let NAME_H = null, JFAIL = false, DATA = null, lenis = null, ctx = null, booted = false, journey = null, HERO_ST = null, LAND_ST = null;
   // the site speaks Icelandic, or English when that is switched on and chosen (js/common.js)
   let LANG = 'is';
@@ -197,13 +204,13 @@
     const firstSec = (d.sections || []).find(s => s.show !== false && d[s.id] && NAMES[s.id]);
     const gate = firstSec ? { cue: cueLabel(d[firstSec.id], 1), label: String(d[firstSec.id].heading || '').replace(/\*/g, '') } : { cue: '', label: '' };
     if (journey) journey.destroy();
-    journey = window.Journey && !REDUCED ? window.Journey.build($('#journey'), { first: h.first || '', last: h.last || '', meta: [h.role, h.place].filter(Boolean).join('  /  '), words, tags, gate,
+    journey = window.Journey && !REDUCED && !WAIT ? window.Journey.build($('#journey'), { first: h.first || '', last: h.last || '', meta: [h.role, h.place].filter(Boolean).join('  /  '), words, tags, gate,
       snap: () => LANDING ? snapSection($('.sec--landing'), $('.hero')) : null, onLand }) : null;
     // no WebGL: the name, plainly
     NAME_H = h;
     // waiting for the corridor: her name drawn exactly where the corridor will hold it, so it arrives around the name unnoticed
     // (the canvas drawn by the page itself is kept, so there is never a frame without the name)
-    if (!journey) { if (!REDUCED && !window.Journey && !JFAIL) { if (!$('#journey > .j-name')) $('#journey').innerHTML = '<canvas class="j-name"></canvas>'; } else $('#journey').innerHTML = flatHtml(h); }
+    if (!journey) { if (!REDUCED && (WAIT || !window.Journey) && !JFAIL) { if (!$('#journey > .j-name')) $('#journey').innerHTML = '<canvas class="j-name"></canvas>'; } else $('#journey').innerHTML = flatHtml(h); }
     drawName();
 
     // sections in the chosen order
@@ -1400,23 +1407,33 @@
     const cv = $('#journey .j-name'); if (!cv || !NAME_H || !window.TTName) return;
     TTName(cv, NAME_H.first, NAME_H.last);
   }
+  // draw the page with the corridor in it
+  function withCorridor(d) {
+    // the drawn name stays underneath while the corridor's own (same letters, same place) takes over: the camera holds
+    // still until the drawn one is gone, so the two can never part (a mouse off the centre, an early scroll), and only
+    // then do the walls come up around it
+    const jr = $('#journey'), still = $('#journey .j-name');
+    if (still) { still.classList.add('j-under'); jr.before(still); }
+    WAIT = false;
+    boot(d);
+    const held = journey, over = () => { if (still) still.remove(); if (held) held.release(); };
+    if (held) held.arrive();
+    if (hasGsap && still) gsap.fromTo(jr, { opacity: 0 }, { opacity: 1, duration: .18, ease: 'none', onComplete: over }); else over();
+  }
+  // the first drawing: waits a blink for the corridor (her name is on the screen already), never longer
+  function first(d) {
+    if (!CORRIDOR || PREVIEW) return boot(d);
+    return Promise.race([Promise.all([CORRIDOR, letters]).then(() => true, () => false), new Promise(r => setTimeout(r, 350, false))])
+      .then(ready => ready && window.Journey && scrollY < innerHeight * .25 ? withCorridor(d) : boot(d));
+  }
   function loadJourney() {
-    if (REDUCED || JOURNEY_ASKED || window.Journey) return; JOURNEY_ASKED = true;
-    const url = new URL('journey.js' + new URL(import.meta.url).search, import.meta.url).href;
-    import(url).then(() => {
+    if (REDUCED || JOURNEY_ASKED || journey) return; JOURNEY_ASKED = true;
+    Promise.all([CORRIDOR, letters]).then(() => {
       if (!window.Journey || !RAW) return;
-      if (scrollY > innerHeight * .25 || document.querySelector('.vb.on, .lb.on, .sheet.on, html.has-gift')) return;
-      // the drawn name stays underneath while the corridor's own (same letters, same place) takes over: the camera holds
-      // still until the drawn one is gone, so the two can never part (a mouse off the centre, an early scroll), and only
-      // then do the walls come up around it
-      const jr = $('#journey'), still = $('#journey .j-name');
-      if (still) { still.classList.add('j-under'); jr.before(still); }
-      boot(RAW);
-      if (journey) journey.size();
-      const held = journey, over = () => { if (still) still.remove(); if (held) held.release(); };
-      if (held) held.arrive();
-      if (hasGsap && still) gsap.fromTo(jr, { opacity: 0 }, { opacity: 1, duration: .35, ease: 'none', onComplete: over }); else over();
-    }).catch(e => { console.warn('corridor', e); JFAIL = true; const j = $('#journey .j-name'); if (j && NAME_H) j.parentNode.innerHTML = flatHtml(NAME_H); });
+      // (under the Christmas greeting it is put up at once, unseen, and stands ready when the greeting opens)
+      if (scrollY > innerHeight * .25 || document.querySelector('.vb.on, .lb.on, .sheet.on')) { WAIT = false; return; }
+      withCorridor(RAW);
+    }).catch(e => { console.warn('corridor', e); JFAIL = true; WAIT = false; const j = $('#journey .j-name'); if (j && NAME_H) j.parentNode.innerHTML = flatHtml(NAME_H); });
   }
 
   const loaded = (k, w) => { if (window.TT_LOAD) TT_LOAD.done(k, w); };
@@ -1435,12 +1452,13 @@
       // rebuild the corridor when the width changes (phones change height while scrolling; ignore that)
       let rw = innerWidth; addEventListener('resize', () => { heroHeight(); if (!journey) { drawName(); return; } journey.resize(); if (innerWidth !== rw) { rw = innerWidth; ScrollTrigger.refresh(); } });
       if (FINE) addEventListener('pointermove', e => { if (journey && scrollY < innerHeight * 8) journey.look(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); }, { passive: true });
-      // the journey paints its words into textures, so repaint once the real fonts are in
+      // the journey paints its words into textures, so repaint once the real fonts are in (unless they already were)
+      const painted = LETTERS && (DATA.theme || {}).type !== 'grotesk';
       const faces = [...((DATA.theme || {}).type === 'grotesk' ? ['400 100px "Space Grotesk"'] : []),'400 100px "Cormorant"', 'italic 400 100px "Cormorant"', '400 100px "Instrument Serif"', 'italic 400 100px "Instrument Serif"', '400 100px "JetBrains Mono"', '500 40px "JetBrains Mono"'];
-      (document.fonts ? Promise.all(faces.map(f => document.fonts.load(f, 'Ððabc'))).then(() => document.fonts.ready) : Promise.resolve()).then(() => { if (journey) journey.size(); else drawName(); ScrollTrigger.refresh(); loaded('type', 10); });
+      (document.fonts ? Promise.all(faces.map(f => document.fonts.load(f, 'Ððabc'))).then(() => document.fonts.ready) : Promise.resolve()).then(() => { if (!journey) drawName(); else if (!painted) journey.size(); ScrollTrigger.refresh(); loaded('type', 10); });
       animate(); intro();
       // the page is drawn: now fetch the corridor (in the admin's preview too, so she sees the real thing)
-      requestAnimationFrame(loadJourney);
+      loadJourney();
       // one visit, counted by her own script: no cookies, nothing that names the visitor
       if (!PREVIEW && window.TTC) TTC.count(scriptUrl(DATA), document.documentElement.classList.contains('has-gift') ? '/jol' : '/');
       // once the opening is up and the browser is idle: keep the heavy parts for the next visit (sw.js)
@@ -1473,7 +1491,7 @@
     });
     parent.postMessage({ type: 'tt:ready' }, location.origin);
   } else {
-    (window.TT_DATA || fetch('data/site.json', { cache: 'no-store' }).then(r => r.json())).then(d => { loaded('data', 15); return d; }).then(drivePhotos).then(boot).catch(err => {
+    (window.TT_DATA || fetch('data/site.json', { cache: 'no-store' }).then(r => r.json())).then(d => { loaded('data', 15); return d; }).then(drivePhotos).then(first).catch(err => {
       document.body.classList.remove('is-loading');
       console.error(err);
     });

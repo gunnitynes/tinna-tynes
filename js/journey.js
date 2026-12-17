@@ -52,7 +52,7 @@ const smooth = u => u * u * (3 - 2 * u);
 const sine = u => .5 - Math.cos(Math.PI * u) / 2;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
-const REVEAL = 1700;      // ms: how long the walls and the haze take to come up around her name
+const REVEAL = 650;      // ms: how long the walls and the haze take to come up around her name
 const ALIVE = matchMedia('(hover: hover) and (pointer: fine)').matches;   // a computer: the haze drifts by itself (a phone saves its battery)
 // the same haze every time
 const seeded = a => () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };

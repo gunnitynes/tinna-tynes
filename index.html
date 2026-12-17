@@ -19,18 +19,20 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/cormorant-eth.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/cormorant-eth-italic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/site.css?v=20261216b">
 <!-- the content is asked for at once (below), not after all the code has run. The 3D corridor (three.js,
-     the heaviest part) is not loaded up front: the page opens on her name, and the corridor is fetched
-     once the page is up and fades in when it is ready -->
+     the heaviest part) never holds the page up: it opens on her name, the corridor's code downloads beside it,
+     and the walls come up around the name as soon as it is here -->
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <!-- the corridor's code starts downloading now, quietly beside the page (not for calm visitors, who never see it) -->
 <script>(function () {
   var calm = false; try { var q = new URLSearchParams(location.search).get('calm'); calm = (q || localStorage.getItem('tt.calm')) === '1'; } catch (e) { }
   if (calm || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  ['js/journey.js?v=20261217b', 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js'].forEach(function (h) {
-    var l = document.createElement('link'); l.rel = 'modulepreload'; l.href = h; l.setAttribute('fetchpriority', 'low'); if (/^https/.test(h)) l.crossOrigin = 'anonymous'; document.head.appendChild(l);
+  ['js/journey.js?v=20261217c', 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js'].forEach(function (h) {
+    var l = document.createElement('link'); l.rel = 'modulepreload'; l.href = h; if (/^https/.test(h)) l.crossOrigin = 'anonymous'; document.head.appendChild(l);
   });
 })();</script>
 <!-- the content, the Drive pictures and the shows are copies kept in data/ (a GitHub job fetches
@@ -141,6 +143,6 @@ window.TTName = function (cv, first, last) {
 <script defer src="https://cdn.jsdelivr.net/npm/lenis@1.3.15/dist/lenis.min.js"></script>
 <script defer src="js/common.js?v=20261209c"></script>
 <script defer src="js/collage.js?v=20261209c"></script>
-<script type="module" src="js/site.js?v=20261217b"></script>
+<script type="module" src="js/site.js?v=20261217c"></script>
 </body>
 </html>
