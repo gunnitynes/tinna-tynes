@@ -44,9 +44,13 @@ input, textarea { font: inherit; color: inherit; }
 .bs-saved { color: var(--dim); text-transform: uppercase; margin-right: auto; white-space: nowrap; transition: color .3s; }
 .bs-saved.is-busy { color: var(--cream); }
 .bs-saved.is-bad { color: var(--accent); }
-.bs-views { display: flex; border: 1px solid var(--rule); border-radius: 999px; padding: 2px; }
-.bs-views button { background: none; border: 0; border-radius: 999px; padding: 5px 12px; font-size: 12.5px; color: var(--dim); }
-.bs-views button[aria-pressed="true"] { background: var(--cream); color: var(--ink); }
+/* every button stands by itself inside its own thin line; the chosen one is filled */
+.bs-views { display: flex; gap: 4px; }
+.bs-views button { background: none; border: 1px solid var(--line-btn); border-radius: 999px; padding: 5px 12px; font-size: 12.5px; color: var(--dim); }
+:root { --line-btn: rgba(239,231,220,.15); --line-btn-on: rgba(239,231,220,.38); }
+:is(.bs-views, .bs-rooms) button { transition: border-color .15s, color .15s; }
+:is(.bs-views, .bs-rooms) button:hover { border-color: var(--line-btn-on); color: var(--cream); }
+:is(.bs-views, .bs-rooms) button[aria-pressed="true"] { background: var(--cream); border-color: var(--cream); color: var(--ink); }
 .bs-btn { background: none; border: 1px solid var(--rule); border-radius: 999px; padding: 6px 13px; font-size: 12.5px; white-space: nowrap; transition: border-color .2s, background .2s; }
 .bs-btn:hover { border-color: var(--dim); }
 .bs-btn.is-main { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -251,12 +255,22 @@ body.is-focus .bs-paper { box-shadow: none; }
 .bs-menu hr { border: 0; border-top: 1px solid var(--rule); margin: 4px 6px; }
 .bs-menu__g { margin: 10px 10px 3px; font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
 .bs-menu__g:first-child { margin-top: 4px; }
+/* the first three stand apart from the categories */
+.bs-menu__top { padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid var(--line-btn-on); }
+/* a phone: every category is a box with its name on top */
+.bs-menu__box { margin-top: 10px; padding: 4px; border: 1px solid var(--line-btn); border-radius: 11px; background: rgba(239,231,220,.025); }
+.bs-menu__box .bs-menu__g { margin: 0 0 4px; padding: 8px 10px 9px; border-bottom: 1px solid var(--line-btn); color: var(--accent); font-size: 11.5px; }
+/* a computer: a category is one line, its choices pop out to the left */
+.bs-menu .bs-menu__cat { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 9px 10px; }
+.bs-menu__cat i { font-style: normal; font-size: 17px; line-height: 1; color: var(--dim); }
+.bs-menu__cat[aria-expanded="true"] { background: var(--ink-3); }
+.bs-menu__cat[aria-expanded="true"] i { color: var(--accent); }
+.bs-menu__sub { display: none; position: fixed; z-index: 51; width: max-content; min-width: 250px; max-width: 340px; max-height: calc(100dvh - 20px); overflow-y: auto; overscroll-behavior: contain; background: var(--ink-2); border: 1px solid var(--rule); border-radius: 12px; padding: 6px; box-shadow: 0 24px 60px rgba(0,0,0,.55); }
+.bs-menu__sub.is-open { display: block; }
 
 /* ── the rooms ── */
-.bs-rooms { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; margin: 0 0 22px; padding: 3px; border: 1px solid var(--rule); border-radius: 12px; }
-.bs-rooms button { background: none; border: 0; border-radius: 9px; padding: 7px 6px; font: italic 400 17px/1 "Instrument Serif", serif; color: var(--dim); }
-.bs-rooms button:hover { color: var(--cream); background: var(--ink-2); }
-.bs-rooms button[aria-pressed="true"] { background: var(--cream); color: var(--ink); }
+.bs-rooms { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0 0 22px; }
+.bs-rooms button { background: none; border: 1px solid var(--line-btn); border-radius: 9px; padding: 7px 6px; font: italic 400 17px/1 "Instrument Serif", serif; color: var(--dim); }
 .bs-roomname { font: italic 400 20px/1 var(--serif); color: var(--cream); margin-right: auto; display: none; }
 body:not([data-room="handrit"]) .bs-roomname { display: block; }
 body:not([data-room="handrit"]) :is(#bsTitle, .bs-bar .bs-views, #bsFocus, .bs-saved) { display: none; }
@@ -944,7 +958,7 @@ body.is-darkpaper .sl-snd { color: #86efac; border-color: #22c55e; } body.is-dar
 .bs-views { min-width: 0; flex: 0 1 auto; overflow-x: auto; scrollbar-width: none; }
 .bs-views::-webkit-scrollbar { display: none; }
 .bs-views button { white-space: nowrap; flex: none; }
-@media (max-width: 1180px) { .bs-views button { padding: 5px 9px; font-size: 12px; } }
+@media (max-width: 1180px) { .bs-views { gap: 2px; } .bs-views button { padding: 5px 9px; font-size: 12px; } }
 @media (max-width: 900px) { .bs-sb__live li { grid-template-columns: minmax(0, 1fr) 80px auto auto; } }
 /* where a sound ends: {HLJÓÐ 2 ÚT} and its ■ chip */
 .sl-cue--end { background: #fee2e2; color: #7f1d1d; }
@@ -1253,7 +1267,7 @@ html[lang="en"] .bs-paper .cm-line.sl-dual::after { content: "side by side"; }
   .bs-rooms [data-room="handrit"] { display: none; }
   .bs-rooms button:last-child { grid-column: 1 / -1; }
   .bs-rooms button { padding: 10px 6px; }
-  .bs-sidetop .bs-views { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; border-radius: 12px; overflow: visible; -webkit-mask-image: none; mask-image: none; }
+  .bs-sidetop .bs-views { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; overflow: visible; -webkit-mask-image: none; mask-image: none; }
   .bs-sidetop .bs-views button { padding: 10px 6px; border-radius: 9px; text-align: center; font: italic 400 17px/1 "Instrument Serif", serif; }
   .bs-sidetop .bs-views button:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }

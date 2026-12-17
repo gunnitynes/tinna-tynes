@@ -1406,13 +1406,16 @@
     import(url).then(() => {
       if (!window.Journey || !RAW) return;
       if (scrollY > innerHeight * .25 || document.querySelector('.vb.on, .lb.on, .sheet.on, html.has-gift')) return;
-      // the drawn name stays underneath while the corridor (with the same name in the same place) fades in over it
+      // the drawn name stays underneath while the corridor's own (same letters, same place) takes over: the camera holds
+      // still until the drawn one is gone, so the two can never part (a mouse off the centre, an early scroll), and only
+      // then do the walls come up around it
       const jr = $('#journey'), still = $('#journey .j-name');
       if (still) { still.classList.add('j-under'); jr.before(still); }
       boot(RAW);
       if (journey) journey.size();
-      if (hasGsap) gsap.fromTo(jr, { opacity: 0 }, { opacity: 1, duration: 1.6, ease: 'power1.inOut', onComplete: () => still && still.remove() });
-      else if (still) still.remove();
+      const held = journey, over = () => { if (still) still.remove(); if (held) held.release(); };
+      if (held) held.arrive();
+      if (hasGsap && still) gsap.fromTo(jr, { opacity: 0 }, { opacity: 1, duration: .35, ease: 'none', onComplete: over }); else over();
     }).catch(e => { console.warn('corridor', e); JFAIL = true; const j = $('#journey .j-name'); if (j && NAME_H) j.parentNode.innerHTML = flatHtml(NAME_H); });
   }
 

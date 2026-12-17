@@ -16,6 +16,10 @@
    ends, and at her name) and eases up between them, and it slows a long way into the landing.
    Scroll and camera never stop and start: only the pace changes, gently.
 
+   Light haze hangs along the walls: soft clouds and motes of dust that swell and slip past the
+   camera, so the eye feels the way forward. It is always drawn BEHIND the words, and thins out
+   around the middle of the path where they hang.
+
    Journey.build(root, {first, last, words:[{t, lean}], tags, gate:{cue, label}, snap(), onLand(bool)})
    → { set(p 0..1), look(x, y -1..1), flip(bool), size(), resize(), screens, destroy() } */
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
@@ -48,6 +52,35 @@ const smooth = u => u * u * (3 - 2 * u);
 const sine = u => .5 - Math.cos(Math.PI * u) / 2;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
+const REVEAL = 1700;      // ms: how long the walls and the haze take to come up around her name
+const ALIVE = matchMedia('(hover: hover) and (pointer: fine)').matches;   // a computer: the haze drifts by itself (a phone saves its battery)
+// the same haze every time
+const seeded = a => () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+
+/* three clouds, painted once: folded noise inside a soft round edge, white on nothing (the material gives the colour) */
+let CLOUDS = null;
+function clouds() {
+  if (CLOUDS) return CLOUDS;
+  const S = 192, rnd = seeded(7), N = 64, g = Float32Array.from({ length: N * N }, rnd);
+  const noise = (x, y) => {
+    const xi = Math.floor(x), yi = Math.floor(y), u = smooth(x - xi), v = smooth(y - yi), at = (i, j) => g[((j % N + N) % N) * N + (i % N + N) % N];
+    return (at(xi, yi) * (1 - u) + at(xi + 1, yi) * u) * (1 - v) + (at(xi, yi + 1) * (1 - u) + at(xi + 1, yi + 1) * u) * v;
+  };
+  const fbm = (x, y) => noise(x, y) * .5 + noise(x * 2.1, y * 2.1) * .27 + noise(x * 4.3, y * 4.3) * .15 + noise(x * 8.9, y * 8.9) * .08;
+  CLOUDS = [0, 1, 2].map(n => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = S;
+    const c = cv.getContext('2d'), im = c.createImageData(S, S);
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+      const x = i / S * 2 - 1, y = j / S * 2 - 1, ox = n * 17.3, w = fbm(x * 1.6 + ox, y * 1.6 + 5);
+      const f = fbm(x * 1.5 + ox + w * 2.4, y * 2.1 + w * 1.8 + 9), edge = smooth(clamp(1 - Math.hypot(x, y)));
+      const k = (j * S + i) * 4;
+      im.data[k] = im.data[k + 1] = im.data[k + 2] = 255; im.data[k + 3] = 255 * edge * smooth(clamp((f - .3) / .42));
+    }
+    c.putImageData(im, 0, 0); return cv;
+  });
+  return CLOUDS;
+}
+
 let shared = null;        // one WebGL context for the page, reused across rebuilds (the admin preview rebuilds often)
 
 function css() {
@@ -73,6 +106,7 @@ function build(root, o) {
   scene.add(tube, path);
 
   let stations = [], WT = null, C, D = 0, items = [], disposables = [], gateD = 0, gateH = 0, fill = 0, gateParts = [];
+  let haze = [], dust = null, born = -1e9, held = false, drawn = 0;   // born: when the walls began to come up; held: the camera waits
   let bare = false, flying = false;   // a fly-through: the tunnel only, her line's words left out
   let flipped = false, target = 0, cur = 0, lx = 0, ly = 0, tx = 0, ty = 0, last = 0, raf = 0, alive = true, dirty = true, landed = false, heat = 0;
 
@@ -111,7 +145,7 @@ function build(root, o) {
     C = css();
     while (tube.children.length) tube.remove(tube.children[0]);
     while (path.children.length) path.remove(path.children[0]);
-    disposables.forEach(d => d.dispose()); disposables = []; items = [];
+    disposables.forEach(d => d.dispose()); disposables = []; items = []; haze = []; dust = null;
     // canvas colours are sRGB strings; three converts the background the same way
     scene.background = new THREE.Color(C.ink);
     scene.fog = new THREE.Fog(C.ink, 260, FAR);
@@ -170,6 +204,35 @@ function build(root, o) {
     const flatLen = floor.height * (2 * A / floor.width);   // letters keep their shape on floor and ceiling
     wall(floor, 2 * A, Lw, [1, Lw / flatLen], m => { m.rotation.x = -Math.PI / 2; m.position.set(0, -A, -Lw / 2 + 200); });
     wall(ceil, 2 * A, Lw, [1, Lw / flatLen], m => { m.rotation.x = Math.PI / 2; m.position.set(0, A, -Lw / 2 + 200); });
+
+    // ---- haze: clouds of light along the walls, and dust in the air ---------
+    {
+      const rnd = seeded(23), maps = clouds().map(c => tex(c)), small = W0 < 700;
+      const paper = new THREE.Color(C.paper), accent = new THREE.Color(C.accent), warm = accent.clone().lerp(paper, .45);
+      const tones = [accent, warm, paper, accent, warm];
+      let a = .6;
+      for (let z = 340, i = 0; z < wallEnd - 120; z += (small ? 230 : 165) * (.7 + rnd() * .6), i++) {
+        a += 2.4 + rnd() * .9;                                  // around the path, never two in a row on one side
+        const far = A * (.66 + rnd() * .3), w = A * (1.05 + rnd() * .9), tone = tones[i % tones.length];
+        const m = new THREE.Mesh(plane(w, w * (.6 + rnd() * .35)), mat(maps[i % 3], { fog: false, blending: THREE.AdditiveBlending, color: tone }));
+        m.renderOrder = .5;
+        tube.add(m);
+        haze.push({ m, d: z, x: Math.cos(a) * far, y: Math.sin(a) * far, o: (tone === paper ? .2 : .34) * (.75 + rnd() * .5), r: rnd() * 6.3, s: (rnd() - .5) * .07, ph: rnd() * 6.3 });
+      }
+      const n = Math.round(Lw / (small ? 22 : 12)), pos = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) {
+        const t = rnd() * 6.3, q = A * (.3 + .66 * Math.sqrt(rnd()));
+        pos[i * 3] = Math.cos(t) * q; pos[i * 3 + 1] = Math.sin(t) * q; pos[i * 3 + 2] = -(200 + rnd() * (wallEnd - 320));
+      }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); disposables.push(geo);
+      const dot = document.createElement('canvas'); dot.width = dot.height = 32;
+      const dx = dot.getContext('2d'), dg = dx.createRadialGradient(16, 16, 0, 16, 16, 16);
+      dg.addColorStop(0, 'rgba(255,255,255,1)'); dg.addColorStop(.3, 'rgba(255,255,255,.55)'); dg.addColorStop(1, 'rgba(255,255,255,0)');
+      dx.fillStyle = dg; dx.fillRect(0, 0, 32, 32);
+      const pm = new THREE.PointsMaterial({ map: tex(dot), color: warm, size: 4.2, sizeAttenuation: true, transparent: true, depthWrite: false, fog: true, blending: THREE.AdditiveBlending });
+      disposables.push(pm);
+      dust = new THREE.Points(geo, pm); dust.renderOrder = .5; dust.frustumCulled = false; tube.add(dust);
+    }
 
     // ---- warm light far ahead ---------------------------------------------
     const glow = document.createElement('canvas'); glow.width = glow.height = 256;
@@ -230,7 +293,7 @@ function build(root, o) {
         }
         prevWord = box(s.y);
       }
-      m.position.set(cx, s.y, -s.d);
+      m.position.set(cx, s.y, -s.d); m.renderOrder = 1;   // over the haze, always
       path.add(m);
       const it = { m, d: s.d, word: !!s.word, far: s.first ? [1350, 950] : [880, 470] };   // where a word starts to surface, and over how long
       if (!s.word) {
@@ -343,6 +406,17 @@ function build(root, o) {
     camera.position.set(0, 0, z);
     camera.rotation.set(-ly * .07 * still, -lx * .09 * still, 0);   // the gaze settles straight ahead to land
     tube.rotation.z = (w.z / Math.max(1, D)) * -Math.PI / 2;      // the corridor turns a full quarter as you travel: walls become floor and ceiling
+    const now = performance.now(), up = smooth(clamp((now - born) / REVEAL)), t = now / 1000;
+    for (const m of tube.children) if (!m.isPoints && m.renderOrder === 0) m.material.opacity = up;
+    if (dust) dust.material.opacity = .62 * up;
+    for (const c of haze) {
+      const ahead = c.d + z;   // comes out of the dark, swells, and lets go before it touches the lens
+      const op = c.o * up * smooth(clamp((ahead - 50) / 260)) * smooth(clamp((1900 - ahead) / 1100));
+      c.m.visible = op > .003; if (!c.m.visible) continue;
+      c.m.material.opacity = op;
+      c.m.position.set(c.x + Math.sin(t * .11 + c.ph) * 16, c.y + Math.cos(t * .09 + c.ph) * 12, -c.d);
+      c.m.rotation.z = c.r + t * c.s;
+    }
     const gd = gateD + z;                           // how far the page is
     // the page grows slowly out of the dark over the whole end of the corridor, and the light sinks as it comes
     const sn = clamp((2600 - gd) / Math.max(1, 2600 - fill - 60)), seen = sn * sn * (3 - 2 * sn);
@@ -371,20 +445,25 @@ function build(root, o) {
     raf = 0;
     if (!alive || flying) return;   // a fly-through draws its own frames
     const dt = Math.min(.05, last ? (now - last) / 1000 : .016); last = now;
-    const k = 1 - Math.exp(-dt * 7.5);              // glide toward the scroll position
-    const kl = 1 - Math.exp(-dt * 4);
+    const k = held ? 0 : 1 - Math.exp(-dt * 7.5);   // glide toward the scroll position
+    const kl = held ? 0 : 1 - Math.exp(-dt * 4);
     const dp = target - cur, dlx = tx - lx, dly = ty - ly;
     cur += dp * k; lx += dlx * kl; ly += dly * kl;
     const moving = Math.abs(dp) > 1e-5 || Math.abs(dlx) + Math.abs(dly) > 1e-4;
-    if (moving || dirty) { apply(cur); renderer.render(scene, camera); dirty = false; }
-    if (moving) kick(); else last = 0;
-    const l = cur > .9995;
+    const l = cur > .9995, coming = now - born < REVEAL + 100, drift = ALIVE && !l;
+    // at rest the haze still drifts, at half the pace of the screen
+    if (moving || dirty || coming || (drift && now - drawn > 30)) { apply(cur); renderer.render(scene, camera); dirty = false; drawn = now; }
+    if (moving || coming || drift) kick(); else last = 0;
     if (l !== landed) { landed = l; o.onLand && o.onLand(l); }
   }
   function kick() { if (!raf && alive) raf = requestAnimationFrame(frame); }
 
   layout();
   return {
+    // the first moment: only her name, the camera straight ahead and still, exactly like the name the page drew.
+    // release() lets the camera follow the mouse and the scroll, and the walls and the haze come up around her
+    arrive() { held = true; born = Infinity; lx = ly = 0; cur = 0; apply(0); renderer.render(scene, camera); },
+    release() { if (!held) return; held = false; born = performance.now(); last = 0; kick(); },
     set(p) { target = clamp(p); kick(); },
     look(x, y) { tx = x; ty = y; kick(); },
     heat(h) { h = clamp(h); if (Math.abs(h - heat) < .002) return; heat = h; dirty = true; kick(); },

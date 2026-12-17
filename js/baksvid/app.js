@@ -4,33 +4,33 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261216b';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261216b';
-import { createEditor, LABEL } from './editor.js?v=20261216b';
-import * as realDrive from './drive.js?v=20261216b';
+import * as F from './fountain.js?v=20261217a';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261217a';
+import { createEditor, LABEL } from './editor.js?v=20261217a';
+import * as realDrive from './drive.js?v=20261217a';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261216b';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num } from './ui.js?v=20261216b';
-import { items, media } from './store.js?v=20261216b';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261216b';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261216b';
-import { renderTranslation } from './translation.js?v=20261216b';
-import { openTableRead } from './tableread.js?v=20261216b';
-import { gate, locked, lockAgain, codeForm } from './gate.js?v=20261216b';
-import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261216b';
-import { createBoard } from './board.js?v=20261216b';
-import { programmeDlg, packageDlg } from './pages.js?v=20261216b';
-import { runTour } from './tour.js?v=20261216b';
-import * as LX from './layout.js?v=20261216b';
-import { toFDX, fromFDX } from './fdx.js?v=20261216b';
-import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261216b';
-import { openLearn } from './learn.js?v=20261216b';
-import * as GC from './gcal.js?v=20261216b';
-import { actorLink } from './linkshare.js?v=20261216b';
-import { daySchedule } from './spaces.js?v=20261216b';
-import { makeDemo, DEMO_V } from './demo.js?v=20261216b';
-import * as GD from './gdoc.js?v=20261216b';
+import { createSync } from './sync.js?v=20261217a';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num } from './ui.js?v=20261217a';
+import { items, media } from './store.js?v=20261217a';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261217a';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261217a';
+import { renderTranslation } from './translation.js?v=20261217a';
+import { openTableRead } from './tableread.js?v=20261217a';
+import { gate, locked, lockAgain, codeForm } from './gate.js?v=20261217a';
+import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261217a';
+import { createBoard } from './board.js?v=20261217a';
+import { programmeDlg, packageDlg } from './pages.js?v=20261217a';
+import { runTour } from './tour.js?v=20261217a';
+import * as LX from './layout.js?v=20261217a';
+import { toFDX, fromFDX } from './fdx.js?v=20261217a';
+import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261217a';
+import { openLearn } from './learn.js?v=20261217a';
+import * as GC from './gcal.js?v=20261217a';
+import { actorLink } from './linkshare.js?v=20261217a';
+import { daySchedule } from './spaces.js?v=20261217a';
+import { makeDemo, DEMO_V } from './demo.js?v=20261217a';
+import * as GD from './gdoc.js?v=20261217a';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : num(Math.round(p * 10) / 10, p % 1 ? 1 : 0) + L(' bls', ' pp');
@@ -969,16 +969,20 @@ function passwordDlg() {
   d.querySelector('input')?.focus();
 }
 function moreMenu(btn) {
-  const close = () => { m.remove(); removeEventListener('pointerdown', out, true); };
+  // on a computer each category is one line and its choices pop out beside it; on a phone every
+  // category is a box of its own, one below the other
+  const FLY = !NARROW.matches;
+  let wait = 0, openCat = null;
+  const close = () => { clearTimeout(wait); m.remove(); removeEventListener('pointerdown', out, true); removeEventListener('resize', close); };
   const out = e => { if (!m.contains(e.target) && !btn.contains(e.target)) close(); };
   if ($('.bs-menu')) { $('.bs-menu').dispatchEvent(new Event('bs:close')); return; }
   drawer(false);
   const item = (label, fn, sub) => h('button', { type: 'button', role: 'menuitem', onclick: () => { close(); fn(); } }, h('span', {}, label), sub ? h('small', {}, sub) : null);
-  const m = h('div', { class: 'bs-menu', role: 'menu' },
+  const list = [
     item((document.body.classList.contains('is-asking') ? '✓ ' : '') + L('Spyrja', 'Ask'), () => { if (prefs.room !== 'handrit') setRoom('handrit'); ASK.toggle(); }, L('spurningar um verkið, aldrei svör', 'questions about the play, never answers')),
     item(L('Útgáfur…', 'Versions…'), () => { if (prefs.room !== 'handrit') setRoom('handrit'); versionsDlg(); }, L('geyma, bera saman, sækja eldri', 'keep, compare, bring back an older one')),
     item(EN ? 'Íslenska' : 'English', async () => { await save(); setLang(EN ? 'is' : 'en'); }, EN ? 'skipta yfir á íslensku' : 'show Baksviðs in English'),
-    h('p', { class: 'bs-menu__g', role: 'presentation' }, L('Handritið', 'The script')),
+    { cat: L('Handritið', 'The script') },
     item(L('Titilsíða…', 'Title page…'), titleDlg),
     item(L('Finna og skipta út…', 'Find and replace…'), () => { show('script'); ED.find(); }, '⌘F'),
     item((SC.sceneNums ? '✓ ' : '') + L('Númer atriða', 'Scene numbers'), () => { SC.sceneNums = !SC.sceneNums; touch(); paging(); renderOutline(); }, L('á spássíunni og á prenti', 'in the margin and in print')),
@@ -987,12 +991,12 @@ function moreMenu(btn) {
       : item(L('Læsa númerum atriða', 'Lock scene numbers'), lockNumbers, L('ný atriði fá 12A, 12B …', 'new scenes get 12A, 12B …'))) : null,
     item(L('Afgangar…', 'Scraps…') + ((SC.scraps || []).length ? ` (${SC.scraps.length})` : ''), scrapsDlg, L('það sem þú klipptir út, geymt', 'what you cut, kept')),
     item(L('Samlestur: lesið upphátt', 'Table read: read aloud'), () => { show('script'); openTableRead({ sc: () => SC, types: () => ED.types(), touch, goto: l => ED.goto(l), cursor: () => lineNow }); }, L('rödd fyrir hverja persónu, og tíminn', 'a voice per character, and the time')),
-    h('p', { class: 'bs-menu__g', role: 'presentation' }, L('Síður og prentun', 'Pages and printing')),
+    { cat: L('Síður og prentun', 'Pages and printing') },
     item(L('Skoða síðurnar', 'See the pages'), previewPages, L('eins og þær prentast', 'as they will print')),
     item(L('Fara á síðu…', 'Go to page…'), goPageDlg, '⌘⌥G'),
     item(L('Prenta eða vista PDF…', 'Print or save a PDF…'), () => printDlg(), L('⌘P prentar strax · pappír, vatnsmerki', '⌘P prints at once · paper, watermark')),
     item(L('Prenta með ljósa- og hljóðmerkjum…', 'Print with light and sound cues…'), () => printDlg({ cues: true }), L('eintak sýningarstjórans', 'the stage manager’s copy')),
-    h('p', { class: 'bs-menu__g', role: 'presentation' }, L('Leikhópurinn', 'The company')),
+    { cat: L('Leikhópurinn', 'The company') },
     item(L('Hlutverk handa leikara…', 'Sides for an actor…'), sidesDlg, L('bara þeirra atriði', 'only their scenes')),
     item(L('Læra línurnar…', 'Learn the lines…'), () => learn(), L('þínar faldar, hin birtast', 'yours hidden, the others shown')),
     item(L('Hlekkur fyrir leikara…', 'A link for an actor…'), () => actorLinkDlg(), L('æfir línurnar sínar hvar sem er', 'practises their lines anywhere')),
@@ -1000,9 +1004,9 @@ function moreMenu(btn) {
     ...(SYNC ? [item(L('Til yfirlestrar í Google Docs…', 'For reading in Google Docs…'), gdocDlg, SC.gdoc && !SC.gdoc.gone ? L('sækja athugasemdirnar', 'fetch the comments') : L('lesandinn skrifar athugasemdir, þær koma hingað', 'the reader comments, the comments come here'))] : []),
     item(L('Skýrslur…', 'Reports…'), reportsDlg, L('atriðin og persónurnar, eins og í Final Draft', 'scenes and characters, as in Final Draft')),
     item(L('Leikskrá…', 'Programme…'), () => programmeDlg(SC, { types: ED.types(), touch, print: (html, t) => printHTML(html, t) }), L('persónur, leikendur, aðstandendur, hljóðin', 'characters, cast, team, the sounds')),
-    h('p', { class: 'bs-menu__g', role: 'presentation' }, L('Vefurinn þinn', 'Your website')),
+    { cat: L('Vefurinn þinn', 'Your website') },
     item(L('Atriðið sem drög fyrir vefinn…', 'This scene as a draft for the website…'), sceneToPost, L('bíður í /admin, ekkert birtist', 'waits in /admin, nothing is published')),
-    h('p', { class: 'bs-menu__g', role: 'presentation' }, L('Skrár og afrit', 'Files and backups')),
+    { cat: L('Skrár og afrit', 'Files and backups') },
     item(L('Sækja sem .fountain', 'Download as .fountain'), () => download(fileName('.fountain'), F.toFountain(SC.text, { ...(SC.meta || {}), title: SC.meta?.title || SC.title })), L('opnast í Highland, Final Draft …', 'opens in Highland, Final Draft …')),
     item(L('Sækja sem Final Draft (.fdx)', 'Download as Final Draft (.fdx)'), fdxOut, L('ljósa- og hljóðmerki fylgja ekki', 'light and sound cues stay here')),
     item(L('Opna .fountain- eða .fdx-skrá…', 'Open a .fountain or .fdx file…'), () => $('#bsFile').click(), L('verður nýtt verk', 'becomes a new work')),
@@ -1017,17 +1021,45 @@ function moreMenu(btn) {
       ] : []),
     item(L('Taka afrit af öllu', 'Back up everything'), async () => download('baksvid-afrit-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(await dump()), 'application/json'), L('ein skrá með öllum verkum og útgáfum', 'one file with every work and version')),
     item(L('Setja inn afrit…', 'Restore a backup…'), () => $('#bsBackup').click()),
-    h('p', { class: 'bs-menu__g', role: 'presentation' }, L('Á skjánum', 'On screen')),
+    { cat: L('Á skjánum', 'On screen') },
     item(L('Letur: ', 'Font: ') + (EN ? { ritvel: 'Typewriter', bok: 'Book', hreint: 'Clean' } : { ritvel: 'Ritvél', bok: 'Bók', hreint: 'Hreint' })[prefs.font], () => { prefs.font = { ritvel: 'bok', bok: 'hreint', hreint: 'ritvel' }[prefs.font]; savePrefs(); applyPrefs(); }),
     item((prefs.typewriter ? '✓ ' : '') + L('Ritvélarskrun', 'Typewriter scrolling'), () => { prefs.typewriter = !prefs.typewriter; savePrefs(); ED.typewriter(prefs.typewriter); }, L('línan sem þú skrifar er alltaf í miðjunni', 'the line you write stays in the middle')),
     item((prefs.dark ? '✓ ' : '') + L('Dökk síða', 'Dark page'), () => { prefs.dark = !prefs.dark; savePrefs(); applyPrefs(); }),
-    h('p', { class: 'bs-menu__g', role: 'presentation' }, L('Annað', 'Other')),
+    { cat: L('Annað', 'Other') },
     item(L('Hætta í dag…', 'Stop for today…'), stopDay, L('hvar þú hættir, og ein spurning heim', 'where you stopped, and one question home')),
     item(L('Flýtilyklar og hjálp', 'Shortcuts and help'), helpDlg, '?'),
     item(L('Yfirferð um Baksviðs', 'A walk through Baksviðs'), () => tour(), L('stutta kynningin aftur', 'the short tour again')),
     item(L('Henda þessu verki', 'Throw this work away'), () => trashWork(SC.id)),
     item(locked() ? L('Skipta um lykilorð…', 'Change the password…') : L('Setja lykilorð…', 'Set a password…'), passwordDlg, L('með kóða frá Gunnari', 'with a code from Gunnar')),
-    locked() ? item(L('Læsa Baksviðs', 'Lock Baksviðs'), async () => { await save(); lockAgain(); }, L('lykilorðið næst þegar opnað er', 'the password next time it opens')) : null);
+    locked() ? item(L('Læsa Baksviðs', 'Lock Baksviðs'), async () => { await save(); lockAgain(); }, L('lykilorðið næst þegar opnað er', 'the password next time it opens')) : null];
+  const groups = [{ label: '', items: [] }];
+  for (const x of list) { if (!x) continue; if (x.cat) groups.push({ label: x.cat, items: [] }); else groups[groups.length - 1].items.push(x); }
+  const m = h('div', { class: 'bs-menu' + (FLY ? ' is-fly' : ''), role: 'menu' }, h('div', { class: 'bs-menu__top', role: 'none' }, ...groups[0].items),
+    ...groups.slice(1).map(g => {
+      const id = 'bsMenu-' + groups.indexOf(g);
+      if (!FLY) return h('div', { class: 'bs-menu__box', role: 'group', 'aria-labelledby': id }, h('p', { class: 'bs-menu__g', id }, g.label), ...g.items);
+      const sub = h('div', { class: 'bs-menu__sub', role: 'menu', 'aria-labelledby': id }, ...g.items);
+      const cat = h('button', { type: 'button', class: 'bs-menu__cat', id, role: 'menuitem', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: () => fly(cat) }, h('span', {}, g.label), h('i', { 'aria-hidden': 'true' }, '›'));
+      cat.sub = sub; sub.cat = cat;
+      // crossing other categories on the way to the open one's choices must not swap them: a short wait
+      cat.addEventListener('pointerenter', e => { if (e.pointerType !== 'mouse') return; clearTimeout(wait); wait = setTimeout(() => fly(cat), openCat ? 170 : 40); });
+      sub.addEventListener('pointerenter', () => clearTimeout(wait));
+      return h('div', { role: 'none' }, cat, sub);
+    }));
+  function fly(cat) {
+    clearTimeout(wait);
+    if (cat === openCat || !m.isConnected) return;
+    if (openCat) { openCat.sub.classList.remove('is-open'); openCat.setAttribute('aria-expanded', 'false'); }
+    openCat = cat; if (!cat) return;
+    const s = cat.sub, mr = m.getBoundingClientRect(), cr = cat.getBoundingClientRect();
+    s.classList.add('is-open'); cat.setAttribute('aria-expanded', 'true');
+    s.style.right = innerWidth - mr.left + 4 + 'px';
+    s.style.top = Math.max(8, Math.min(cr.top - 7, innerHeight - s.offsetHeight - 12)) + 'px';
+  }
+  if (FLY) {
+    m.querySelector('.bs-menu__top').addEventListener('pointerenter', e => { if (e.pointerType === 'mouse' && openCat) { clearTimeout(wait); wait = setTimeout(() => fly(null), 170); } });
+    addEventListener('resize', close);
+  }
   const r = btn.getBoundingClientRect();
   m.style.top = r.bottom + 6 + 'px'; m.style.right = Math.max(8, innerWidth - r.right) + 'px';
   // a long menu scrolls inside itself instead of running off the bottom of the screen
@@ -1036,10 +1068,14 @@ function moreMenu(btn) {
   m.addEventListener('bs:close', close);
   addEventListener('pointerdown', out, true);
   // the keyboard: arrows move, Escape closes and goes back to the button
-  const all = () => [...m.querySelectorAll('button[role=menuitem]')];
+  const all = () => [...m.querySelectorAll('button[role=menuitem]')].filter(b => b.closest('.bs-menu__sub') === (document.activeElement?.closest('.bs-menu__sub') || null));
   btn.setAttribute('aria-expanded', 'true');
   const shut = close; m.addEventListener('keydown', e => {
     const b = all(), i = b.indexOf(document.activeElement);
+    const sub = document.activeElement?.closest('.bs-menu__sub'), cat = document.activeElement?.sub && document.activeElement;
+    // into a category and back out (the choices sit to its left, so either arrow will do)
+    if (cat && ['ArrowLeft', 'ArrowRight', 'Enter', ' '].includes(e.key)) { e.preventDefault(); fly(cat); cat.sub.querySelector('button')?.focus(); return; }
+    if (sub && ['ArrowLeft', 'ArrowRight', 'Escape'].includes(e.key)) { e.preventDefault(); sub.cat.focus(); fly(null); return; }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); b[(i + (e.key === 'ArrowDown' ? 1 : -1) + b.length) % b.length].focus(); }
     else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); b[e.key === 'Home' ? 0 : b.length - 1].focus(); }
     else if (e.key === 'Escape') { e.preventDefault(); shut(); btn.focus(); }
