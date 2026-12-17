@@ -537,7 +537,7 @@
      until she switches it on and publishes. */
   function fromBaksvid() {
     const box = h('div', {});
-    import('../js/baksvid/store.js?v=20261217a').then(async S => {
+    import('../js/baksvid/store.js?v=20261217b').then(async S => {
       const list = (await S.items.all('post')).filter(p => !p.trashed && p.status !== 'taken');
       if (!list.length) return;
       box.append(group('Úr Baksviðs', h('p', { class: 'hint', style: { margin: '0 0 10px' } }, 'Drög sem þú gerðir baksviðs, úr dagbókinni eða handriti. Þau fara inn sem falinn kafli: ekkert sést á síðunni fyrr en þú kveikir á kaflanum og birtir.'),
@@ -1046,7 +1046,7 @@
           j.days.map(([d, n]) => h('i', { style: { height: Math.max(2, n / max * 100) + '%' }, title: fmt(d) + ' — ' + n }))),
         h('div', { class: 'stats__axis mono' }, h('span', {}, fmt(j.days[0][0])), h('span', {}, 'í dag')));
       const table = (title, rows, name) => rows.length ? group(title, h('div', { class: 'stats__rows' }, rows.map(([k, n]) => h('div', {}, h('span', {}, name ? name(k) : k), h('b', { class: 'mono' }, String(n)))))) : null;
-      const pageName = p => p.indexOf('/mappa/') === 0 ? 'Mappa · ' + (((DRAFT.folios || []).find(f => f.id === p.slice(7)) || {}).title || p.slice(7)) : p === '/' ? 'Forsíðan' : p === '/jol' ? 'Jólakveðjan' : p.indexOf('/leikskra/') === 0 ? 'Leikskrá · ' + p.slice(10) : p === '/kynning' || p === '/ferilskra' ? 'Ferilskrá' : p;
+      const pageName = p => p.indexOf('/mappa/') === 0 ? 'Mappa · ' + (((DRAFT.folios || []).find(f => f.id === p.slice(7)) || {}).title || p.slice(7)) : p === '/' ? 'Forsíðan' : p.indexOf('/leikskra/') === 0 ? 'Leikskrá · ' + p.slice(10) : p === '/kynning' || p === '/ferilskra' ? 'Ferilskrá' : p;
       [table('Síður', j.pages, pageName), table('Komu frá', j.refs),
        group('Tæki & mál', h('div', { class: 'stats__rows' },
          h('div', {}, h('span', {}, 'Sími'), h('b', { class: 'mono' }, String(j.dev['sími'] || 0))), h('div', {}, h('span', {}, 'Tölva'), h('b', { class: 'mono' }, String(j.dev['tölva'] || 0))),

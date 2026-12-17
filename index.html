@@ -22,7 +22,7 @@
 <link rel="preload" href="fonts/cormorant-eth.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/cormorant-eth-italic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/site.css?v=20261216b">
+<link rel="stylesheet" href="css/site.css?v=20261217d">
 <!-- the content is asked for at once (below), not after all the code has run. The 3D corridor (three.js,
      the heaviest part) never holds the page up: it opens on her name, the corridor's code downloads beside it,
      and the walls come up around the name as soon as it is here -->
@@ -31,7 +31,7 @@
 <script>(function () {
   var calm = false; try { var q = new URLSearchParams(location.search).get('calm'); calm = (q || localStorage.getItem('tt.calm')) === '1'; } catch (e) { }
   if (calm || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  ['js/journey.js?v=20261217c', 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js'].forEach(function (h) {
+  ['js/journey.js?v=20261217d', 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js'].forEach(function (h) {
     var l = document.createElement('link'); l.rel = 'modulepreload'; l.href = h; if (/^https/.test(h)) l.crossOrigin = 'anonymous'; document.head.appendChild(l);
   });
 })();</script>
@@ -44,19 +44,6 @@
 })();</script>
 </head>
 <body>
-
-<!-- a Christmas greeting, only for the link tinnatynes.com/jol (?jol); the words come from data/site.json → gift -->
-<div class="gift" id="gift" role="dialog" aria-label="Kveðja">
-  <div class="gift__snow" aria-hidden="true"></div>
-  <div class="gift__in">
-    <p class="gift__date mono" id="giftDate">24 · 12 · 2026</p>
-    <h2 class="gift__line" id="giftLine">Gleðileg jól, <em>Tinna</em>.</h2>
-    <p class="gift__sub" id="giftSub">Þetta er síðan þín.</p>
-    <button class="hero__go gift__open" id="giftOpen" type="button"><span>Opna</span><i>→</i></button>
-    <p class="gift__from mono" id="giftFrom"></p>
-  </div>
-</div>
-<script>if (/[?&]jol(&|=|$)/.test(location.search) && !/[?&]preview/.test(location.search)) document.documentElement.classList.add('has-gift');</script>
 
 <div class="grain" aria-hidden="true"></div>
 <div class="progress" id="progress" aria-hidden="true"></div>
@@ -143,6 +130,6 @@ window.TTName = function (cv, first, last) {
 <script defer src="https://cdn.jsdelivr.net/npm/lenis@1.3.15/dist/lenis.min.js"></script>
 <script defer src="js/common.js?v=20261209c"></script>
 <script defer src="js/collage.js?v=20261209c"></script>
-<script type="module" src="js/site.js?v=20261217c"></script>
+<script type="module" src="js/site.js?v=20261217d"></script>
 </body>
 </html>

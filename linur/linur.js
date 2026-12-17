@@ -322,7 +322,7 @@ function drillView(box, s) {
   view = history.state && history.state.v && D ? history.state.v : { name: D ? 'home' : 'empty' };
   history.replaceState({ v: view }, '', location.href);
   render();
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => { });
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js', { scope: '/linur/' }).catch(() => { });
 })();
 // a second link opened in the same tab: start again with it
 addEventListener('hashchange', () => { if (location.hash.length > 1) location.reload(); });

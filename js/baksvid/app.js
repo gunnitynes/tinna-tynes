@@ -4,33 +4,33 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261217a';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261217a';
-import { createEditor, LABEL } from './editor.js?v=20261217a';
-import * as realDrive from './drive.js?v=20261217a';
+import * as F from './fountain.js?v=20261217b';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261217b';
+import { createEditor, LABEL } from './editor.js?v=20261217b';
+import * as realDrive from './drive.js?v=20261217b';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261217a';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num } from './ui.js?v=20261217a';
-import { items, media } from './store.js?v=20261217a';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261217a';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261217a';
-import { renderTranslation } from './translation.js?v=20261217a';
-import { openTableRead } from './tableread.js?v=20261217a';
-import { gate, locked, lockAgain, codeForm } from './gate.js?v=20261217a';
-import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261217a';
-import { createBoard } from './board.js?v=20261217a';
-import { programmeDlg, packageDlg } from './pages.js?v=20261217a';
-import { runTour } from './tour.js?v=20261217a';
-import * as LX from './layout.js?v=20261217a';
-import { toFDX, fromFDX } from './fdx.js?v=20261217a';
-import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261217a';
-import { openLearn } from './learn.js?v=20261217a';
-import * as GC from './gcal.js?v=20261217a';
-import { actorLink } from './linkshare.js?v=20261217a';
-import { daySchedule } from './spaces.js?v=20261217a';
-import { makeDemo, DEMO_V } from './demo.js?v=20261217a';
-import * as GD from './gdoc.js?v=20261217a';
+import { createSync } from './sync.js?v=20261217b';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num } from './ui.js?v=20261217b';
+import { items, media } from './store.js?v=20261217b';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261217b';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261217b';
+import { renderTranslation } from './translation.js?v=20261217b';
+import { openTableRead } from './tableread.js?v=20261217b';
+import { gate, locked, lockAgain, codeForm } from './gate.js?v=20261217b';
+import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261217b';
+import { createBoard } from './board.js?v=20261217b';
+import { programmeDlg, packageDlg } from './pages.js?v=20261217b';
+import { runTour } from './tour.js?v=20261217b';
+import * as LX from './layout.js?v=20261217b';
+import { toFDX, fromFDX } from './fdx.js?v=20261217b';
+import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261217b';
+import { openLearn } from './learn.js?v=20261217b';
+import * as GC from './gcal.js?v=20261217b';
+import { actorLink } from './linkshare.js?v=20261217b';
+import { daySchedule } from './spaces.js?v=20261217b';
+import { makeDemo, DEMO_V } from './demo.js?v=20261217b';
+import * as GD from './gdoc.js?v=20261217b';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : num(Math.round(p * 10) / 10, p % 1 ? 1 : 0) + L(' bls', ' pp');
@@ -1602,7 +1602,7 @@ async function boot() {
   setRoom(prefs.room || 'handrit');
   persist();
   // the site's keeper of copies, so this room opens and works without a connection too
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('../sw.js').catch(() => { });
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('../sw.js', { scope: './' }).catch(() => { });
   document.body.classList.add('is-ready');
   // the first time: the welcome tour (it can be taken again from the ⋯ menu)
   if (!prefs.toured) setTimeout(() => tour(), 700);

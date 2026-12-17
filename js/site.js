@@ -1366,34 +1366,9 @@
   }
 
   // intro: the house goes dark, the count rises, the curtain parts and the name arrives
-  /* the Christmas greeting (tinnatynes.com/jol): it covers everything, its words arrive one by
-     one, and "Opna" lets the evening begin: the count, the lights, the page */
-  function gift() {
-    const el = $('#gift');
-    if (!document.documentElement.classList.contains('has-gift') || !el) return Promise.resolve();
-    const g = (DATA && DATA.gift) || {};
-    if (g.line) $('#giftLine').innerHTML = rich(g.line);
-    if (g.sub != null) $('#giftSub').textContent = g.sub;
-    if (g.date != null) $('#giftDate').textContent = g.date;
-    $('#giftFrom').textContent = g.from || '';
-    // the line arrives word by word
-    const line = $('#giftLine'); let k = 0;
-    const wrap = n => { if (n.nodeType === 3) { const f = document.createDocumentFragment(); n.data.split(/(\s+)/).forEach(t => { if (!t) return; if (/^\s+$/.test(t)) return f.append(t); const s = document.createElement('span'); s.className = 'w'; s.style.animationDelay = (.9 + k++ * .22) + 's'; s.textContent = t; f.append(s); }); n.replaceWith(f); } else [...n.childNodes].forEach(wrap); };
-    [...line.childNodes].forEach(wrap);
-    const snow = $('.gift__snow', el);
-    if (snow && !snow.children.length) snow.innerHTML = Array.from({ length: 26 }, () => `<i style="left:${(Math.random() * 100).toFixed(1)}%;font-size:${(6 + Math.random() * 10).toFixed(0)}px;animation-duration:${(9 + Math.random() * 14).toFixed(1)}s;animation-delay:-${(Math.random() * 20).toFixed(1)}s;--dx:${(Math.random() * 120 - 60).toFixed(0)}px">✦</i>`).join('');
-    return new Promise(res => {
-      const go = () => { el.classList.add('is-out'); setTimeout(() => { el.remove(); document.documentElement.classList.remove('has-gift'); }, 1200); res(); };
-      $('#giftOpen').addEventListener('click', go, { once: true });
-      $('#giftOpen').focus({ preventScroll: true });
-    });
-  }
-
   // the page is up at once and nothing on it moves into place: the bar and the foot of the opening are where they stay. No loader.
   function intro() {
     document.body.classList.remove('is-loading');
-    if (lenis) lenis.stop();
-    gift().then(() => { if (lenis) lenis.start(); });
   }
 
   /* the corridor (three.js, the heaviest part of the site) is fetched only after the page is up.
@@ -1424,13 +1399,14 @@
   function first(d) {
     if (!CORRIDOR || PREVIEW) return boot(d);
     return Promise.race([Promise.all([CORRIDOR, letters]).then(() => true, () => false), new Promise(r => setTimeout(r, 350, false))])
+      // the name is painted before the heavy work begins
+      .then(ready => new Promise(r => { setTimeout(r, 90, ready); requestAnimationFrame(() => setTimeout(r, 0, ready)); }))
       .then(ready => ready && window.Journey && scrollY < innerHeight * .25 ? withCorridor(d) : boot(d));
   }
   function loadJourney() {
     if (REDUCED || JOURNEY_ASKED || journey) return; JOURNEY_ASKED = true;
     Promise.all([CORRIDOR, letters]).then(() => {
       if (!window.Journey || !RAW) return;
-      // (under the Christmas greeting it is put up at once, unseen, and stands ready when the greeting opens)
       if (scrollY > innerHeight * .25 || document.querySelector('.vb.on, .lb.on, .sheet.on')) { WAIT = false; return; }
       withCorridor(RAW);
     }).catch(e => { console.warn('corridor', e); JFAIL = true; WAIT = false; const j = $('#journey .j-name'); if (j && NAME_H) j.parentNode.innerHTML = flatHtml(NAME_H); });
@@ -1460,9 +1436,10 @@
       // the page is drawn: now fetch the corridor (in the admin's preview too, so she sees the real thing)
       loadJourney();
       // one visit, counted by her own script: no cookies, nothing that names the visitor
-      if (!PREVIEW && window.TTC) TTC.count(scriptUrl(DATA), document.documentElement.classList.contains('has-gift') ? '/jol' : '/');
-      // once the opening is up and the browser is idle: keep the heavy parts for the next visit (sw.js)
-      if (!PREVIEW && 'serviceWorker' in navigator && location.protocol === 'https:') idle(() => navigator.serviceWorker.register('sw.js').catch(() => { }), 3000);
+      if (!PREVIEW && window.TTC) TTC.count(scriptUrl(DATA), '/');
+      // no service worker here: waking it up cost a returning visitor a second (the browser's own cache is faster).
+      // Baksviðs and Línur have their own (sw.js); one left on the whole site by an earlier visit is let go
+      if (!PREVIEW && 'serviceWorker' in navigator && location.protocol === 'https:') idle(() => navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => { if (new URL(r.scope).pathname === '/') r.unregister(); })).catch(() => { }), 3000);
     } else {
       animate();
     }
