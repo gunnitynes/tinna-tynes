@@ -3,10 +3,10 @@
    squeezed (deflate) into the part after the #. That part never goes to any server — not to the site,
    not to Google — so nothing is stored anywhere but in the link and with the actor.
    Whoever has the link can read those scenes; a new version of the play means a new link. */
-import * as F from './fountain.js?v=20261218e';
-import { scenesOf, sidesKeep, presence, namesOf } from './production.js?v=20261218e';
-import { daySchedule } from './spaces.js?v=20261218e';
-import { readingOf } from './tableread.js?v=20261218e';
+import * as F from './fountain.js?v=20261218f';
+import { scenesOf, sidesKeep, presence, namesOf } from './production.js?v=20261218f';
+import { daySchedule } from './spaces.js?v=20261218f';
+import { readingOf } from './tableread.js?v=20261218f';
 
 const b64u = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 async function squeeze(obj) {

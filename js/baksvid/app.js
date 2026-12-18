@@ -4,33 +4,33 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261218e';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261218e';
-import { createEditor, LABEL } from './editor.js?v=20261218e';
-import * as realDrive from './drive.js?v=20261218e';
+import * as F from './fountain.js?v=20261218f';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261218f';
+import { createEditor, LABEL } from './editor.js?v=20261218f';
+import * as realDrive from './drive.js?v=20261218f';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261218e';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num, sortable } from './ui.js?v=20261218e';
-import { items, media } from './store.js?v=20261218e';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261218e';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261218e';
-import { renderTranslation } from './translation.js?v=20261218e';
-import { openTableRead } from './tableread.js?v=20261218e';
-import { gate, locked, lockAgain, codeForm } from './gate.js?v=20261218e';
-import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261218e';
-import { createBoard } from './board.js?v=20261218e';
-import { programmeDlg, packageDlg } from './pages.js?v=20261218e';
-import { runTour } from './tour.js?v=20261218e';
-import * as LX from './layout.js?v=20261218e';
-import { toFDX, fromFDX } from './fdx.js?v=20261218e';
-import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261218e';
-import { openLearn } from './learn.js?v=20261218e';
-import * as GC from './gcal.js?v=20261218e';
-import { actorLink } from './linkshare.js?v=20261218e';
-import { daySchedule } from './spaces.js?v=20261218e';
-import { makeDemo, DEMO_V } from './demo.js?v=20261218e';
-import * as GD from './gdoc.js?v=20261218e';
+import { createSync } from './sync.js?v=20261218f';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num, sortable } from './ui.js?v=20261218f';
+import { items, media } from './store.js?v=20261218f';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261218f';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261218f';
+import { renderTranslation } from './translation.js?v=20261218f';
+import { openTableRead } from './tableread.js?v=20261218f';
+import { gate, locked, lockAgain, codeForm } from './gate.js?v=20261218f';
+import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261218f';
+import { createBoard } from './board.js?v=20261218f';
+import { programmeDlg, packageDlg } from './pages.js?v=20261218f';
+import { runTour } from './tour.js?v=20261218f';
+import * as LX from './layout.js?v=20261218f';
+import { toFDX, fromFDX } from './fdx.js?v=20261218f';
+import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261218f';
+import { openLearn } from './learn.js?v=20261218f';
+import * as GC from './gcal.js?v=20261218f';
+import { actorLink } from './linkshare.js?v=20261218f';
+import { daySchedule } from './spaces.js?v=20261218f';
+import { makeDemo, DEMO_V } from './demo.js?v=20261218f';
+import * as GD from './gdoc.js?v=20261218f';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : num(Math.round(p * 10) / 10, p % 1 ? 1 : 0) + L(' bls', ' pp');
@@ -95,7 +95,8 @@ async function open(id) {
   cueLabels();
   refresh();
   renderList();
-  if (prefs.view === 'script') ED.view.focus();
+  // not on a phone: the keyboard would count as open and hide the buttons at the bottom
+  if (prefs.view === 'script' && !PHONE()) ED.view.focus();
 }
 
 /* ── the left side: her works, and the shape of the open one ── */
@@ -1431,7 +1432,7 @@ function tour() {
     { at: null, title: L('Eitt enn: ?', 'One more thing: ?'), before: atScript,
       text: [L('Litla ? á hverri síðu segir hvað hún gerir. Ýttu á ? á lyklaborðinu til að sjá flýtilyklana.', 'The little ? on each page says what it does. Press ? on the keyboard to see the shortcuts.'),
         L('Gangi þér vel.', 'Have a good time writing.')] },
-  ], { done: () => { prefs.toured = true; prefs.toldStore = true; savePrefs(); if (NARROW.matches) drawer(false); ED.view.focus(); } });
+  ], { done: () => { prefs.toured = true; prefs.toldStore = true; savePrefs(); if (NARROW.matches) drawer(false); else ED.view.focus(); } });
 }
 function applyPrefs() {
   document.body.dataset.font = prefs.font;
@@ -1519,13 +1520,17 @@ function phoneTabs() {
   $('.bs-side').append(h('button', { type: 'button', class: 'bs-btn bs-dockedit', onclick: () => { drawer(false); dockDlg(); } }, L('Velja hnappana neðst…', 'Choose the buttons at the bottom…')));
   $('.bs-status').append(h('button', { type: 'button', class: 'bs-done mono', id: 'bsDone', onmousedown: e => e.preventDefault(), onclick: () => document.activeElement?.blur() }, L('Lokið', 'Done')));
   markTabs();
+  // an iPhone zooms in on a field with small letters and stays there: this stops that (pinching still works on iOS)
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+    const m = document.querySelector('meta[name=viewport]'); if (m && !/maximum-scale/.test(m.content)) m.content += ', maximum-scale=1';
+  }
   // the keyboard: on an iPhone the page does not shrink for it, so the page is made as tall as what is left
   const vv = window.visualViewport;
   const typing = () => { const a = document.activeElement; return !!a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && a.type !== 'checkbox' && a.type !== 'radio'; };
   const fit = () => {
     const kb = PHONE() && typing();
     document.body.classList.toggle('is-kb', kb);
-    const short = vv && PHONE() && innerHeight - vv.height > 80;
+    const short = vv && PHONE() && innerHeight - vv.height * vv.scale > 80; // times the zoom: a zoomed page is not a keyboard
     document.body.style.height = short ? vv.height + 'px' : '';
     if (short && vv.offsetTop) scrollTo(0, 0);
     if (kb && ED.view.hasFocus) requestAnimationFrame(() => ED.view.dispatch({ selection: ED.view.state.selection, scrollIntoView: true }));

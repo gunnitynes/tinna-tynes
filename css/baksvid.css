@@ -542,7 +542,7 @@ body:not([data-room="handrit"]) .bs-status { visibility: hidden; overflow: hidde
   body.is-kb .bs-dock { display: none; }
   .bs-dockedit { display: block; margin: 18px 0 8px; width: 100%; }
   body.is-kb .bs-stats { display: none; }
-  .bs-done { display: none; margin-left: auto; background: var(--cream); color: var(--ink); border: 0; border-radius: 999px; padding: 9px 16px; font-size: 11px; }
+  .bs-done { display: none; flex: none; white-space: nowrap; margin-left: auto; background: var(--cream); color: var(--ink); border: 0; border-radius: 999px; padding: 9px 16px; font-size: 11px; }
   body.is-kb .bs-done { display: block; }
   body.is-kb .bs-paper { margin-bottom: 0; }
 }
