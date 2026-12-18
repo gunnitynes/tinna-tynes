@@ -6,10 +6,10 @@
               links, notes and colours; each picture's colours are read and the board's own palette
               is drawn from all of them.
    Dagbók     the process diary, one page a day, per work (or for nothing in particular). */
-import { $, $$, h, fill, when, dialog, grow, today, dayName, dateLong, L, EN, LANG, help } from './ui.js?v=20261217b';
-import { items, media, uid } from './store.js?v=20261217b';
-import * as M from './media.js?v=20261217b';
-import { drawQuestion, transcribe, hasKey, pictureQuestions } from './ask.js?v=20261217b';
+import { $, $$, h, fill, when, dialog, grow, today, dayName, dateLong, L, EN, LANG, help, sortable } from './ui.js?v=20261218a';
+import { items, media, uid } from './store.js?v=20261218a';
+import * as M from './media.js?v=20261218a';
+import { drawQuestion, transcribe, hasKey, pictureQuestions } from './ask.js?v=20261218a';
 
 export const ROOMS = EN ? { handrit: 'Script', hugmyndir: 'Ideas', utlit: 'Looks', hljod: 'Sounds', dagbok: 'Diary', umsoknir: 'Submissions' } : { handrit: 'Handrit', hugmyndir: 'Hugmyndir', utlit: 'Útlit', hljod: 'Hljóð', dagbok: 'Dagbók', umsoknir: 'Umsóknir' };
 // what a board is about is kept in Icelandic (so it is the same on every computer) and shown in her language
@@ -139,7 +139,7 @@ export function createRooms(ctx) {
       pics, audio, t,
       it.audio && !(it.text || '').trim() && hasKey() ? h('button', { class: 'bs-link', type: 'button', onclick: async e => {
         e.target.textContent = L('Skrifa upp…', 'Writing out…');
-        try { const m = await import('./store.js?v=20261217b').then(s => s.media.get(it.audio)); it.text = await transcribe(m.blob); t.value = it.text; t.dispatchEvent(new Event('input')); put(it); }
+        try { const m = await import('./store.js?v=20261218a').then(s => s.media.get(it.audio)); it.text = await transcribe(m.blob); t.value = it.text; t.dispatchEvent(new Event('input')); put(it); }
         catch (err) { alert(err.message); } e.target.remove();
       } }, L('Skrifa upptökuna upp', 'Write out the recording')) : null,
       h('footer', {},
@@ -227,12 +227,11 @@ export function createRooms(ctx) {
     }
     const pal = M.boardPalette(b.cards.map(c => c.colors || (c.color ? [c.color] : [])));
     const gal = h('div', { class: 'bs-gallery' });
-    let drag = null;
     const add = cards => { b.cards.push(...cards); put(b); renderBoard(); };
     const fromImages = ms => add(ms.map(m => ({ id: uid(), media: m.id, a: +(m.w / m.h).toFixed(3), colors: m.colors, size: 1 })));
     b.cards.forEach((c, i) => {
       const a = c.a || (c.color ? .8 : c.note && !c.media && !c.url ? 1.3 : 1.4), s = c.size || 1;
-      const el = h('figure', { class: 'bs-tile' + (c.note && !c.media && !c.url ? ' bs-tile--note' : '') + (c.color ? ' bs-tile--color' : ''), draggable: 'true', style: `flex:${a * s} 1 ${Math.round(a * s * 250)}px;--a:${a}` });
+      const el = h('figure', { class: 'bs-tile' + (c.note && !c.media && !c.url ? ' bs-tile--note' : '') + (c.color ? ' bs-tile--color' : ''), style: `flex:${a * s} 1 ${Math.round(a * s * 250)}px;--a:${a}` });
       if (c.media) thumb(c.media, 'bs-tile__img', () => openCard(b, c)).then(img => el.prepend(img));
       else if (c.url) el.append(/\.(jpe?g|png|gif|webp|avif)(\?|$)/i.test(c.url) ? h('img', { class: 'bs-tile__img', src: c.url, alt: '', referrerpolicy: 'no-referrer', onclick: () => openCard(b, c), onload: e => { if (!c.a) { c.a = +(e.target.naturalWidth / e.target.naturalHeight).toFixed(3); later(b); el.style.flex = `${c.a * s} 1 ${Math.round(c.a * s * 250)}px`; } } })
         : h('a', { class: 'bs-tile__link', href: c.url, target: '_blank', rel: 'noopener noreferrer' }, h('span', { class: 'mono' }, new URL(c.url).hostname.replace(/^www\./, '')), h('b', {}, c.title || c.url)));
@@ -240,16 +239,13 @@ export function createRooms(ctx) {
       else el.append(h('div', { class: 'bs-tile__note', onclick: () => openCard(b, c) }, c.note));
       if (c.note && (c.media || c.url || c.color)) el.append(h('figcaption', {}, c.note));
       el.append(h('div', { class: 'bs-tile__acts' },
+        h('span', { class: 'bs-mini bs-grip', title: L('Dragðu til að færa', 'Drag to move'), 'aria-hidden': 'true' }, '⠿'),
         h('button', { class: 'bs-mini', type: 'button', title: s > 1 ? L('Minnka', 'Smaller') : L('Stækka', 'Bigger'), onclick: () => { c.size = s > 1 ? 1 : 2; put(b); renderBoard(); } }, icon(s > 1 ? 'shrink' : 'grow')),
         h('button', { class: 'bs-mini', type: 'button', title: L('Taka af borðinu', 'Take off the board'), onclick: () => { b.cards.splice(i, 1); put(b); renderBoard(); } }, icon('trash'))));
-      el.addEventListener('dragstart', e => { drag = i; el.classList.add('is-drag'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-bs', String(i)); });
-      el.addEventListener('dragend', () => el.classList.remove('is-drag'));
-      el.addEventListener('dragover', e => { if (drag != null) { e.preventDefault(); el.classList.add('is-over'); } });
-      el.addEventListener('dragleave', () => el.classList.remove('is-over'));
-      el.addEventListener('drop', e => { if (drag == null) return; e.preventDefault(); e.stopPropagation(); const [x] = b.cards.splice(drag, 1); b.cards.splice(i, 0, x); drag = null; put(b); renderBoard(); });
       gal.append(el);
     });
     gal.append(h('i', { class: 'bs-gallery__end' }));
+    sortable(gal, { item: '.bs-tile', handle: '.bs-grip', onMove: (from, to) => { const [x] = b.cards.splice(from, 1); b.cards.splice(to, 0, x); put(b); renderBoard(); } });
     const urlBox = h('input', { type: 'url', class: 'bs-urlbox', placeholder: L('Líma hlekk eða myndslóð og Enter', 'Paste a link or picture address and press Enter'), onkeydown: e => {
       if (e.key !== 'Enter') return; const u = e.target.value.trim(); if (!/^https?:\/\//.test(u)) return;
       add([{ id: uid(), url: u, size: 1 }]);
@@ -274,11 +270,10 @@ export function createRooms(ctx) {
       b.cards.length ? gal : h('div', { class: 'bs-drop' }, h('p', {}, L('Dragðu myndir hingað, límdu þær inn, eða smelltu á „Myndir“. Í símanum geturðu tekið mynd beint.', 'Drag pictures here, paste them in, or click “Pictures”. On the phone you can take a photo straight away.'))),
       h('footer', { class: 'bs-boardfoot' }, h('button', { class: 'bs-link is-bad', type: 'button', onclick: () => { if (!confirm(L(`Setja „${b.title}“ í ruslafötuna?`, `Put “${b.title}” in the bin?`))) return; b.trashed = true; put(b); S.board = null; renderRoom(); } }, L('Henda borðinu', 'Throw the board away')))));
     const room = $('.bs-boardroom');
-    room.addEventListener('dragover', e => { if (drag == null && [...(e.dataTransfer.types || [])].includes('Files')) { e.preventDefault(); room.classList.add('is-dropping'); } });
+    room.addEventListener('dragover', e => { if ([...(e.dataTransfer.types || [])].includes('Files')) { e.preventDefault(); room.classList.add('is-dropping'); } });
     room.addEventListener('dragleave', e => { if (e.target === room) room.classList.remove('is-dropping'); });
     room.addEventListener('drop', e => {
       room.classList.remove('is-dropping');
-      if (drag != null) return;
       e.preventDefault();
       if (e.dataTransfer.files.length) return takeImages(e.dataTransfer.files, fromImages);
       const u = e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain');

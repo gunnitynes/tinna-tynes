@@ -84,3 +84,95 @@ export function help(...kids) {
 }
 /** a textarea that grows with what is in it */
 export function grow(t) { const f = () => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; }; t.addEventListener('input', f); requestAnimationFrame(f); return t; }
+
+/* Drag to reorder, with a finger or a mouse (the browser's own drag and drop does not work on phones,
+   and on a computer it fails when the press lands on a text box inside the card).
+   · the grip (handle) starts a drag at once, for any pointer;
+   · a mouse can also take the item anywhere that is not a field or a button;
+   · a finger elsewhere on the item holds still for a moment (long press), so scrolling stays scrolling.
+   The item follows the pointer, the others make room, the page scrolls at its edges.
+   onMove(from, to) is called once, at the end, if the place changed. */
+export function sortable(list, { item, handle, onMove }) {
+  const FIELD = 'input, textarea, select, button, a, label, audio, video, [contenteditable], .cm-editor';
+  let D = null;
+  const items = () => [...list.querySelectorAll(':scope > ' + item)];
+  const scroller = el => { for (let p = el.parentElement; p; p = p.parentElement) { const s = getComputedStyle(p).overflowY; if ((s === 'auto' || s === 'scroll') && p.scrollHeight > p.clientHeight) return p; } return document.scrollingElement; };
+  const place = () => {
+    const { el, gx, gy, x, y } = D;
+    el.style.transform = 'none';
+    const r = el.getBoundingClientRect();
+    el.style.transform = `translate(${x - r.left - gx}px, ${y - r.top - gy}px) scale(1.03)`;
+  };
+  const over = () => {
+    const { el, x, y } = D;
+    for (const o of items()) {
+      if (o === el) continue;
+      const r = o.getBoundingClientRect();
+      if (x < r.left || x > r.right || y < r.top || y > r.bottom) continue;
+      const all = items(), after = all.indexOf(o) > all.indexOf(el);
+      // past the middle of the one under the pointer: take its place
+      const half = r.width > r.height * 1.6 ? y > r.top + r.height / 2 : (r.width > list.clientWidth * .8 ? y > r.top + r.height / 2 : x > r.left + r.width / 2);
+      if (after && half) o.after(el); else if (!after && !half) o.before(el);
+      return;
+    }
+  };
+  const edge = () => {
+    if (!D) return;
+    const s = D.sc, top = s === document.scrollingElement ? 0 : s.getBoundingClientRect().top, bot = s === document.scrollingElement ? innerHeight : s.getBoundingClientRect().bottom;
+    const v = D.y < top + 70 ? -Math.ceil((top + 70 - D.y) / 6) : D.y > bot - 70 ? Math.ceil((D.y - bot + 70) / 6) : 0;
+    if (v) { s.scrollTop += v; over(); place(); }
+    D.raf = requestAnimationFrame(edge);
+  };
+  const begin = () => {
+    D.on = true; D.el.classList.add('is-lifted'); list.classList.add('is-sorting');
+    D.from = items().indexOf(D.el); D.sc = scroller(list);
+    if (navigator.vibrate) try { navigator.vibrate(8); } catch { }
+    place(); D.raf = requestAnimationFrame(edge);
+  };
+  const noScroll = e => { if (D && (D.on || D.waiting)) e.preventDefault(); };
+  const move = e => {
+    if (!D || e.pointerId !== D.id) return;
+    D.x = e.clientX; D.y = e.clientY;
+    const far = Math.hypot(D.x - D.x0, D.y - D.y0);
+    if (!D.on) {
+      if (D.waiting && far > 8) return stop();          // the finger moved first: it is a scroll, not a drag
+      if (!D.waiting && far > 5) begin();
+      return;
+    }
+    e.preventDefault(); over(); place();
+  };
+  const stop = () => {
+    if (!D) return;
+    clearTimeout(D.t); cancelAnimationFrame(D.raf);
+    removeEventListener('pointermove', move, true); removeEventListener('pointerup', end, true); removeEventListener('pointercancel', stop, true);
+    removeEventListener('touchmove', noScroll, { capture: true });
+    const { el, on, from } = D; D = null;
+    el.classList.remove('is-lifted'); el.style.transform = ''; list.classList.remove('is-sorting');
+    return on ? { el, from } : null;
+  };
+  const end = e => {
+    if (!D || e.pointerId !== D.id) return;
+    const was = stop(); if (!was) return;
+    // the click that ends a drag must not also press what is under it
+    const eat = ev => { ev.stopPropagation(); ev.preventDefault(); };
+    addEventListener('click', eat, { capture: true, once: true });
+    setTimeout(() => removeEventListener('click', eat, { capture: true }), 400);
+    const to = items().indexOf(was.el);
+    if (to !== was.from && to >= 0) onMove(was.from, to);
+  };
+  list.addEventListener('pointerdown', e => {
+    if (D || e.button > 0) return;
+    const el = e.target.closest(item); if (!el || el.parentElement !== list) return;
+    const grip = handle && e.target.closest(handle);
+    if (!grip && e.target.closest(FIELD)) return;
+    const r = el.getBoundingClientRect();
+    D = { id: e.pointerId, el, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, gx: e.clientX - r.left, gy: e.clientY - r.top, on: false };
+    if (e.pointerType !== 'mouse' && !grip) { D.waiting = true; D.t = setTimeout(() => { if (D) { D.waiting = false; begin(); } }, 380); }
+    // (a mouse: no text selection and no picture dragged out by the browser on the way)
+    if (grip || e.pointerType === 'mouse') e.preventDefault();
+    addEventListener('pointermove', move, true); addEventListener('pointerup', end, true); addEventListener('pointercancel', stop, true);
+    addEventListener('touchmove', noScroll, { capture: true, passive: false });
+  });
+  // a long press must not open the phone's own menu for the picture or the text
+  list.addEventListener('contextmenu', e => { if (D) e.preventDefault(); });
+}

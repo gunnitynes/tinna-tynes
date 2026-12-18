@@ -327,7 +327,7 @@ main { position: relative; z-index: 2; }
 
 /* ── Google: upcoming shows (from her calendar) ─────── */
 .ev { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
-.ev__row { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 28px; align-items: center; padding: clamp(20px, 2.4vw, 32px) 0; border-bottom: 1px solid var(--rule); }
+.ev__row { display: grid; grid-template-columns: 120px minmax(0, 1fr) auto; gap: 28px; align-items: center; padding: clamp(20px, 2.4vw, 32px) 0; border-bottom: 1px solid var(--rule); }
 .ev__date { display: grid; justify-items: start; gap: 6px; }
 .ev__date b { font: 400 clamp(54px, 6vw, 92px)/.8 var(--display); letter-spacing: var(--display-track); color: var(--accent); }
 .ev__date .mono { color: var(--dim); }
@@ -436,7 +436,10 @@ button.pill:hover { background: var(--paper); color: var(--ink); }
 .cform__msg.is-ok { color: #34d399; } .cform__msg.is-err { color: var(--accent); }
 .cform__msg a { text-decoration: underline; }
 @media (max-width: 860px) {
-  .ev__row { grid-template-columns: 70px minmax(0, 1fr); gap: 8px 18px; }
+  .ev__row { grid-template-columns: 84px minmax(0, 1fr); gap: 8px 18px; align-items: start; }
+  .ev__soon { font-size: 15px; }
+  .ev__tools { flex-wrap: wrap; gap: 8px 18px; }
+  .ev__tools > * { white-space: nowrap; }
   .ev__act { grid-column: 2; justify-content: flex-start; }
   .res { grid-column: 1 / -1; grid-template-columns: 96px minmax(0, 1fr); }
   .res__go { justify-self: start; }
@@ -571,7 +574,7 @@ body:not(.has-landing) .hero__skip { display: none; }
 .vb__x { position: absolute; top: 22px; right: var(--gut); background: none; border: 0; color: var(--paper); font-size: 12px; letter-spacing: .16em; text-transform: uppercase; cursor: pointer; }
 
 /* ── show tools: calendar, share, waiting list, sign-up ── */
-.ev__tools { display: flex; gap: 18px; margin-top: 10px; }
+.ev__tools { display: flex; gap: 18px; margin-top: 10px; text-align: left; }
 .ev__tools button { background: none; border: 0; padding: 0; color: var(--dim); font: inherit; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; cursor: pointer; border-bottom: 1px solid transparent; transition: color .25s, border-color .25s; }
 .ev__tools button:hover { color: var(--paper); border-color: var(--accent); }
 .ev__wl { border-style: dashed; }
@@ -631,7 +634,7 @@ body:not(.has-landing) .hero__skip { display: none; }
 .sheet .calm-switch { margin-top: 28px; color: var(--dim); font-size: 12px; letter-spacing: .14em; }
 
 /* ── events: how soon, tickets, Google Calendar ── */
-.ev__soon { color: var(--paper); opacity: .7; }
+.ev__soon { display: block; margin-top: 10px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); font: italic 400 18px/1.1 var(--display); white-space: nowrap; }
 .ev__tools a { color: var(--dim); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; text-decoration: none; border-bottom: 1px solid transparent; transition: color .25s, border-color .25s; }
 .ev__tools a:hover { color: var(--paper); border-color: var(--accent); }
 .ev__tix { background: var(--accent); border-color: var(--accent); color: var(--ink); }

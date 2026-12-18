@@ -4,33 +4,33 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261217b';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261217b';
-import { createEditor, LABEL } from './editor.js?v=20261217b';
-import * as realDrive from './drive.js?v=20261217b';
+import * as F from './fountain.js?v=20261218a';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261218a';
+import { createEditor, LABEL } from './editor.js?v=20261218a';
+import * as realDrive from './drive.js?v=20261218a';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261217b';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num } from './ui.js?v=20261217b';
-import { items, media } from './store.js?v=20261217b';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261217b';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261217b';
-import { renderTranslation } from './translation.js?v=20261217b';
-import { openTableRead } from './tableread.js?v=20261217b';
-import { gate, locked, lockAgain, codeForm } from './gate.js?v=20261217b';
-import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261217b';
-import { createBoard } from './board.js?v=20261217b';
-import { programmeDlg, packageDlg } from './pages.js?v=20261217b';
-import { runTour } from './tour.js?v=20261217b';
-import * as LX from './layout.js?v=20261217b';
-import { toFDX, fromFDX } from './fdx.js?v=20261217b';
-import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261217b';
-import { openLearn } from './learn.js?v=20261217b';
-import * as GC from './gcal.js?v=20261217b';
-import { actorLink } from './linkshare.js?v=20261217b';
-import { daySchedule } from './spaces.js?v=20261217b';
-import { makeDemo, DEMO_V } from './demo.js?v=20261217b';
-import * as GD from './gdoc.js?v=20261217b';
+import { createSync } from './sync.js?v=20261218a';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num, sortable } from './ui.js?v=20261218a';
+import { items, media } from './store.js?v=20261218a';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261218a';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261218a';
+import { renderTranslation } from './translation.js?v=20261218a';
+import { openTableRead } from './tableread.js?v=20261218a';
+import { gate, locked, lockAgain, codeForm } from './gate.js?v=20261218a';
+import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261218a';
+import { createBoard } from './board.js?v=20261218a';
+import { programmeDlg, packageDlg } from './pages.js?v=20261218a';
+import { runTour } from './tour.js?v=20261218a';
+import * as LX from './layout.js?v=20261218a';
+import { toFDX, fromFDX } from './fdx.js?v=20261218a';
+import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261218a';
+import { openLearn } from './learn.js?v=20261218a';
+import * as GC from './gcal.js?v=20261218a';
+import { actorLink } from './linkshare.js?v=20261218a';
+import { daySchedule } from './spaces.js?v=20261218a';
+import { makeDemo, DEMO_V } from './demo.js?v=20261218a';
+import * as GD from './gdoc.js?v=20261218a';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : num(Math.round(p * 10) / 10, p % 1 ? 1 : 0) + L(' bls', ' pp');
@@ -192,16 +192,16 @@ function renderCards() {
   const box = $('#bsCards');
   const { head, items } = F.blocks(SC.text);
   const lines = SC.text.split('\n'), types = ED.types();
-  let n = 0, drag = null;
+  let n = 0;
   const commit = list => { const t = F.joinBlocks(head, list); ED.replaceAll(t); };
   fill(box, 
-    h('div', { class: 'bs-cards__head' }, help(L('Dragðu spjöld til að raða atriðunum upp á nýtt; handritið fylgir. Smelltu á heitið til að fara í atriðið.', 'Drag the cards to reorder the scenes; the script follows. Click a heading to go to the scene.')),
+    h('div', { class: 'bs-cards__head' }, help(L('Dragðu spjald á gripinu ⠿ til að raða atriðunum upp á nýtt (í síma: haltu fingri á spjaldinu augnablik); handritið fylgir. Smelltu á heitið til að fara í atriðið.', 'Drag the cards to reorder the scenes; the script follows. Click a heading to go to the scene.')),
       h('button', { class: 'bs-btn', type: 'button', onclick: () => { ED.replaceAll(SC.text.replace(/\s*$/, '') + L('\n\n.NÝTT ATRIÐI\n= \n', '\n\n.NEW SCENE\n= \n')); renderCards(); } }, L('+ Nýtt atriði', '+ New scene'))),
     items.length ? null : h('p', { class: 'bs-empty' }, L('Engin atriði enn. Skrifaðu línu sem byrjar á punkti (.ELDHÚSIÐ) eða ýttu á Tab þar til línan verður „Atriði“.', 'No scenes yet. Write a line starting with a full stop (.THE KITCHEN) or press Tab until the line becomes “Scene”.')),
-    h('div', { class: 'bs-cards__grid' }, ...items.map((it, i) => {
+    sortableGrid(h('div', { class: 'bs-cards__grid' }, ...items.map((it, i) => {
       const isAct = it.type === 'act';
-      const card = h('article', { class: 'bs-card' + (isAct ? ' bs-card--act' : ''), draggable: 'true' },
-        h('header', {}, isAct ? null : h('span', { class: 'mono bs-card__n' }, String(++n)),
+      const card = h('article', { class: 'bs-card' + (isAct ? ' bs-card--act' : '') },
+        h('header', {}, h('span', { class: 'bs-grip', 'aria-hidden': 'true', title: L('Dragðu til að færa', 'Drag to move') }, '⠿'), isAct ? null : h('span', { class: 'mono bs-card__n' }, String(++n)),
           h('button', { class: 'bs-card__t', type: 'button', onclick: () => { show('script'); ED.goto(it.line + 1); } }, it.title || (isAct ? L('Þáttur', 'Act') : L('Atriði', 'Scene'))),
           h('span', { class: 'mono bs-card__p' }, L('bls ', 'p. ') + LAY().labelAt(it.line))),
         isAct ? null : h('textarea', {
@@ -214,18 +214,12 @@ function renderCards() {
           },
         }, it.synopsis),
         isAct ? null : h('footer', { class: 'mono' }, it.speakers.length ? it.speakers.join(' · ') : L('enginn talar', 'nobody speaks'), ` · ${it.words} ${L('orð', 'words')}`));
-      card.addEventListener('dragstart', e => { drag = i; card.classList.add('is-drag'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i)); });
-      card.addEventListener('dragend', () => card.classList.remove('is-drag'));
-      card.addEventListener('dragover', e => { e.preventDefault(); card.classList.add('is-over'); });
-      card.addEventListener('dragleave', () => card.classList.remove('is-over'));
-      card.addEventListener('drop', e => {
-        e.preventDefault(); card.classList.remove('is-over');
-        if (drag == null || drag === i) return;
-        const list = items.slice(); const [x] = list.splice(drag, 1); list.splice(i, 0, x);
-        commit(list); renderCards();
-      });
       return card;
-    })));
+    }))));
+  function sortableGrid(grid) {
+    sortable(grid, { item: '.bs-card', handle: '.bs-grip', onMove: (from, to) => { const list = items.slice(); const [x] = list.splice(from, 1); list.splice(to, 0, x); commit(list); renderCards(); } });
+    return grid;
+  }
 }
 
 /* ── Persónur: the cast ── */
@@ -546,7 +540,9 @@ function show(v) {
   if (v === 'plot') renderPlot();
   if (v === 'map') renderMapView();
   if (v === 'tr') renderTr();
-  if (v === 'script') { cueLabels(); requestAnimationFrame(() => ED.view.focus()); }
+  // (a phone: the keyboard comes up when she taps the page, not every time she opens the script)
+  if (v === 'script') { cueLabels(); if (!PHONE()) requestAnimationFrame(() => ED.view.focus()); }
+  markTabs();
 }
 
 /* ── dialogs ── */
@@ -1369,6 +1365,7 @@ function setRoom(r) {
   if (r === 'handrit') show(prefs.view || 'script'); else $$('.bs-views [data-v]').forEach(b => b.setAttribute('aria-pressed', 'false'));
   ROOMSX.show(r);
   $('.bs-desk').scrollTop = 0;
+  markTabs();
 }
 
 const NARROW = matchMedia('(max-width: 820px)');
@@ -1441,13 +1438,59 @@ function applyPrefs() {
   document.body.classList.toggle('is-noside', !prefs.side && !NARROW.matches);
 }
 // on a phone the side is a drawer: it opens on the button and closes when she picks something
-const drawer = open => document.body.classList.toggle('is-sideopen', open);
+const drawer = open => { document.body.classList.toggle('is-sideopen', open); markTabs(); };
 // on a phone the views (Handrit, Spjöld …) move from the bar to the top of the drawer: the same buttons, so every
 // handler stays as it is; back on a wide screen. ⋯ is in the bar everywhere.
 function placeBar() {
   const views = $('.bs-views');
   if (NARROW.matches) $('#bsSideTop').append(views);
   else if (views.parentElement !== $('.bs-bar')) $('#bsSaved').after(views);
+}
+
+/* ── the phone ──
+   A tab bar at the bottom, where the thumb is: the script, its cards, ideas and the diary one tap away,
+   and Meira (the drawer) for every other view, room and work. While she types, the bar steps aside and
+   the kind-of-line button, the count and "Lokið" ride just above the keyboard. */
+const PHONE = () => NARROW.matches;
+const TABS = [
+  ['script', L('Handrit', 'Script'), '<path d="M5 19.5h3.5L19 9l-3.5-3.5L5 16z"/><path d="M13.5 7.5 17 11"/>'],
+  ['cards', L('Spjöld', 'Cards'), '<rect x="3.5" y="4" width="7.5" height="7" rx="1.5"/><rect x="13" y="4" width="7.5" height="7" rx="1.5"/><rect x="3.5" y="13" width="7.5" height="7" rx="1.5"/><rect x="13" y="13" width="7.5" height="7" rx="1.5"/>'],
+  ['hugmyndir', L('Hugmyndir', 'Ideas'), '<path d="M9 17.5h6M10 20.5h4"/><path d="M12 3.5a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3.5z"/>'],
+  ['dagbok', L('Dagbók', 'Diary'), '<path d="M6 3.5h11.5v17H6a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 6 3.5z"/><path d="M9 8h5.5M9 11.5h5.5"/>'],
+  ['more', L('Meira', 'More'), '<circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/>'],
+];
+function phoneTabs() {
+  const nav = h('nav', { class: 'bs-dock', id: 'bsTabs', 'aria-label': L('Aðalsíður', 'Main pages') }, ...TABS.map(([k, t, svg]) =>
+    h('button', { type: 'button', 'data-tab': k, onclick: () => tab(k) }, h('i', { 'aria-hidden': 'true', html: `<svg viewBox="0 0 24 24">${svg}</svg>` }), h('span', {}, t))));
+  $('.bs-status').after(nav);
+  $('.bs-status').append(h('button', { type: 'button', class: 'bs-done mono', id: 'bsDone', onmousedown: e => e.preventDefault(), onclick: () => document.activeElement?.blur() }, L('Lokið', 'Done')));
+  markTabs();
+  // the keyboard: on an iPhone the page does not shrink for it, so the page is made as tall as what is left
+  const vv = window.visualViewport;
+  const typing = () => { const a = document.activeElement; return !!a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && a.type !== 'checkbox' && a.type !== 'radio'; };
+  const fit = () => {
+    const kb = PHONE() && typing();
+    document.body.classList.toggle('is-kb', kb);
+    const short = vv && PHONE() && innerHeight - vv.height > 80;
+    document.body.style.height = short ? vv.height + 'px' : '';
+    if (short && vv.offsetTop) scrollTo(0, 0);
+    if (kb && ED.view.hasFocus) requestAnimationFrame(() => ED.view.dispatch({ selection: ED.view.state.selection, scrollIntoView: true }));
+  };
+  addEventListener('focusin', fit); addEventListener('focusout', () => setTimeout(fit, 60));
+  if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
+  NARROW.addEventListener('change', fit);
+}
+function tab(k) {
+  if (k === 'more') return drawer(!document.body.classList.contains('is-sideopen'));
+  drawer(false);
+  if (k === 'script' || k === 'cards') { if (prefs.room !== 'handrit') { prefs.view = k; setRoom('handrit'); } else show(k); }
+  else setRoom(k);
+}
+function markTabs() {
+  const nav = $('#bsTabs'); if (!nav) return;
+  const cur = prefs.room !== 'handrit' ? prefs.room : prefs.view, open = document.body.classList.contains('is-sideopen');
+  const known = TABS.some(([k]) => k === cur && k !== 'more');
+  nav.querySelectorAll('[data-tab]').forEach(b => { const k = b.dataset.tab; b.setAttribute('aria-current', String(open ? k === 'more' : k === cur || (!known && k === 'more'))); });
 }
 
 /* ── start ── */
@@ -1480,6 +1523,7 @@ async function boot() {
   $('.bs-desk').addEventListener('pointerdown', () => drawer(false));
   NARROW.addEventListener('change', () => { placeBar(); applyPrefs(); });
   placeBar();
+  phoneTabs();
   $('#bsSideTop').addEventListener('click', e => { if (NARROW.matches && e.target.closest('[data-v]')) drawer(false); });
   $('#bsFocus').addEventListener('click', () => { document.body.classList.toggle('is-focus'); if (document.body.classList.contains('is-focus')) ED.view.focus(); });
   // from another room (the phone's drawer shows the views there too) a view opens the script first

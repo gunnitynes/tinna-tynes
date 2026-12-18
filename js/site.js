@@ -509,8 +509,10 @@
       if (!evs.length) { list.innerHTML = `<li class="ev__none">${esc(list.dataset.empty || T('Ekkert á dagskrá í augnablikinu.', 'Nothing scheduled right now.'))}</li>`; return; }
       list.innerHTML = evs.map(e => {
         const s = new Date(e.start), t = e.allDay ? '' : `${T('kl.', 'at')} ${String(s.getHours()).padStart(2, '0')}:${String(s.getMinutes()).padStart(2, '0')}`;
+        // tonight / on now is a badge over the date; how soon (in 9 days) is a line under it, part of the date
+        const tw = tonightWord(e);
         return `<li class="ev__row">
-          <span class="ev__date">${tonightWord(e) || soonWord(e)}<b>${s.getDate()}</b><span class="mono">${MONTHS[s.getMonth()]} ${s.getFullYear() !== new Date().getFullYear() ? s.getFullYear() : ''}</span></span>
+          <span class="ev__date">${tw}<b>${s.getDate()}</b><span class="mono">${MONTHS[s.getMonth()]} ${s.getFullYear() !== new Date().getFullYear() ? s.getFullYear() : ''}</span>${tw ? '' : soonWord(e)}</span>
           <span class="ev__main"><span class="ev__title">${esc(e.title)}</span><span class="ev__meta mono">${[DAYS[s.getDay()], t, e.place].filter(Boolean).map(esc).join('  ·  ')}</span>${e.note ? `<span class="ev__note">${esc(e.note)}</span>` : ''}
             <span class="ev__tools mono"><button type="button" data-ics="${esc(e.key)}">${T('+ Í dagatalið', '+ Add to calendar')}</button><a href="${esc(gcalUrl(e))}" target="_blank" rel="noopener">${T('Google dagatal', 'Google Calendar')} ↗</a><button type="button" data-share="${esc(e.key)}">${T('Deila', 'Share')} ↗</button></span></span>
           <span class="ev__act">${e.seats > 0 ? `<span class="ev__left mono${e.left > 0 ? '' : ' is-full'}">${e.left > 0 ? seatsText(e.left) : T('Uppselt', 'Sold out')}</span>${e.left > 0 ? `<button type="button" class="pill ev__res" data-res="${esc(e.key)}">${T('Taka frá sæti', 'Reserve seats')}</button>` : `<button type="button" class="pill ev__res ev__wl" data-res="${esc(e.key)}">${T('Biðlisti', 'Waiting list')}</button>`}` : ''}${progOf(DATA, e) ? `<a class="pill ev__go" href="${esc(progUrl(progOf(DATA, e)))}">${T('Leikskrá', 'Programme')}</a>` : ''}${e.link ? `<a class="pill ev__go${TIX.test(e.link) ? ' ev__tix' : ''}" href="${esc(e.link)}" target="_blank" rel="noopener">${TIX.test(e.link) ? T('Miðar', 'Tickets') : T('Nánar', 'More')} ↗</a>` : ''}</span>
@@ -562,7 +564,7 @@
   function soonWord(e) {
     const day = ms => Math.floor(ms / 864e5), n = day(at(e.start)) - day(now());
     if (!(n >= 0 && n <= 13)) return '';
-    return `<i class="ev__now ev__soon mono">${n === 0 ? T('Í dag', 'Today') : n === 1 ? T('Á morgun', 'Tomorrow') : T(`Eftir ${n} daga`, `In ${n} days`)}</i>`;
+    return `<i class="ev__soon">${n === 0 ? T('Í dag', 'Today') : n === 1 ? T('Á morgun', 'Tomorrow') : T(`Eftir ${n} daga`, `In ${n} days`)}</i>`;
   }
   function gcalUrl(e) {
     const z = s => new Date(at(s)).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
