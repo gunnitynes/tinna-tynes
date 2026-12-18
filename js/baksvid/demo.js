@@ -9,12 +9,12 @@
    cue, a crossfade, a sound that carries over), ground plans with blocking, rehearsals with notes and timings, a half-done translation, a programme and a pitch; the rooms beside it have
    ideas, look boards, diary days, submissions in every state, a draft for the website and six sounds.
    The sounds and the pictures are made here, in code, so nothing is fetched. */
-import * as F from './fountain.js?v=20261218d';
-import { scripts, versions, items, media, uid } from './store.js?v=20261218d';
-import { addImage } from './media.js?v=20261218d';
-import { scenesOf } from './production.js?v=20261218d';
-import { piecesOf } from './translation.js?v=20261218d';
-import { readingOf } from './tableread.js?v=20261218d';
+import * as F from './fountain.js?v=20261218e';
+import { scripts, versions, items, media, uid } from './store.js?v=20261218e';
+import { addImage } from './media.js?v=20261218e';
+import { scenesOf } from './production.js?v=20261218e';
+import { piecesOf } from './translation.js?v=20261218e';
+import { readingOf } from './tableread.js?v=20261218e';
 
 /** which demo this is: an older one gives its place to it */
 export const DEMO_V = 2;

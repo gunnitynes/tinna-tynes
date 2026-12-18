@@ -4,8 +4,8 @@
    and her Drive, so this door is about who can open the room on a computer, not about a server.
    Once open it stays open for this tab, or on this computer if she ticks "remember".
    A forgotten password, or a new one: a 6-digit code from Gunnar's phone (door.js, service/). */
-import { h, L } from './ui.js?v=20261218d';
-import * as DOOR from './door.js?v=20261218d';
+import { h, L } from './ui.js?v=20261218e';
+import * as DOOR from './door.js?v=20261218e';
 
 const CHECK = 'baksvid:ok';
 const b64u8 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -40,11 +40,11 @@ export const locked = () => !!LOCK;
 /** the form for a new password with a code from Gunnar. onDone(lock) once it is saved. */
 export function codeForm({ onDone, cancel = null, fresh = false } = {}) {
   if (!DOOR.ready()) return h('div', { class: 'bs-code' },
-    h('p', {}, L('Kóðaþjónustan er ekki komin upp enn, svo það er ekki hægt að skipta um lykilorð héðan. Láttu Gunnar vita.', 'The code service is not set up yet, so the password can’t be changed from here. Let Gunnar know.')),
+    h('p', {}, L('Kóðaþjónustan er ekki komin upp enn, svo það er ekki hægt að skipta um lykilorð héðan. Láttu Gigga vita.', 'The code service is not set up yet, so the password can’t be changed from here. Let Giggi know.')),
     cancel ? h('button', { class: 'bs-btn', type: 'button', onclick: cancel }, L('Til baka', 'Back')) : null);
   const a = h('input', { type: 'password', autocomplete: 'new-password', 'aria-label': L('Nýtt lykilorð', 'New password'), placeholder: L('Nýtt lykilorð', 'New password') });
   const b = h('input', { type: 'password', autocomplete: 'new-password', 'aria-label': L('Nýja lykilorðið aftur', 'The new password again'), placeholder: L('Aftur, til öryggis', 'Again, to be sure') });
-  const code = h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 7, 'aria-label': L('Kóði frá Gunnari', 'Code from Gunnar'), placeholder: L('Kóði (6 tölur)', 'Code (6 digits)'), class: 'bs-code__n' });
+  const code = h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 7, 'aria-label': L('Kóði frá Gigga', 'Code from Giggi'), placeholder: L('Kóði (6 tölur)', 'Code (6 digits)'), class: 'bs-code__n' });
   const see = h('input', { type: 'checkbox', onchange: () => { a.type = b.type = see.checked ? 'text' : 'password'; } });
   const keep = h('input', { type: 'checkbox', checked: true });
   const err = h('p', { class: 'bs-gate__err', 'aria-live': 'polite' });
@@ -54,7 +54,7 @@ export function codeForm({ onDone, cancel = null, fresh = false } = {}) {
     const c = code.value.replace(/\D/g, '');
     if (a.value.length < 6) return (err.textContent = L('Lykilorðið þarf að vera að minnsta kosti 6 stafir.', 'The password needs at least 6 characters.'));
     if (a.value !== b.value) return (err.textContent = L('Lykilorðin eru ekki eins. Hakaðu við „Sýna“ til að sjá hvað þú skrifaðir.', 'The passwords are not the same. Tick “Show” to see what you typed.'));
-    if (c.length !== 6) return (err.textContent = L('Kóðinn er 6 tölur, frá Gunnari.', 'The code is 6 digits, from Gunnar.'));
+    if (c.length !== 6) return (err.textContent = L('Kóðinn er 6 tölur, frá Gigga.', 'The code is 6 digits, from Giggi.'));
     btn.disabled = true; btn.textContent = L('Vista …', 'Saving …');
     try {
       const lock = await DOOR.makeLock(a.value);
@@ -65,7 +65,7 @@ export function codeForm({ onDone, cancel = null, fresh = false } = {}) {
       onDone && onDone(lock);
     } catch (x) { err.textContent = (x && x.message) || L('Tókst ekki.', 'Did not work.'); btn.disabled = false; btn.textContent = L('Vista nýja lykilorðið', 'Save the new password'); }
   } },
-    h('p', { class: 'bs-code__how' }, fresh ? L('Skrifaðu lykilorðið tvisvar. Biddu svo Gunnar um kóða: hann fær 6 tölur í símann sinn sem gilda í um mínútu.', 'Type the password twice. Then ask Gunnar for a code: his phone shows 6 digits that last about a minute.') : L('Skrifaðu nýja lykilorðið tvisvar. Biddu svo Gunnar um kóða: hann fær 6 tölur í símann sinn sem gilda í um mínútu.', 'Type the new password twice. Then ask Gunnar for a code: his phone shows 6 digits that last about a minute.')),
+    h('p', { class: 'bs-code__how' }, fresh ? L('Skrifaðu lykilorðið tvisvar. Biddu svo Gigga um kóða: hann fær 6 tölur í símann sinn sem gilda í um mínútu.', 'Type the password twice. Then ask Giggi for a code: his phone shows 6 digits that last about a minute.') : L('Skrifaðu nýja lykilorðið tvisvar. Biddu svo Gigga um kóða: hann fær 6 tölur í símann sinn sem gilda í um mínútu.', 'Type the new password twice. Then ask Giggi for a code: his phone shows 6 digits that last about a minute.')),
     a, b,
     h('label', { class: 'bs-gate__keep' }, see, h('span', {}, L('Sýna lykilorðin', 'Show the passwords'))),
     code,

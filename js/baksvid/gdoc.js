@@ -7,7 +7,7 @@
             deletes it when she is done with it. A comment whose words are not in the script any more
             goes at the end, so nothing is lost. Each comment comes in once (sc.gdoc.seen).
    Kept on the script: sc.gdoc = { id, name, at, seen: [comment id] } — it goes to Drive with the work. */
-import * as F from './fountain.js?v=20261218d';
+import * as F from './fountain.js?v=20261218e';
 
 const API = 'https://www.googleapis.com/drive/v3', UP = 'https://www.googleapis.com/upload/drive/v3';
 const DOC = 'application/vnd.google-apps.document';
