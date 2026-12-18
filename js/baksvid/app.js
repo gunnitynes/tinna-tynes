@@ -4,33 +4,33 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261218c';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261218c';
-import { createEditor, LABEL } from './editor.js?v=20261218c';
-import * as realDrive from './drive.js?v=20261218c';
+import * as F from './fountain.js?v=20261218d';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261218d';
+import { createEditor, LABEL } from './editor.js?v=20261218d';
+import * as realDrive from './drive.js?v=20261218d';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261218c';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num, sortable } from './ui.js?v=20261218c';
-import { items, media } from './store.js?v=20261218c';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261218c';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261218c';
-import { renderTranslation } from './translation.js?v=20261218c';
-import { openTableRead } from './tableread.js?v=20261218c';
-import { gate, locked, lockAgain, codeForm } from './gate.js?v=20261218c';
-import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261218c';
-import { createBoard } from './board.js?v=20261218c';
-import { programmeDlg, packageDlg } from './pages.js?v=20261218c';
-import { runTour } from './tour.js?v=20261218c';
-import * as LX from './layout.js?v=20261218c';
-import { toFDX, fromFDX } from './fdx.js?v=20261218c';
-import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261218c';
-import { openLearn } from './learn.js?v=20261218c';
-import * as GC from './gcal.js?v=20261218c';
-import { actorLink } from './linkshare.js?v=20261218c';
-import { daySchedule } from './spaces.js?v=20261218c';
-import { makeDemo, DEMO_V } from './demo.js?v=20261218c';
-import * as GD from './gdoc.js?v=20261218c';
+import { createSync } from './sync.js?v=20261218d';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num, sortable } from './ui.js?v=20261218d';
+import { items, media } from './store.js?v=20261218d';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261218d';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261218d';
+import { renderTranslation } from './translation.js?v=20261218d';
+import { openTableRead } from './tableread.js?v=20261218d';
+import { gate, locked, lockAgain, codeForm } from './gate.js?v=20261218d';
+import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261218d';
+import { createBoard } from './board.js?v=20261218d';
+import { programmeDlg, packageDlg } from './pages.js?v=20261218d';
+import { runTour } from './tour.js?v=20261218d';
+import * as LX from './layout.js?v=20261218d';
+import { toFDX, fromFDX } from './fdx.js?v=20261218d';
+import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261218d';
+import { openLearn } from './learn.js?v=20261218d';
+import * as GC from './gcal.js?v=20261218d';
+import { actorLink } from './linkshare.js?v=20261218d';
+import { daySchedule } from './spaces.js?v=20261218d';
+import { makeDemo, DEMO_V } from './demo.js?v=20261218d';
+import * as GD from './gdoc.js?v=20261218d';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : num(Math.round(p * 10) / 10, p % 1 ? 1 : 0) + L(' bls', ' pp');

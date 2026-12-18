@@ -4,8 +4,8 @@
    and her Drive, so this door is about who can open the room on a computer, not about a server.
    Once open it stays open for this tab, or on this computer if she ticks "remember".
    A forgotten password, or a new one: a 6-digit code from Gunnar's phone (door.js, service/). */
-import { h, L } from './ui.js?v=20261218c';
-import * as DOOR from './door.js?v=20261218c';
+import { h, L } from './ui.js?v=20261218d';
+import * as DOOR from './door.js?v=20261218d';
 
 const CHECK = 'baksvid:ok';
 const b64u8 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -69,7 +69,7 @@ export function codeForm({ onDone, cancel = null, fresh = false } = {}) {
     a, b,
     h('label', { class: 'bs-gate__keep' }, see, h('span', {}, L('Sýna lykilorðin', 'Show the passwords'))),
     code,
-    h('label', { class: 'bs-gate__keep' }, keep, h('span', {}, L('Muna á þessari tölvu', 'Remember on this computer'))),
+    h('label', { class: 'bs-gate__keep' }, keep, h('span', {}, L('Muna á þessu tæki', 'Remember on this device'))),
     btn, err,
     cancel ? h('button', { class: 'bs-gate__back', type: 'button', onclick: cancel }, L('← Til baka', '← Back')) : null);
 }
@@ -102,14 +102,15 @@ export async function gate() {
     } },
       h('p', { class: 'bs-gate__mark' }, 'Baksviðs'),
       pw,
-      h('label', { class: 'bs-gate__keep' }, see, h('span', {}, L('Sýna', 'Show'))),
-      h('label', { class: 'bs-gate__keep' }, keep, h('span', {}, L('Muna á þessari tölvu', 'Remember on this computer'))),
+      h('div', { class: 'bs-gate__ticks' },
+        h('label', { class: 'bs-gate__keep' }, see, h('span', {}, L('Sýna', 'Show'))),
+        h('label', { class: 'bs-gate__keep' }, keep, h('span', {}, L('Muna á þessu tæki', 'Remember on this device')))),
       btn, err,
       h('button', { class: 'bs-gate__forgot', type: 'button', onclick: () => {
         const back = () => { box.replaceChildren(form); pw.focus(); };
         box.replaceChildren(h('div', { class: 'bs-gate__box' }, h('p', { class: 'bs-gate__mark' }, 'Baksviðs'), h('h2', { class: 'bs-code__t' }, L('Nýtt lykilorð', 'A new password')), codeForm({ onDone: open, cancel: back })));
         box.querySelector('input').focus();
-      } }, L('Gleymt lykilorð? Nýtt með kóða frá Gunnari', 'Forgot the password? A new one with a code from Gunnar')),
+      } }, L('Gleymt lykilorð? Nýtt með kóða frá Gigga', 'Forgot the password? A new one with a code from Giggi')),
       h('a', { class: 'bs-gate__back', href: '../' }, L('← Á vefinn', '← To the website')));
     const box = h('div', { class: 'bs-gate__outer' }, form);
     const wrap = h('div', { class: 'bs-gate', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Baksviðs' }, box);
