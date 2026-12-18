@@ -4,33 +4,33 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261218a';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261218a';
-import { createEditor, LABEL } from './editor.js?v=20261218a';
-import * as realDrive from './drive.js?v=20261218a';
+import * as F from './fountain.js?v=20261218c';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261218c';
+import { createEditor, LABEL } from './editor.js?v=20261218c';
+import * as realDrive from './drive.js?v=20261218c';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261218a';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num, sortable } from './ui.js?v=20261218a';
-import { items, media } from './store.js?v=20261218a';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261218a';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261218a';
-import { renderTranslation } from './translation.js?v=20261218a';
-import { openTableRead } from './tableread.js?v=20261218a';
-import { gate, locked, lockAgain, codeForm } from './gate.js?v=20261218a';
-import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261218a';
-import { createBoard } from './board.js?v=20261218a';
-import { programmeDlg, packageDlg } from './pages.js?v=20261218a';
-import { runTour } from './tour.js?v=20261218a';
-import * as LX from './layout.js?v=20261218a';
-import { toFDX, fromFDX } from './fdx.js?v=20261218a';
-import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261218a';
-import { openLearn } from './learn.js?v=20261218a';
-import * as GC from './gcal.js?v=20261218a';
-import { actorLink } from './linkshare.js?v=20261218a';
-import { daySchedule } from './spaces.js?v=20261218a';
-import { makeDemo, DEMO_V } from './demo.js?v=20261218a';
-import * as GD from './gdoc.js?v=20261218a';
+import { createSync } from './sync.js?v=20261218c';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num, sortable } from './ui.js?v=20261218c';
+import { items, media } from './store.js?v=20261218c';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261218c';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261218c';
+import { renderTranslation } from './translation.js?v=20261218c';
+import { openTableRead } from './tableread.js?v=20261218c';
+import { gate, locked, lockAgain, codeForm } from './gate.js?v=20261218c';
+import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261218c';
+import { createBoard } from './board.js?v=20261218c';
+import { programmeDlg, packageDlg } from './pages.js?v=20261218c';
+import { runTour } from './tour.js?v=20261218c';
+import * as LX from './layout.js?v=20261218c';
+import { toFDX, fromFDX } from './fdx.js?v=20261218c';
+import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261218c';
+import { openLearn } from './learn.js?v=20261218c';
+import * as GC from './gcal.js?v=20261218c';
+import { actorLink } from './linkshare.js?v=20261218c';
+import { daySchedule } from './spaces.js?v=20261218c';
+import { makeDemo, DEMO_V } from './demo.js?v=20261218c';
+import * as GD from './gdoc.js?v=20261218c';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : num(Math.round(p * 10) / 10, p % 1 ? 1 : 0) + L(' bls', ' pp');
@@ -1021,6 +1021,7 @@ function moreMenu(btn) {
     item(L('Letur: ', 'Font: ') + (EN ? { ritvel: 'Typewriter', bok: 'Book', hreint: 'Clean' } : { ritvel: 'Ritvél', bok: 'Bók', hreint: 'Hreint' })[prefs.font], () => { prefs.font = { ritvel: 'bok', bok: 'hreint', hreint: 'ritvel' }[prefs.font]; savePrefs(); applyPrefs(); }),
     item((prefs.typewriter ? '✓ ' : '') + L('Ritvélarskrun', 'Typewriter scrolling'), () => { prefs.typewriter = !prefs.typewriter; savePrefs(); ED.typewriter(prefs.typewriter); }, L('línan sem þú skrifar er alltaf í miðjunni', 'the line you write stays in the middle')),
     item((prefs.dark ? '✓ ' : '') + L('Dökk síða', 'Dark page'), () => { prefs.dark = !prefs.dark; savePrefs(); applyPrefs(); }),
+    NARROW.matches ? item(L('Hnapparnir neðst…', 'The buttons at the bottom…'), () => dockDlg(), L('veldu hvað er í stikunni', 'choose what is in the bar')) : null,
     { cat: L('Annað', 'Other') },
     item(L('Hætta í dag…', 'Stop for today…'), stopDay, L('hvar þú hættir, og ein spurning heim', 'where you stopped, and one question home')),
     item(L('Flýtilyklar og hjálp', 'Shortcuts and help'), helpDlg, '?'),
@@ -1452,17 +1453,70 @@ function placeBar() {
    and Meira (the drawer) for every other view, room and work. While she types, the bar steps aside and
    the kind-of-line button, the count and "Lokið" ride just above the keyboard. */
 const PHONE = () => NARROW.matches;
+const HAMBURGER = '<path d="M4 6.5h16M4 12h16M4 17.5h16"/>';
+// every page the bar can hold: the script's views and the rooms. prefs.dock = her choice, in her order (1–5); Meira is always last.
+const VIEWS = ['script', 'cards', 'cast', 'map', 'plot', 'tr', 'board'];
 const TABS = [
   ['script', L('Handrit', 'Script'), '<path d="M5 19.5h3.5L19 9l-3.5-3.5L5 16z"/><path d="M13.5 7.5 17 11"/>'],
   ['cards', L('Spjöld', 'Cards'), '<rect x="3.5" y="4" width="7.5" height="7" rx="1.5"/><rect x="13" y="4" width="7.5" height="7" rx="1.5"/><rect x="3.5" y="13" width="7.5" height="7" rx="1.5"/><rect x="13" y="13" width="7.5" height="7" rx="1.5"/>'],
+  ['cast', L('Persónur', 'Characters'), '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.6-3.8 3.4-6 7-6s6.4 2.2 7 6"/>'],
+  ['map', L('Kort', 'Map'), '<path d="M4 6h7M13 6h7M4 12h4M10 12h10M4 18h11M17 18h3"/>'],
+  ['plot', L('Sviðið', 'Stage'), '<path d="M3.5 20.5h17"/><path d="M12 3.5 6 17.5h12z"/>'],
+  ['tr', L('Þýðing', 'Translation'), '<path d="M4 5.5h8M8 4v1.5c0 4-2 7-4.5 8.5M5.5 9.5c1 2 3 3.5 5.5 4"/><path d="M12.5 20l3.5-8.5 3.5 8.5M13.7 17.5h4.6"/>'],
+  ['board', L('Hljóðborð', 'Soundboard'), '<path d="M6 4v16M12 4v16M18 4v16"/><rect x="4" y="13" width="4" height="3" rx="1"/><rect x="10" y="7" width="4" height="3" rx="1"/><rect x="16" y="11" width="4" height="3" rx="1"/>'],
   ['hugmyndir', L('Hugmyndir', 'Ideas'), '<path d="M9 17.5h6M10 20.5h4"/><path d="M12 3.5a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3.5z"/>'],
+  ['utlit', L('Útlit', 'Looks'), '<rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5-9 8"/>'],
+  ['hljod', L('Hljóð', 'Sounds'), '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>'],
   ['dagbok', L('Dagbók', 'Diary'), '<path d="M6 3.5h11.5v17H6a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 6 3.5z"/><path d="M9 8h5.5M9 11.5h5.5"/>'],
-  ['more', L('Meira', 'More'), '<circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/>'],
+  ['umsoknir', L('Umsóknir', 'Submissions'), '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4 7 8 6 8-6"/>'],
 ];
+const DOCK0 = ['script', 'cards', 'hugmyndir', 'dagbok'];
+const dockKeys = () => { const k = (Array.isArray(prefs.dock) ? prefs.dock : DOCK0).filter(x => TABS.some(t => t[0] === x)).slice(0, 5); return k.length ? k : DOCK0; };
+const tabOf = k => TABS.find(t => t[0] === k);
+const svgOf = d => h('i', { 'aria-hidden': 'true', html: `<svg viewBox="0 0 24 24">${d}</svg>` });
+function paintDock() {
+  const nav = $('#bsTabs'); if (!nav) return;
+  const keys = dockKeys();
+  nav.style.setProperty('--n', keys.length + 1);
+  fill(nav, ...keys.map(k => { const [, t, d] = tabOf(k); return h('button', { type: 'button', 'data-tab': k, onclick: () => tab(k) }, svgOf(d), h('span', {}, t)); }),
+    h('button', { type: 'button', 'data-tab': 'more', onclick: () => tab('more'), title: L('Allt hitt, og að velja hnappana hér', 'Everything else, and choosing the buttons here') }, svgOf(HAMBURGER), h('span', {}, L('Meira', 'More'))));
+  markTabs();
+}
+/* she chooses what stands in the bar: tick up to five, the arrows set the order */
+function dockDlg() {
+  let keys = dockKeys().slice();
+  const box = h('div', { class: 'bs-dockpick' });
+  const put = () => { prefs.dock = keys.slice(); savePrefs(); paintDock(); paint(); };
+  const paint = () => {
+    const row = (k, on, i) => {
+      const [, t, d] = tabOf(k);
+      return h('li', { class: on ? 'is-on' : '' }, svgOf(d), h('span', {}, t),
+        on ? h('button', { type: 'button', class: 'bs-mini', title: L('Ofar', 'Earlier'), disabled: i === 0 || null, onclick: () => { [keys[i - 1], keys[i]] = [keys[i], keys[i - 1]]; put(); } }, '←') : null,
+        on ? h('button', { type: 'button', class: 'bs-mini', title: L('Neðar', 'Later'), disabled: i === keys.length - 1 || null, onclick: () => { [keys[i + 1], keys[i]] = [keys[i], keys[i + 1]]; put(); } }, '→') : null,
+        on ? h('button', { type: 'button', class: 'bs-mini', title: L('Taka úr', 'Take out'), disabled: keys.length < 2 || null, onclick: () => { keys.splice(i, 1); put(); } }, '✕')
+          : h('button', { type: 'button', class: 'bs-btn', disabled: keys.length >= 5 || null, onclick: () => { keys.push(k); put(); } }, L('+ Bæta við', '+ Add')));
+    };
+    fill(box,
+      h('h3', { class: 'mono' }, L(`Í stikunni (${keys.length} af 5)`, `In the bar (${keys.length} of 5)`)),
+      h('ol', {}, ...keys.map((k, i) => row(k, true, i))),
+      h('h3', { class: 'mono' }, L('Hægt að bæta við', 'Can be added')),
+      h('ol', {}, ...TABS.filter(([k]) => !keys.includes(k)).map(([k]) => row(k, false))),
+      h('p', { class: 'bs-hint' }, L('Meira er alltaf síðast: þar er allt hitt.', 'More is always last: everything else is there.')));
+  };
+  paint();
+  dialog(L('Hnapparnir neðst', 'The buttons at the bottom'), box, [
+    h('button', { class: 'bs-btn', type: 'button', onclick: () => { keys = DOCK0.slice(); put(); } }, L('Eins og í byrjun', 'As at first')),
+    h('button', { class: 'bs-btn is-main', type: 'button', onclick: e => e.target.closest('dialog').close() }, L('Lokið', 'Done'))], 'bs-dockdlg');
+}
+let fitKb = () => { };
 function phoneTabs() {
-  const nav = h('nav', { class: 'bs-dock', id: 'bsTabs', 'aria-label': L('Aðalsíður', 'Main pages') }, ...TABS.map(([k, t, svg]) =>
-    h('button', { type: 'button', 'data-tab': k, onclick: () => tab(k) }, h('i', { 'aria-hidden': 'true', html: `<svg viewBox="0 0 24 24">${svg}</svg>` }), h('span', {}, t))));
+  const nav = h('nav', { class: 'bs-dock', id: 'bsTabs', 'aria-label': L('Aðalsíður', 'Main pages') });
+  // a long press on the bar: choose its buttons
+  nav.addEventListener('contextmenu', e => { e.preventDefault(); dockDlg(); });
   $('.bs-status').after(nav);
+  paintDock();
+  // the drawer ends with the same choice, where she will look for it
+  $('.bs-side').append(h('button', { type: 'button', class: 'bs-btn bs-dockedit', onclick: () => { drawer(false); dockDlg(); } }, L('Velja hnappana neðst…', 'Choose the buttons at the bottom…')));
   $('.bs-status').append(h('button', { type: 'button', class: 'bs-done mono', id: 'bsDone', onmousedown: e => e.preventDefault(), onclick: () => document.activeElement?.blur() }, L('Lokið', 'Done')));
   markTabs();
   // the keyboard: on an iPhone the page does not shrink for it, so the page is made as tall as what is left
@@ -1476,20 +1530,23 @@ function phoneTabs() {
     if (short && vv.offsetTop) scrollTo(0, 0);
     if (kb && ED.view.hasFocus) requestAnimationFrame(() => ED.view.dispatch({ selection: ED.view.state.selection, scrollIntoView: true }));
   };
-  addEventListener('focusin', fit); addEventListener('focusout', () => setTimeout(fit, 60));
+  // a field taken out of the page (a room changes) sends no focusout: so look again on every tap and page change too
+  fitKb = fit;
+  addEventListener('focusin', fit); addEventListener('focusout', () => setTimeout(fit, 60)); addEventListener('pointerup', () => setTimeout(fit, 120));
   if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
   NARROW.addEventListener('change', fit);
 }
 function tab(k) {
   if (k === 'more') return drawer(!document.body.classList.contains('is-sideopen'));
   drawer(false);
-  if (k === 'script' || k === 'cards') { if (prefs.room !== 'handrit') { prefs.view = k; setRoom('handrit'); } else show(k); }
+  if (VIEWS.includes(k)) { if (prefs.room !== 'handrit') { prefs.view = k; setRoom('handrit'); } else show(k); }
   else setRoom(k);
 }
 function markTabs() {
+  setTimeout(() => fitKb(), 0);
   const nav = $('#bsTabs'); if (!nav) return;
   const cur = prefs.room !== 'handrit' ? prefs.room : prefs.view, open = document.body.classList.contains('is-sideopen');
-  const known = TABS.some(([k]) => k === cur && k !== 'more');
+  const known = dockKeys().includes(cur);
   nav.querySelectorAll('[data-tab]').forEach(b => { const k = b.dataset.tab; b.setAttribute('aria-current', String(open ? k === 'more' : k === cur || (!known && k === 'more'))); });
 }
 
