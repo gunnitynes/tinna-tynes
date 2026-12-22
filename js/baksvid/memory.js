@@ -8,8 +8,8 @@
    A copy there that is NEWER than this device's (another device was used since) is never covered.
    Nothing is ever deleted there. The sample play and its examples are not kept.
    The door: this device must have her key (gate.js memoryKey), made when she types her password. */
-import { SERVICE } from './door.js?v=20261222b';
-import { scripts, versions, items, media, mediaOf } from './store.js?v=20261222b';
+import { SERVICE } from './door.js?v=20261222c';
+import { scripts, versions, items, media, mediaOf } from './store.js?v=20261222c';
 
 const enc = new TextEncoder();
 const MAX = 50e6;                        // a recording bigger than this stays in Drive and her own backups

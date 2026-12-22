@@ -10,10 +10,10 @@
    A kept sound is an item { kind:'sound', title, media:[id] (none for a BBC link), src:'openverse'|'own'|'bbc',
    by, license, licenseUrl, page, credit, tags, note, work, secs, nc } — it syncs to Drive like the rest.
    The cue player below plays them for the table read: a sound on {HLJÓÐ 2: …}, a tint on {LJÓS 4: …}. */
-import { h, fill, L, EN, LANG, dialog, grow, help, when } from './ui.js?v=20261222b';
-import { items, media, uid } from './store.js?v=20261222b';
-import * as M from './media.js?v=20261222b';
-import { hasKey, soundWords } from './ask.js?v=20261222b';
+import { h, fill, L, EN, LANG, dialog, grow, help, when } from './ui.js?v=20261222c';
+import { items, media, uid } from './store.js?v=20261222c';
+import * as M from './media.js?v=20261222c';
+import { hasKey, soundWords } from './ask.js?v=20261222c';
 
 /* shelves to start from: Icelandic names, English searches (the libraries are in English) */
 export const SHELVES = [
@@ -122,7 +122,7 @@ export function createSoundRoom(ctx) {
   }
 
   const badge = it => h('span', { class: 'bs-lic' + (it.nc || NC(it.license) || it.license === 'bbc' ? ' is-nc' : it.license === 'own' ? ' is-own' : ''), title: it.license === 'bbc' ? L('BBC RemArc: bara persónulega, ekki í sýningu', 'BBC RemArc: personal only, not in a show') : NC(it.license) ? L('Bara fyrir skissur og prufur, ekki í sýningu', 'Sketches and demos only, not in a show') : it.license === 'by' ? L('Má nota, líka í sýningu, ef höfundar er getið', 'May be used, in a show too, with a credit') : it.license === 'cc0' ? L('Má nota að vild', 'Free to use') : '' },
-    it.license === 'own' ? L('í verki', 'in a play') : it.license === 'bbc' ? 'BBC' : LIC(it.license));
+    it.license === 'own' ? L('í banka', 'in the bank') : it.license === 'bbc' ? 'BBC' : LIC(it.license));
 
   function resultRow(r) {
     const have = keptOid(r.oid);
