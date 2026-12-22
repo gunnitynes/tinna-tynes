@@ -9,12 +9,12 @@
    cue, a crossfade, a sound that carries over), ground plans with blocking, rehearsals with notes and timings, a half-done translation, a programme and a pitch; the rooms beside it have
    ideas, look boards, diary days, submissions in every state, a draft for the website and six sounds.
    The sounds and the pictures are made here, in code, so nothing is fetched. */
-import * as F from './fountain.js?v=20261222a';
-import { scripts, versions, items, media, uid } from './store.js?v=20261222a';
-import { addImage } from './media.js?v=20261222a';
-import { scenesOf } from './production.js?v=20261222a';
-import { piecesOf } from './translation.js?v=20261222a';
-import { readingOf } from './tableread.js?v=20261222a';
+import * as F from './fountain.js?v=20261222b';
+import { scripts, versions, items, media, uid } from './store.js?v=20261222b';
+import { addImage } from './media.js?v=20261222b';
+import { scenesOf } from './production.js?v=20261222b';
+import { piecesOf } from './translation.js?v=20261222b';
+import { readingOf } from './tableread.js?v=20261222b';
 
 /** which demo this is: an older one gives its place to it */
 export const DEMO_V = 2;
@@ -446,7 +446,7 @@ export async function makeDemo() {
   const snd = async (blob, title, secs, tags) => {
     const m = { id: I(), type: 'audio/wav', blob, name: title + '.wav', created: now };
     await media.put(m);
-    const it = { id: I(), kind: 'sound', src: 'own', title, by: 'Baksviðs', license: 'own', media: [m.id], secs, note: 'Búið til í Baksviðs fyrir sýnisverkið', tags: ['sýnisverk', ...tags], work: id, demo: true, created: now, updated: now };
+    const it = { id: I(), kind: 'sound', src: 'own', title, by: 'Baksviðs', license: 'own', media: [m.id], secs, note: '', tags: ['sýnisverk', ...tags], work: id, demo: true, created: now, updated: now };
     await items.put(it); return it.id;
   };
   const S = {

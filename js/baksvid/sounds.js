@@ -10,10 +10,10 @@
    A kept sound is an item { kind:'sound', title, media:[id] (none for a BBC link), src:'openverse'|'own'|'bbc',
    by, license, licenseUrl, page, credit, tags, note, work, secs, nc } — it syncs to Drive like the rest.
    The cue player below plays them for the table read: a sound on {HLJÓÐ 2: …}, a tint on {LJÓS 4: …}. */
-import { h, fill, L, EN, LANG, dialog, grow, help, when } from './ui.js?v=20261222a';
-import { items, media, uid } from './store.js?v=20261222a';
-import * as M from './media.js?v=20261222a';
-import { hasKey, soundWords } from './ask.js?v=20261222a';
+import { h, fill, L, EN, LANG, dialog, grow, help, when } from './ui.js?v=20261222b';
+import { items, media, uid } from './store.js?v=20261222b';
+import * as M from './media.js?v=20261222b';
+import { hasKey, soundWords } from './ask.js?v=20261222b';
 
 /* shelves to start from: Icelandic names, English searches (the libraries are in English) */
 export const SHELVES = [
@@ -81,7 +81,7 @@ export async function addOwnSound(blob, name, work) {
 export function createSoundRoom(ctx) {
   const S = { q: '', wide: false, res: null, page: 1, busy: false, err: '', f: 'all', words: '' };
   let ALL = [];
-  const load = async () => { ALL = (await items.all('sound')); };
+  const load = async () => { ALL = await allSounds(); };
   const live = () => ALL.filter(x => !x.trashed);
   async function put(it) { it.updated = Date.now(); await items.put(it); const i = ALL.findIndex(x => x.id === it.id); if (i >= 0) ALL[i] = it; else ALL.unshift(it); ctx.changed(); }
   const keptOid = oid => live().find(x => x.oid === oid);
@@ -122,7 +122,7 @@ export function createSoundRoom(ctx) {
   }
 
   const badge = it => h('span', { class: 'bs-lic' + (it.nc || NC(it.license) || it.license === 'bbc' ? ' is-nc' : it.license === 'own' ? ' is-own' : ''), title: it.license === 'bbc' ? L('BBC RemArc: bara persónulega, ekki í sýningu', 'BBC RemArc: personal only, not in a show') : NC(it.license) ? L('Bara fyrir skissur og prufur, ekki í sýningu', 'Sketches and demos only, not in a show') : it.license === 'by' ? L('Má nota, líka í sýningu, ef höfundar er getið', 'May be used, in a show too, with a credit') : it.license === 'cc0' ? L('Má nota að vild', 'Free to use') : '' },
-    it.license === 'own' ? L('þitt', 'yours') : it.license === 'bbc' ? 'BBC' : LIC(it.license));
+    it.license === 'own' ? L('í verki', 'in a play') : it.license === 'bbc' ? 'BBC' : LIC(it.license));
 
   function resultRow(r) {
     const have = keptOid(r.oid);
@@ -207,7 +207,13 @@ export function createSoundRoom(ctx) {
 }
 
 /** all kept sounds (for choosing one for a cue) */
-export const bank = async () => (await items.all('sound')).filter(x => !x.trashed);
+// the demo's sounds once carried a line saying where they came from; browsers that already have them drop it here
+async function allSounds() {
+  const all = await items.all('sound');
+  for (const x of all) if (x.demo && /^Búið til í Baksviðs/.test(x.note || '')) x.note = '';
+  return all;
+}
+export const bank = async () => (await allSounds()).filter(x => !x.trashed);
 
 /** choose a sound for a cue or a pad → the item id, null to take it off, undefined if nothing changed.
     The bank first; below it she can search the library or upload a file without leaving the script. */

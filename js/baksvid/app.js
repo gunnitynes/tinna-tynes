@@ -4,34 +4,34 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261222a';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261222a';
-import { createEditor, LABEL } from './editor.js?v=20261222a';
-import * as realDrive from './drive.js?v=20261222a';
+import * as F from './fountain.js?v=20261222b';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261222b';
+import { createEditor, LABEL } from './editor.js?v=20261222b';
+import * as realDrive from './drive.js?v=20261222b';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261222a';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num, sortable } from './ui.js?v=20261222a';
-import { items, media } from './store.js?v=20261222a';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261222a';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261222a';
-import { renderTranslation } from './translation.js?v=20261222a';
-import { openTableRead } from './tableread.js?v=20261222a';
-import { gate, locked, lockAgain, codeForm, memoryKey, opens, theLock } from './gate.js?v=20261222a';
-import { createMemory } from './memory.js?v=20261222a';
-import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261222a';
-import { createBoard } from './board.js?v=20261222a';
-import { programmeDlg, packageDlg } from './pages.js?v=20261222a';
-import { runTour } from './tour.js?v=20261222a';
-import * as LX from './layout.js?v=20261222a';
-import { toFDX, fromFDX } from './fdx.js?v=20261222a';
-import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261222a';
-import { openLearn } from './learn.js?v=20261222a';
-import * as GC from './gcal.js?v=20261222a';
-import { actorLink } from './linkshare.js?v=20261222a';
-import { daySchedule } from './spaces.js?v=20261222a';
-import { makeDemo, DEMO_V } from './demo.js?v=20261222a';
-import * as GD from './gdoc.js?v=20261222a';
+import { createSync } from './sync.js?v=20261222b';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num, sortable } from './ui.js?v=20261222b';
+import { items, media } from './store.js?v=20261222b';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261222b';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261222b';
+import { renderTranslation } from './translation.js?v=20261222b';
+import { openTableRead } from './tableread.js?v=20261222b';
+import { gate, locked, lockAgain, codeForm, memoryKey, opens, theLock } from './gate.js?v=20261222b';
+import { createMemory } from './memory.js?v=20261222b';
+import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261222b';
+import { createBoard } from './board.js?v=20261222b';
+import { programmeDlg, packageDlg } from './pages.js?v=20261222b';
+import { runTour } from './tour.js?v=20261222b';
+import * as LX from './layout.js?v=20261222b';
+import { toFDX, fromFDX } from './fdx.js?v=20261222b';
+import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261222b';
+import { openLearn } from './learn.js?v=20261222b';
+import * as GC from './gcal.js?v=20261222b';
+import { actorLink } from './linkshare.js?v=20261222b';
+import { daySchedule } from './spaces.js?v=20261222b';
+import { makeDemo, DEMO_V } from './demo.js?v=20261222b';
+import * as GD from './gdoc.js?v=20261222b';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : num(Math.round(p * 10) / 10, p % 1 ? 1 : 0) + L(' bls', ' pp');
