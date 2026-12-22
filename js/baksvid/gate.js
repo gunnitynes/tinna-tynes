@@ -4,8 +4,8 @@
    and her Drive, so this door is about who can open the room on a computer, not about a server.
    Once open it stays open for this tab, or on this computer if she ticks "remember".
    A forgotten password, or a new one: a 6-digit code from Gunnar's phone (door.js, service/). */
-import { h, L } from './ui.js?v=20261218f';
-import * as DOOR from './door.js?v=20261218f';
+import { h, L } from './ui.js?v=20261222a';
+import * as DOOR from './door.js?v=20261222a';
 
 const CHECK = 'baksvid:ok';
 const b64u8 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -29,13 +29,21 @@ async function lockNow() {
 export async function opens(pw, lock) {
   try {
     const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
-    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64u8(lock.salt), iterations: lock.iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64u8(lock.salt), iterations: lock.iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, true, ['decrypt']);
     const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64u8(lock.iv) }, key, b64u8(lock.data));
-    return new TextDecoder().decode(pt) === CHECK;
+    const ok = new TextDecoder().decode(pt) === CHECK;
+    if (ok) await DOOR.keepKey(key, lock.salt);
+    return ok;
   } catch { return false; }
 }
 let LOCK = null;
 export const locked = () => !!LOCK;
+export const theLock = () => LOCK;
+/** the key that lets this device into MINNIÐ: '' when there is no password, null when she must type it once */
+export function memoryKey() {
+  if (!LOCK) return '';
+  try { const kk = JSON.parse(localStorage.getItem('bs.kk') || 'null'); return kk && kk.salt === LOCK.salt ? kk.k : null; } catch { return null; }
+}
 
 /** the form for a new password with a code from Gunnar. onDone(lock) once it is saved. */
 export function codeForm({ onDone, cancel = null, fresh = false } = {}) {

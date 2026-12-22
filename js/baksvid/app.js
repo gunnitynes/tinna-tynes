@@ -4,33 +4,34 @@
    Persónur (who is in it, how much they say, a line on each for the cast list),
    Kort (the whole evening in one strip), Sviðið (costumes, props, cues, ground plans: production.js).
    Beside the script: the rooms (rooms.js) and the dramaturg who only asks (ask.js). */
-import * as F from './fountain.js?v=20261218f';
-import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261218f';
-import { createEditor, LABEL } from './editor.js?v=20261218f';
-import * as realDrive from './drive.js?v=20261218f';
+import * as F from './fountain.js?v=20261222a';
+import { scripts, versions, persist, dump, restore, uid } from './store.js?v=20261222a';
+import { createEditor, LABEL } from './editor.js?v=20261222a';
+import * as realDrive from './drive.js?v=20261222a';
 // on this computer only (localhost?fakedrive): a pretend Drive for testing; never on the site
 const drive = location.hostname === 'localhost' && new URLSearchParams(location.search).has('fakedrive') ? await import('./fakedrive.js') : realDrive;
-import { createSync } from './sync.js?v=20261218f';
-import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num, sortable } from './ui.js?v=20261218f';
-import { items, media } from './store.js?v=20261218f';
-import { createRooms, ROOMS, icon } from './rooms.js?v=20261218f';
-import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261218f';
-import { renderTranslation } from './translation.js?v=20261218f';
-import { openTableRead } from './tableread.js?v=20261218f';
-import { gate, locked, lockAgain, codeForm } from './gate.js?v=20261218f';
-import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261218f';
-import { createBoard } from './board.js?v=20261218f';
-import { programmeDlg, packageDlg } from './pages.js?v=20261218f';
-import { runTour } from './tour.js?v=20261218f';
-import * as LX from './layout.js?v=20261218f';
-import { toFDX, fromFDX } from './fdx.js?v=20261218f';
-import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261218f';
-import { openLearn } from './learn.js?v=20261218f';
-import * as GC from './gcal.js?v=20261218f';
-import { actorLink } from './linkshare.js?v=20261218f';
-import { daySchedule } from './spaces.js?v=20261218f';
-import { makeDemo, DEMO_V } from './demo.js?v=20261218f';
-import * as GD from './gdoc.js?v=20261218f';
+import { createSync } from './sync.js?v=20261222a';
+import { $, $$, h, fill, when, dialog, grow, L, EN, LANG, LOC, setLang, dateLong, help, num, sortable } from './ui.js?v=20261222a';
+import { items, media } from './store.js?v=20261222a';
+import { createRooms, ROOMS, icon } from './rooms.js?v=20261222a';
+import { createAsk, dayQuestion, drawQuestion, hasKey } from './ask.js?v=20261222a';
+import { renderTranslation } from './translation.js?v=20261222a';
+import { openTableRead } from './tableread.js?v=20261222a';
+import { gate, locked, lockAgain, codeForm, memoryKey, opens, theLock } from './gate.js?v=20261222a';
+import { createMemory } from './memory.js?v=20261222a';
+import { createSoundRoom, pickSound, bank } from './sounds.js?v=20261222a';
+import { createBoard } from './board.js?v=20261222a';
+import { programmeDlg, packageDlg } from './pages.js?v=20261222a';
+import { runTour } from './tour.js?v=20261222a';
+import * as LX from './layout.js?v=20261222a';
+import { toFDX, fromFDX } from './fdx.js?v=20261222a';
+import { createStage, renderMap, sidesHTML, sidesKeep, cueSheetHTML, propsHTML, plotHTML, scenesOf, changedLines, REV_COLOURS, presence, namesOf } from './production.js?v=20261222a';
+import { openLearn } from './learn.js?v=20261222a';
+import * as GC from './gcal.js?v=20261222a';
+import { actorLink } from './linkshare.js?v=20261222a';
+import { daySchedule } from './spaces.js?v=20261222a';
+import { makeDemo, DEMO_V } from './demo.js?v=20261222a';
+import * as GD from './gdoc.js?v=20261222a';
 
 const mins = m => m < 1 ? L('< 1 mín', '< 1 min') : m < 60 ? Math.round(m) + L(' mín', ' min') : Math.floor(m / 60) + L(' klst ', ' h ') + Math.round(m % 60) + L(' mín', ' min');
 const pages = p => p < 1 ? L('< 1 bls', '< 1 page') : num(Math.round(p * 10) / 10, p % 1 ? 1 : 0) + L(' bls', ' pp');
@@ -1016,6 +1017,7 @@ function moreMenu(btn) {
         drive.signOut(); localStorage.removeItem('bs.driveOn'); localStorage.removeItem('bs.pending'); pending = false; driveState('off');
       }) : null,
       ] : []),
+    MEM ? item(L('Minnið…', 'The memory…'), memDlg, memLine()) : null,
     item(L('Taka afrit af öllu', 'Back up everything'), async () => download('baksvid-afrit-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(await dump()), 'application/json'), L('ein skrá með öllum verkum og útgáfum', 'one file with every work and version')),
     item(L('Setja inn afrit…', 'Restore a backup…'), () => $('#bsBackup').click()),
     { cat: L('Á skjánum', 'On screen') },
@@ -1091,9 +1093,57 @@ function moreMenu(btn) {
      · going to another window or tab sends it, and closing the page with something not yet in
        Drive asks the browser to stop and check first. */
 let SYNC = null, DSTATE = 'off';
+
+/* ── MINNIÐ: everything she makes is also copied to a private place on GitHub (memory.js, service/) ── */
+let MEM = null, memDirty = false, memTold = false;
+function memLine(st = MEM ? MEM.state() : {}) {
+  if (st.busy) return L('geymi núna…', 'keeping it now…');
+  if (st.err === 'pw') return L('bíður eftir lykilorðinu', 'waits for the password');
+  if (st.err === 'offline') return L('bíður eftir netinu', 'waits for the internet');
+  if (st.err) return L('náði ekki sambandi síðast', 'could not reach it last time');
+  return st.at ? L('allt geymt ', 'all kept ') + when(st.at) : L('fer af stað eftir smástund', 'starts in a moment');
+}
+function memState(st) {
+  if (!st.busy && !st.err) memDirty = false;
+  // a device that has her password-lock but not the key yet: say so once, gently
+  if (st.err === 'pw' && !memTold) { memTold = true; status(L('Minnið bíður: sláðu inn lykilorðið einu sinni (⋯ → Minnið)', 'The memory waits: type the password once (⋯ → Memory)')); }
+  const d = $('#bsMemNow'); if (d) d.textContent = memLine(st);
+}
+async function bringBack(j) {
+  const n = await restore(j);
+  ALL = await scripts.all(); renderList();
+  if (ROOMSX && ROOMSX.reload) ROOMSX.reload();
+  return n;
+}
+function memDlg() {
+  const st = MEM.state();
+  const now = h('p', { class: 'bs-hint', id: 'bsMemNow' }, memLine(st));
+  const out = h('p', { class: 'bs-hint', 'aria-live': 'polite' });
+  const pwBox = st.err === 'pw' || memoryKey() === null ? (() => {
+    const pw = h('input', { type: 'password', class: 'bs-in', autocomplete: 'current-password', placeholder: L('Lykilorðið', 'The password') });
+    return h('form', { class: 'bs-row', onsubmit: async e => {
+      e.preventDefault(); out.textContent = '…';
+      if (await opens(pw.value, theLock())) { out.textContent = L('Komið. Minnið tekur við.', 'Done. The memory takes over.'); pwBox.remove(); MEM.now(); }
+      else out.textContent = L('Ekki rétt lykilorð.', 'Not the right password.');
+    } }, pw, h('button', { class: 'bs-btn is-main', type: 'submit' }, L('Opna minnið', 'Open the memory')));
+  })() : null;
+  const body = h('div', { class: 'bs-memdlg' },
+    h('p', {}, L('Allt sem þú skrifar og safnar hér, verk, útgáfur, hugmyndir, myndir, hljóð og dagbók, er líka geymt jafnóðum á lokuðum stað hjá Gigga á GitHub. Þó tölva eða sími týnist eða eyðist týnist ekkert. Eldri gerðir geymast líka, svo hægt er að finna aftur það sem var skrifað yfir.',
+      'Everything you write and gather here, works, versions, ideas, pictures, sounds and the diary, is also kept as you go in a private place of Giggi’s on GitHub. If a computer or phone is lost or wiped, nothing is lost. Older states are kept too, so what was written over can be found again.')),
+    h('p', {}, L('Bara þú og Giggi komist þangað. Sýnisverkið fer ekki þangað.', 'Only you and Giggi can get there. The demo play is not kept there.')),
+    now, pwBox, out);
+  dialog(L('Minnið', 'The memory'), body, [
+    h('button', { class: 'bs-btn', type: 'button', onclick: async () => {
+      if (!confirm(L('Sækja það sem er í minninu hingað? Ekkert hér er tekið burt eða skrifað yfir með eldra: bara því bætt við sem vantar eða er nýrra.', 'Bring what is in the memory here? Nothing here is removed or covered with something older: only what is missing or newer is added.'))) return;
+      try { out.textContent = '…'; const j = await MEM.fetchAll((i, n) => { out.textContent = `${i} / ${n}`; }); const n = await bringBack(j); out.textContent = n ? L(`${n} sótt.`, `${n} brought back.`) : L('Allt var þegar hér.', 'Everything was already here.'); }
+      catch (e) { out.textContent = e.pw ? L('Sláðu fyrst inn lykilorðið.', 'Type the password first.') : L('Náði ekki í minnið: ', 'Could not reach the memory: ') + e.message; }
+    } }, L('Sækja úr minninu…', 'Bring back from the memory…')),
+    h('button', { class: 'bs-btn is-main', type: 'button', onclick: () => { MEM.now(); now.textContent = memLine({ busy: true }); } }, L('Geyma núna', 'Keep it now'))]);
+}
 const driveOn = () => !!localStorage.getItem('bs.driveOn');
 let pending = localStorage.getItem('bs.pending') === '1', pendSeq = 0, roundSeq = -1;
 function changed(ms) {
+  if (MEM) { memDirty = true; MEM.soon(); }
   if (!SYNC) return;
   pendSeq++;
   if (driveOn() && !pending) { pending = true; localStorage.setItem('bs.pending', '1'); }
@@ -1707,6 +1757,22 @@ async function boot() {
   show(prefs.view || 'script');
   setRoom(prefs.room || 'handrit');
   persist();
+  // MINNIÐ: a first round soon after opening (it also catches anything a closed tab never sent)
+  MEM = createMemory({ key: memoryKey, onState: memState });
+  setTimeout(() => MEM.now(), 6000);
+  document.addEventListener('visibilitychange', () => { if (document.hidden && memDirty) MEM.now(); });
+  addEventListener('online', () => { if (memDirty || MEM.state().err) MEM.now(); });
+  // a device with none of her own works yet (a new phone, a wiped computer): offer what the memory has
+  if (!ALL.some(s => !s.demo) && memoryKey() !== null) setTimeout(async () => {
+    try {
+      const n = await MEM.count();
+      if (n && confirm(L(`Minnið geymir ${n} ${n === 1 ? 'verk' : 'verk'} frá þér. Sækja þau hingað, með hugmyndum, myndum og dagbók?`, `The memory keeps ${n} ${n === 1 ? 'work' : 'works'} of yours. Bring them here, with ideas, pictures and the diary?`))) {
+        status(L('Sæki úr minninu…', 'Bringing back from the memory…'), 'is-busy');
+        await bringBack(await MEM.fetchAll());
+        status(L('Sótt úr minninu', 'Brought back from the memory'), 'is-ok');
+      }
+    } catch { }
+  }, 2500);
   // the site's keeper of copies, so this room opens and works without a connection too
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('../sw.js', { scope: './' }).catch(() => { });
   document.body.classList.add('is-ready');

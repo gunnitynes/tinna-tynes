@@ -10,6 +10,7 @@
   "vars": {
     "REPO": "gunnitynes/tinna-tynes",
     "BRANCH": "main",
+    "MEMORY_REPO": "gunnitynes/tinna-minni",   // MINNIÐ: the private copy of everything she writes
     "ORIGINS": "https://tinnatynes.com https://www.tinnatynes.com https://gunnitynes.github.io http://localhost:8797",
     "EPOCH": "1"   // change this number and deploy to lift every "wait and try again" pause
   }

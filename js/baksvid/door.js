@@ -10,10 +10,15 @@ export const ready = () => !!SERVICE;
 
 const CHECK = 'baksvid:ok', ITER = 600000;
 const u8b64 = u => { let s = ''; u.forEach(c => { s += String.fromCharCode(c); }); return btoa(s); };
+/* The key her password makes is also what lets this device into MINNIÐ (memory.js): it is kept here
+   (bs.kk, with the lock it belongs to), never the password. It cannot open the door without the password. */
+export const keepKey = async (key, salt) => { try { localStorage.setItem('bs.kk', JSON.stringify({ salt, k: u8b64(new Uint8Array(await crypto.subtle.exportKey('raw', key))) })); } catch { } };
+let made = null;
 export async function makeLock(pw) {
   const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
-  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: ITER, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: ITER, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, true, ['encrypt']);
+  made = { key, salt: u8b64(salt) };
   const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(CHECK));
   return { v: 1, kdf: 'PBKDF2-SHA256', iter: ITER, salt: u8b64(salt), iv: u8b64(iv), data: u8b64(new Uint8Array(ct)) };
 }
@@ -25,6 +30,7 @@ export async function sendLock(code, lock, base = SERVICE) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || 'Tókst ekki (' + r.status + ').');
   localStorage.setItem('bs.lockNext', JSON.stringify({ lock, at: Date.now() }));
+  if (made && made.salt === lock.salt) await keepKey(made.key, made.salt);
   return j;
 }
 /** the lock just made here, while the website has not caught up yet (null when there is none, or the site has it) */
