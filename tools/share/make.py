@@ -173,7 +173,7 @@ def reviews_of(d, w):
 def has_page(d, w):
     p = w.get('programme') or {}
     return w.get('page') is not False and bool(str(w.get('text') or '').strip() or (p.get('photos') or []) or any(c and (c.get('role') or c.get('name')) for c in (p.get('credits') or []))
-                                                or w.get('video') or p.get('on') or reviews_of(d, w))
+                                                or w.get('video') or ((w.get('script') or {}).get('on') is True and str((w.get('script') or {}).get('text') or '').strip()) or p.get('on') or reviews_of(d, w))
 
 
 def shown(w):

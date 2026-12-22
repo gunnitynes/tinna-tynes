@@ -39,7 +39,7 @@
 
   const revsOf = (d, w) => (((d.reviews || {}).items) || []).filter(r => r && String(r.quote || '').trim() && r.work && slug(r.work) === slug(w.title));
   const hasPage = (d, w) => w.page !== false && !!(String(w.text || '').trim() || ((w.programme || {}).photos || []).length || ((w.programme || {}).credits || []).some(c => c && (c.role || c.name))
-    || w.video || (w.programme && w.programme.on) || revsOf(d, w).length);
+    || w.video || TTC.script(w) || (w.programme && w.programme.on) || revsOf(d, w).length);
 
   function render(raw) {
     const f0 = (raw.folios || []).find(x => x && x.id === ID);

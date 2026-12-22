@@ -3,6 +3,9 @@
    TTC.pickLang(d)  → 'en' or 'is': ?lang=en|is (remembered), else the last choice, else Icelandic;
                       English only when it is switched on in the admin (meta.english)
    TTC.localize(d)  → in English, every field "x_en" that has words replaces "x" (texts and lists)
+   TTC.holiday(day) → is 'YYYY-MM-DD' a public holiday in Iceland (nobody books a chat on Christmas Eve)
+   TTC.credit(c)    → a name in the credits, as a link when it has one (https://… or an Instagram @name)
+   TTC.script(w)    → the excerpt from the script a work shows, or ''
    TTC.count(src, page) → one visit, counted by her script (no cookies, nothing about the visitor) */
 (function () {
   const Q = new URLSearchParams(location.search);
@@ -64,5 +67,37 @@
   // iPhone Safari ignores "no zoom" in the viewport tag: the pinch is stopped here (not on the printable CV page)
   if (!/\/(kynning|ferilskra)\//.test(location.pathname)) ['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
 
-  window.TTC = { video, pickLang, setLang, localize, count };
+  /* Iceland's public holidays, worked out from the year (Easter and all that follows it); 24 and 31 December
+     are holidays from one o'clock, and count as whole days here */
+  const HOLY = {};
+  function holidays(y) {
+    if (HOLY[y]) return HOLY[y];
+    const day = (m, d) => new Date(Date.UTC(y, m - 1, d)), plus = (d, n) => new Date(d.getTime() + n * 864e5);
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+    const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - (c % 4)) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), n = h + l - 7 * m + 114;
+    const easter = day(Math.floor(n / 31), (n % 31) + 1);
+    const next = (from, wd) => plus(from, (wd - from.getUTCDay() + 7) % 7);
+    return HOLY[y] = new Set([
+      day(1, 1), plus(easter, -3), plus(easter, -2), easter, plus(easter, 1),
+      next(day(4, 19), 4),                                        // sumardagurinn fyrsti: the first Thursday after 18 April
+      day(5, 1), plus(easter, 39), plus(easter, 49), plus(easter, 50), day(6, 17),
+      next(day(8, 1), 1),                                         // frídagur verslunarmanna: the first Monday in August
+      day(12, 24), day(12, 25), day(12, 26), day(12, 31),
+    ].map(d => d.toISOString().slice(0, 10)));
+  }
+  const holiday = key => holidays(+String(key).slice(0, 4)).has(String(key).slice(0, 10));
+
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function credit(c) {
+    const s = String(c.link || '').trim(), at = s.match(/^@([\w.]{1,30})$/);
+    let u = at ? 'https://www.instagram.com/' + at[1] + '/' : '';
+    if (!u) try { const x = new URL(s); if (/^https?:$/.test(x.protocol)) u = x.href; } catch (e) { }
+    return u ? `<a class="who" href="${esc(u)}" target="_blank" rel="noopener">${esc(c.name || '')}</a>` : esc(c.name || '');
+  }
+  const script = w => (w && w.script && w.script.on === true ? String(w.script.text || '').trim() : '');
+
+  // the calm version, once chosen on the front page, holds on the inner pages too
+  try { if (localStorage.getItem('tt.calm') === '1') document.documentElement.classList.add('calm'); } catch (e) { }
+
+  window.TTC = { video, pickLang, setLang, localize, count, holiday, credit, script };
 })();

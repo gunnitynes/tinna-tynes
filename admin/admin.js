@@ -281,7 +281,9 @@
           flag(p + '.hidden', 'Fela í Verk-listanum', { hint: 'Verkið sést þá ekki í listanum, en leikskráin þess virkar áfram (t.d. fyrir sýningu sem er ekki komin upp).' }),
           text(p + '.from', 'Birta frá (valfrjálst)', { type: 'date', hint: 'Verkið birtist í Verk þennan dag, t.d. daginn sem það er tilkynnt. Forskoðunin sýnir það alltaf. Ekki leyndarmál: það er samt í gögnum síðunnar.' }),
           ...workPageFields(p, redraw),
-          ...programmeFields(p, redraw)],
+          ...scriptFields(p, redraw),
+          ...programmeFields(p, redraw),
+          ...corridorFields(p, redraw)],
       })),
     ],
     gallery: () => [
@@ -394,6 +396,7 @@
             'Límdu hana hér fyrir neðan. Bókunarsíðan birtist þá á vefnum, og allar bókanir fara beint í dagatalið þitt.')),
         toggle('booking.own', 'Nota bókunardagatal síðunnar', { hint: 'Fallegra og í stíl við síðuna. Þarf Google-tenginguna (skref 2). Lausir tímar koma úr reglunum hér fyrir neðan, mínus allt sem er þegar í dagatalinu þínu. Bókun fer beint í dagatalið þitt og gesturinn fær boð frá Google.' }),
         daysField(),
+        toggle('booking.holidays', 'Lokað á frídögum', { hint: 'Rauðir dagar á Íslandi, aðfangadagur og gamlársdagur detta út af sjálfu sér. Aðra daga lokar þú með viðburði í dagatalinu þínu.' }),
         h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 14px' } },
           text('booking.from', 'Fyrsti tími', { type: 'time' }), text('booking.to', 'Síðasti tími endar', { type: 'time' }),
           text('booking.minutes', 'Lengd (mín)', { type: 'number' }), text('booking.gap', 'Bil við aðra viðburði (mín)', { type: 'number' }),
@@ -616,7 +619,7 @@
     frame().src = '../verk/?preview&v=' + encodeURIComponent(v);
   }
   // shows in her calendar that have ended, not yet in Verk: one click makes each a line
-  let PAST = null;
+  let PAST = null, drawPast = null;   // drawPast: only this box is drawn again when the shows arrive, so an open card below stays open
   function pastShows() {
     const box = h('div', {});
     const u = (get('google.script') || '').trim();
@@ -642,10 +645,11 @@
         } }, '+ Í Verk'),
         h('button', { class: 'btn btn--small', title: 'Ekki bjóða þessa sýningu aftur', onclick: () => { set('work.dismissed', [...gone, slugOf(s.title)], { instant: true }); draw(); } }, 'Hunsa'))));
     };
+    drawPast = draw;
     if (PAST == null) {
       PAST = 'wait';
       fetch(u + '?a=past', { cache: 'no-store' }).then(r => r.json()).then(j => { PAST = j && j.ok ? j.shows : { error: (j && j.error) || 'no' }; })
-        .catch(() => { PAST = { error: 'net' }; }).then(() => { if (TAB === 'work') renderPanel(); });
+        .catch(() => { PAST = { error: 'net' }; }).then(() => { if (TAB === 'work' && drawPast) drawPast(); });
     }
     draw();
     return box;
@@ -697,6 +701,26 @@
         } }, 'Sækja QR-kóða'), out))];
   }
 
+  // an excerpt from the script on the work's page, set as script pages
+  function scriptFields(p, redraw) {
+    const head = flag(p + '.script.on', 'Úr handritinu — kafli til að lesa', { hint: 'Brot úr handritinu birtist á síðu verksins eins og á handritssíðu, með hnappi til að biðja um handritið í heild.', onchange: redraw });
+    if (get(p + '.script.on') !== true) return [head];
+    const v = progSlugAt(p);
+    return [head, h('div', { class: 'pg-box' },
+      area(p + '.script.note', 'Inngangur (valfrjálst)', { rows: 2, placeholder: 'Annað atriði. Eldhúsið, um nótt.' }),
+      area(p + '.script.text', 'Kaflinn', { rows: 14, placeholder: '.Eldhúsið. Nótt.\n\nLjós kviknar í ísskápnum.\n\n@ANNA\n(hvíslar)\nErtu vakandi?', hint: 'Afritaðu beint úr Baksviðs. Annars: punktur fremst = atriði, @NAFN = persóna, línurnar undir nafninu = það sem persónan segir, (svigar) = hvernig. Athugasemdir og merki birtast ekki.' }),
+      h('p', { class: 'warn' }, 'Settu bara inn það sem má lesa: textinn verður opinber um leið og þú birtir. Það er erfiðara að afrita hann af síðunni, en ekki ómögulegt.'),
+      h('button', { class: 'btn btn--small', onclick: () => previewWork(v) }, 'Forskoða síðuna'))];
+  }
+  // the opening takes the show's words while it is coming up
+  function corridorFields(p, redraw) {
+    const head = flag(p + '.corridor.on', 'Gangurinn fylgir sýningunni', { hint: 'Fyrir sýningu fær gangurinn á forsíðunni heiti verksins, orðin þín og dagsetninguna á veggina, og neðst stendur hve langt er í hana. Eftir síðustu sýningu verður hann aftur eins og hann var.', onchange: redraw });
+    if (get(p + '.corridor.on') !== true) return [head];
+    return [head, h('div', { class: 'pg-box' },
+      text(p + '.corridor.words', 'Orð á veggina', { placeholder: 'myrkur, síminn hringir, systur', hint: 'Fjögur til sex stutt orð úr heimi verksins, með kommu á milli.' }),
+      text(p + '.corridor.weeks', 'Byrjar svona mörgum vikum fyrir sýningu', { type: 'number', placeholder: '4' }),
+      h('p', { class: 'hint', style: { margin: 0 } }, 'Dagsetningarnar koma úr dagatalinu „Sýningar“: heiti viðburðarins þarf að byrja eins og heiti verksins. Forskoðunin sýnir ganginn alltaf svona; á síðunni sjálfri breytist hann bara þegar sýning er fram undan.'))];
+  }
   // a work's own page (verk/?v=slug): her words about it, the photos, the credits; video and reviews come from elsewhere
   function workPageFields(p, redraw) {
     const v = progSlugAt(p);
@@ -717,7 +741,8 @@
       h('div', { class: 'f' }, h('span', {}, 'Myndir', h('small', {}, 'smelltu til að velja, í þeirri röð sem þú vilt')), pool.length ? pics : h('p', { class: 'hint', style: { margin: 0 } }, 'Settu myndir fyrst inn í Myndir; þá getur þú valið þær hér.')),
       h('div', { class: 'f' }, h('span', {}, 'Aðstandendur'), list(p + '.programme.credits', {
         title: c => c.name, sub: c => c.role, blank: () => ({ role: '', name: '' }), addLabel: 'Bæta við línu',
-        fields: q => [text(q + '.role', 'Hlutverk', { placeholder: 'Leikstjórn' }), text(q + '.name', 'Nafn / nöfn', { placeholder: 'Nafn · Nafn' })],
+        fields: q => [text(q + '.role', 'Hlutverk', { placeholder: 'Leikstjórn' }), text(q + '.name', 'Nafn / nöfn', { placeholder: 'Nafn · Nafn' }),
+          text(q + '.link', 'Hlekkur (valfrjálst)', { shared: true, placeholder: 'https://… eða @nafn', hint: 'Nafnið verður hlekkur: vefsíða, eða @nafn á Instagram. Settu eitt nafn í hverja línu ef hvert á að fá sinn hlekk.' })],
       })),
       h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
         h('button', { class: 'btn btn--small', onclick: () => previewWork(v) }, 'Forskoða síðuna'),

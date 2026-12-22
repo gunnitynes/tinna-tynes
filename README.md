@@ -34,3 +34,8 @@ Preview locally: `python3 -m http.server 8797` and open http://localhost:8797/.
 - Calm mode: `?calm=1` / the footer switch (kept in localStorage `tt.calm`), or the device's reduced-motion setting: no corridor, no scroll animation.
 - `?a=past` on the script lists ended shows; the Verk tab in the admin offers them as new works (`work.dismissed` = ones she ignored).
 - Asset links carry `?v=…`: bump it whenever CSS/JS changes.
+- Links into the front page (`/#events`, `/#contact`, `/#verk-slug`) go straight to the place, without the corridor (`arrive()` in `js/site.js`). `/verk/?v=slug` of a work without its own page leads to its panel there.
+- `404.html` — GitHub Pages shows it for every missing address, so its paths start at the root.
+- Script excerpt: `work.items[].script {on, text, note}` → "Úr handritinu" on the work's page, read by Baksviðs' parser (`js/baksvid/fountain.js`). The text is public in `site.json`.
+- The corridor follows a show: `work.items[].corridor {on, words, weeks}`; dates from `data/events.json`. Off unless switched on.
+- Credits: `credits[].link` (https or `@instagram`). Booking: Icelandic public holidays are closed (`TTC.holiday` in `js/common.js`) unless `booking.holidays` is false.

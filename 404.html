@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="is">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Síðan fannst ekki — Tinna Tynes</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0c0a09">
+<!-- GitHub Pages shows this page for every address that isn't there, however deep, so all paths start at the root -->
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/img/icon-180.png">
+<link rel="stylesheet" href="/css/site.css?v=20261222b">
+<link rel="stylesheet" href="/css/programme.css?v=20261222b">
+</head>
+<body class="pg-body type-serif">
+<div class="grain" aria-hidden="true"></div>
+<header class="pg-bar"><a class="pg-bar__home" href="/">Tinna Tynes</a><span class="mono">404</span></header>
+<main class="pg">
+  <section class="pg-cover">
+    <p class="mono pg-kicker"><span id="k">Síðan fannst ekki</span></p>
+    <h1 class="pg-title" id="t">Þetta atriði var <em class="cut">strikað út</em></h1>
+    <p class="pg-sub" id="s">Annaðhvort er það ekki lengur í handritinu, eða það var aldrei skrifað.</p>
+    <p class="pg-more--row" style="justify-content:flex-start;margin:10px 0 0"><a class="pill" href="/" id="a">Á vefinn →</a><a class="pill" href="/#work" id="b">Verk</a><a class="pill" href="/#contact" id="c">Hafðu samband</a></p>
+  </section>
+</main>
+<script src="/js/common.js?v=20261222b"></script>
+<script>
+(function () {
+  // an old or shortened address of a work (/verk/heiti/): the work itself, wherever it lives now
+  var m = location.pathname.match(/^\/verk\/([\w-]+)\/?$/);
+  if (m) { location.replace('/verk/?v=' + encodeURIComponent(m[1])); return; }
+  if (!window.TTC || TTC.pickLang({ meta: { english: true } }) !== 'en') return;
+  var set = function (id, html) { document.getElementById(id).innerHTML = html; };
+  document.documentElement.lang = 'en'; document.title = 'Page not found — Tinna Tynes';
+  set('k', 'Page not found'); set('t', 'This scene was <em class="cut">cut</em>');
+  set('s', 'Either it is no longer in the script, or it was never written.');
+  set('a', 'To the site →'); set('b', 'Work'); set('c', 'Get in touch');
+})();
+</script>
+</body>
+</html>

@@ -90,7 +90,7 @@
       ${photos.length ? `<section class="pg-photos">${photos.map((s, k) => `<figure class="pg-ph pg-ph--${k % 3}"><img src="${esc(s)}" alt="" loading="lazy"></figure>`).join('')}</section>` : ''}
       ${revs.length ? `<section class="pg-revs"><h2 class="pg-h2">${T('Umsagnir', 'Reviews')}</h2>${revs.map(r => `<figure class="pg-rev"><blockquote>${rich(r.quote)}</blockquote><figcaption class="mono">${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">— ${esc(r.source || '')} ↗</a>` : `— ${esc(r.source || '')}`}</figcaption></figure>`).join('')}</section>` : ''}
       ${credits.length ? `<section class="pg-credits"><h2 class="pg-h2">${T('Aðstandendur', 'Credits')}</h2>
-        <ol class="pg-roll">${credits.map(c => `<li><span class="mono">${esc(c.role)}</span><b>${esc(c.name)}</b></li>`).join('')}</ol></section>` : ''}
+        <ol class="pg-roll">${credits.map(c => `<li><span class="mono">${esc(c.role)}</span><b>${TTC.credit(c)}</b></li>`).join('')}</ol></section>` : ''}
       ${w.link ? `<p class="pg-more"><a class="pill" href="${esc(w.link)}" target="_blank" rel="noopener">${T('Nánar um verkið', 'More about the work')} ↗</a></p>` : ''}
       ${scriptUrl(d) && p.guestbook !== false ? `<section class="pg-gb" id="gestabok">
         <h2 class="pg-h2">${T('Orð úr <em>salnum</em>', 'Words from the <em>audience</em>')}</h2>
@@ -112,16 +112,20 @@
     const revsOf = w => (((d.reviews || {}).items) || []).filter(r => r && String(r.quote || '').trim() && r.work && slug(r.work) === slug(w.title));
     const shown = o => PREVIEW || !o || !o.from || !(Date.parse(String(o.from).slice(0, 10) + 'T00:00:00Z') > now());
     const hasPage = w => w.page !== false && !!(String(w.text || '').trim() || ((w.programme || {}).photos || []).length || ((w.programme || {}).credits || []).some(c => c && (c.role || c.name))
-      || w.video || (w.programme && w.programme.on) || revsOf(w).length);
+      || w.video || TTC.script(w) || (w.programme && w.programme.on) || revsOf(w).length);
     const works = ((d.work || {}).items || []).filter(i => i && i.title && shown(i) && hasPage(i));
     const listed = works.filter(i => !i.hidden);
+    // a work without a page of its own still has its panel on the front page: links lead there
+    const all = ((d.work || {}).items || []).filter(i => i && i.title && !i.hidden && shown(i));
+    const urlOf = i => (works.includes(i) ? workUrl(progSlug(i)) : at_('#verk-' + progSlug(i)));
     WORK = works.find(i => progSlug(i) === SLUG) || null;
     const pg = $('#pg');
+    if (!WORK && !PREVIEW && all.some(i => progSlug(i) === SLUG)) { location.replace(at_('#verk-' + SLUG)); return; }
     if (!WORK) {
       document.title = `${T('Verk', 'Work')} — ${name}`;
       pg.innerHTML = `<section class="pg-cover pg-cover--list"><p class="mono pg-kicker">${T('Verk', 'Work')}</p>
-        <h1 class="pg-title">${listed.length ? T('Veldu <em>verk</em>', 'Choose a <em>work</em>') : T('Ekkert <em>verk</em> hér', 'No <em>work</em> here')}</h1>
-        ${listed.length ? `<ul class="pg-index">${listed.map(i => `<li><a href="${workUrl(progSlug(i))}"><span class="mono">${esc(i.year)}</span><b>${rich(i.title)}</b><i>→</i></a></li>`).join('')}</ul>` : ''}
+        <h1 class="pg-title">${all.length ? T('Veldu <em>verk</em>', 'Choose a <em>work</em>') : T('Ekkert <em>verk</em> hér', 'No <em>work</em> here')}</h1>
+        ${all.length ? `<ul class="pg-index">${all.map(i => `<li><a href="${urlOf(i)}"><span class="mono">${esc(i.year)}</span><b>${rich(i.title)}</b><i>→</i></a></li>`).join('')}</ul>` : ''}
         <p class="pg-lead"><a class="pg-link" href="${at_('#work')}">${T('Á vefinn', 'To the site')} →</a></p></section>`;
       return;
     }
@@ -146,16 +150,38 @@
         ${words || vid || photos.length ? `<a class="pg-down mono" href="#texti">${words ? T('Lesa', 'Read') : T('Skoða', 'View')} ↓</a>` : ''}
       </section>
       ${words ? `<section class="pg-text" id="texti">${paras(words)}</section>` : '<span id="texti"></span>'}
+      ${TTC.script(w) ? `<section class="pg-script" id="handrit"><h2 class="pg-h2">${T('Úr <em>handritinu</em>', 'From the <em>script</em>')}</h2>${(w.script.note || '').trim() ? `<p class="pg-script__note">${rich(w.script.note)}</p>` : ''}
+        <div class="pg-sheet" id="pgSheet"></div>
+        <p class="pg-script__ask"><a class="pill" href="${at_('?handrit=' + encodeURIComponent(progSlug(w)) + '#contact')}">${T('Biðja um handritið í heild', 'Ask for the whole script')} →</a></p></section>` : ''}
       ${vid ? `<section class="pg-video">${vid.file ? `<video src="${esc(vid.file)}" controls playsinline preload="metadata"></video>` : `<iframe src="${esc(vid.src)}" loading="lazy" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen title="${esc(plain(w.title))}"></iframe>`}</section>` : ''}
       ${photos.length ? `<section class="pg-photos">${photos.map((s, n) => `<figure class="pg-ph pg-ph--${n % 3}"><img src="${esc(s)}" alt="" loading="lazy"></figure>`).join('')}</section>` : ''}
       ${revs.length ? `<section class="pg-revs"><h2 class="pg-h2">${T('Umsagnir', 'Reviews')}</h2>${revs.map(r => `<figure class="pg-rev"><blockquote>${rich(r.quote)}</blockquote><figcaption class="mono">${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">— ${esc(r.source || '')} ↗</a>` : `— ${esc(r.source || '')}`}</figcaption></figure>`).join('')}</section>` : ''}
       ${credits.length ? `<section class="pg-credits"><h2 class="pg-h2">${T('Aðstandendur', 'Credits')}</h2>
-        <ol class="pg-roll">${credits.map(c => `<li><span class="mono">${esc(c.role)}</span><b>${esc(c.name)}</b></li>`).join('')}</ol></section>` : ''}
+        <ol class="pg-roll">${credits.map(c => `<li><span class="mono">${esc(c.role)}</span><b>${TTC.credit(c)}</b></li>`).join('')}</ol></section>` : ''}
       ${p.on || w.link ? `<p class="pg-more pg-more--row">${p.on ? `<a class="pill" href="${at_('leikskra/?v=' + encodeURIComponent(progSlug(w)))}">${T('Leikskrá og gestabók', 'Programme and guestbook')} →</a>` : ''}${w.link ? `<a class="pill" href="${esc(w.link)}" target="_blank" rel="noopener">${T('Nánar um verkið', 'More about the work')} ↗</a>` : ''}</p>` : ''}
       <p class="pg-share"><button class="pg-link mono" type="button" id="pgShare">${T('Deila verkinu', 'Share this work')} ↗</button></p>
       ${listed.length > 1 ? `<nav class="pg-pager">${pager(prev, 'prev')}${pager(next, 'next')}</nav>` : ''}`;
-    reveal(); nextShow(); share(w);
+    reveal(); nextShow(); share(w); scriptPages(w);
     if (location.hash) { const t = document.getElementById(location.hash.slice(1)); if (t) setTimeout(() => t.scrollIntoView(), 60); }
+  }
+
+  /* an excerpt from the script, set as script pages. It is written as in Baksviðs (@NAME, .scene, (direction)…)
+     and read by the same parser, fetched only when a work has an excerpt. Notes and cues never show. A long
+     excerpt opens on its first page. Text can't be marked, copied or printed by accident, but the words are
+     public like everything else on the site: the admin says so */
+  function scriptPages(w) {
+    const box = $('#pgSheet'), src = TTC.script(w); if (!box) return;
+    import(at_('js/baksvid/fountain.js?v=20261222b')).then(F => {
+      if (!box.isConnected) return;
+      box.innerHTML = `<div class="pg-sheet__in">${F.toHTML(src)}</div><p class="pg-sheet__foot mono">${esc(plain(w.title))} · © ${esc($('#home').textContent)}</p>`;
+      ['copy', 'cut', 'dragstart'].forEach(t => box.addEventListener(t, e => e.preventDefault()));
+      const inn = $('.pg-sheet__in', box), page = Math.max(520, innerHeight * .85);
+      if (inn.scrollHeight < page * 1.25) return;
+      box.classList.add('is-cut'); inn.style.maxHeight = page + 'px';
+      const more = document.createElement('button'); more.type = 'button'; more.className = 'pg-sheet__more mono'; more.textContent = T('Lesa áfram ↓', 'Read on ↓');
+      more.onclick = () => { box.classList.remove('is-cut'); inn.style.maxHeight = ''; more.remove(); };
+      inn.after(more);
+    }).catch(() => { const s = $('#handrit'); if (s) s.remove(); });
   }
 
   /* sharing: a work with its own address (verk/slug/, made with its own picture) is shown and shared by that address */
@@ -222,7 +248,7 @@
       const say = (t, c = '') => { msg.textContent = t; msg.className = 'pg-gb__msg mono ' + c; };
       if (!v.words.trim()) return say(T('Skrifaðu eitthvað fyrst.', 'Write something first.'), 'is-err');
       if (PREVIEW) return say(T('Forskoðun: ekkert sent.', 'Preview: nothing sent.'), 'is-err');
-      btn.disabled = true; say('Sendi…');
+      btn.disabled = true; say(T('Sendi…', 'Sending…'));
       try {
         const r = await fetch(src, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ a: 'guest', w: SLUG, words: v.words, name: v.name, website: v.website, t: Date.now() - born }) });
         const j = await r.json();

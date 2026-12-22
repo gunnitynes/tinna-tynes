@@ -82,7 +82,7 @@
   const workUrl = s => `verk/?v=${encodeURIComponent(s)}`;
   // a work gets its own page when there is something to put on it
   const hasPage = (i, d) => i.page !== false && !!(String(i.text || '').trim() || ((i.programme || {}).photos || []).length || ((i.programme || {}).credits || []).some(c => c && (c.role || c.name))
-    || i.video || (i.programme && i.programme.on) || (((d || {}).reviews || {}).items || []).some(r => r && r.work && slug(r.work) === slug(i.title) && String(r.quote || '').trim()));
+    || i.video || (window.TTC && TTC.script(i)) || (i.programme && i.programme.on) || (((d || {}).reviews || {}).items || []).some(r => r && r.work && slug(r.work) === slug(i.title) && String(r.quote || '').trim()));
   const progOf = (d, e) => {
     const ps = (((d || {}).work || {}).items || []).filter(i => i && i.title && i.programme && i.programme.on).map(progSlug);
     if (e.prog && ps.includes(e.prog)) return e.prog;
@@ -158,6 +158,34 @@
     if (on) { const l = $('.sec--landing'); if (l) l.classList.add('is-landed'); }
   }
 
+  /* ── the corridor follows the show ────────────────────
+     A work can take over the opening while it is coming up (Verk → the work → „Gangurinn“ in the admin):
+     its title, its own words and the date line the walls, and the foot of the opening says how soon.
+     The dates come from her calendar; after the last show the corridor is hers again. Off unless switched on. */
+  let SHOWS = null;
+  const takers = d => ((d.work || {}).items || []).filter(i => i && i.title && i.corridor && i.corridor.on === true && shown(i));
+  const readShows = d => (!takers(d).length ? d : Promise.race([window.TT_EVENTS || Promise.resolve(null), new Promise(r => setTimeout(r, 1200, null))]).then(s => { SHOWS = s && Array.isArray(s.events) ? s.events : null; return d; }, () => d));
+  function corridorShow(d) {
+    const t = now(), hits = [];
+    for (const w of takers(d)) {
+      const s = progSlug(w), far = Math.max(1, +w.corridor.weeks || 4) * 7 * 864e5;
+      for (const e of SHOWS || []) { const n = slug(e.title); if ((e.prog === s || n === s || n.startsWith(s + '-')) && at(e.end) > t && at(e.start) - t < far) hits.push({ w, e }); }
+    }
+    const hit = hits.sort((a, b) => at(a.e.start) - at(b.e.start))[0] || (PREVIEW && takers(d)[0] ? { w: takers(d)[0], e: null } : null);
+    if (!hit) return null;
+    const plain = s => String(s || '').replace(/\*/g, '').trim(), title = plain(hit.w.title);
+    let date = '', soon = '';
+    if (hit.e) {
+      const s = new Date(at(hit.e.start)), n = Math.floor(at(hit.e.start) / 864e5) - Math.floor(t / 864e5);
+      date = `${s.getUTCDate()}${T('.', '')} ${MONTHS_LONG[s.getUTCMonth()]}`;
+      soon = at(hit.e.start) <= t ? T('Í gangi', 'On now') : n <= 0 ? T('Í dag', 'Today') : n === 1 ? T('Á morgun', 'Tomorrow') : T(`Eftir ${n} ${n % 10 === 1 && n % 100 !== 11 ? 'dag' : 'daga'}`, `In ${n} days`);
+    }
+    // the walls are painted once into a picture: a handful of words, never a whole paragraph
+    const tags = []; let room = 110;
+    for (const x of [title, ...String(hit.w.corridor.words || '').split(/[,\n]/).map(plain), date]) if (x && !tags.includes(x) && (room -= x.length) >= 0) tags.push(x);
+    return { title, soon: soon || T('Á döfinni', 'Coming up'), tags };
+  }
+
   /* ── render ─────────────────────────────────────────── */
   let FORCE_LANG = null;   // the admin's preview says which language it is editing
   function render(d) {
@@ -188,10 +216,11 @@
     const fullName = `${h.first || ''} ${h.last || ''}`.trim();
     $('#mark').textContent = fullName;
     $('#heroName').textContent = fullName;
-    $('#role').textContent = h.role || '';
-    $('#place').textContent = h.place || '';
-    $('.hero__meta .sep').style.display = h.role && h.place ? '' : 'none';
-    const tags = (h.marquee && h.marquee.length ? h.marquee : [h.role, ...T(['Skrif', 'Leikstjórn', 'Búningar', 'Sviðslistir'], ['Writing', 'Directing', 'Costume', 'Theatre'])]).filter(Boolean);
+    const show = corridorShow(d);
+    if (show) $('#role').innerHTML = `<a href="#events" data-link>${esc(show.title)}</a>`; else $('#role').textContent = h.role || '';
+    $('#place').textContent = show ? show.soon : h.place || '';
+    $('.hero__meta .sep').style.display = show || (h.role && h.place) ? '' : 'none';
+    const tags = show ? show.tags : (h.marquee && h.marquee.length ? h.marquee : [h.role, ...T(['Skrif', 'Leikstjórn', 'Búningar', 'Sviðslistir'], ['Writing', 'Directing', 'Costume', 'Theatre'])]).filter(Boolean);
     const run = tags.map(t => `<span>${esc(t)}</span>`).join('');
 
     // the opening journey is built from the same words
@@ -330,11 +359,12 @@
           <dl class="work__facts">${facts.map(([k, v]) => `<div><dt class="mono">${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
           ${text ? `<div class="work__text">${paras(text).replace(/\*([^*]+)\*/g, '<em>$1</em>')}</div>` : ''}
           ${photos.length ? `<div class="work__pics">${photos.map(src => `<img src="${esc(src)}" alt="" loading="lazy" decoding="async">`).join('')}</div>` : ''}
-          ${credits.length ? `<dl class="work__credits">${credits.map(c => `<div><dt class="mono">${esc(c.role || '')}</dt><dd>${esc(c.name || '')}</dd></div>`).join('')}</dl>` : ''}
+          ${credits.length ? `<dl class="work__credits">${credits.map(c => `<div><dt class="mono">${esc(c.role || '')}</dt><dd>${TTC.credit(c)}</dd></div>`).join('')}</dl>` : ''}
           ${said.map(r => `<blockquote class="work__said"><p>${esc(r.quote)}</p>${r.source || r.by ? `<cite class="mono">${esc(r.source || r.by)}</cite>` : ''}</blockquote>`).join('')}
           <div class="work__links">
             ${vid ? `<a class="pill" href="${esc(i.video)}" data-video><span class="work__play" aria-hidden="true">▶</span> ${T('Horfa', 'Watch')}</a>` : ''}
             ${prog ? `<a class="pill" href="${esc(progUrl(progSlug(i)))}"><span>${T('Leikskrá', 'Programme')}</span></a>` : ''}
+            ${prog && page && TTC.script(i) ? `<a class="pill" href="${esc(workUrl(progSlug(i)))}#handrit"><span>${T('Úr handritinu', 'From the script')}</span></a>` : ''}
             ${page && !prog ? `<a class="pill" href="${esc(workUrl(progSlug(i)))}"><span>${T('Öll síðan um verkið', 'The whole page')}</span></a>` : ''}
           </div>
           ${ext ? `<a class="work__out" href="${esc(ext)}" target="_blank" rel="noopener"><span class="mono">${esc(goWord(ext))} · ${esc(host(ext))}</span><span class="work__outarr" aria-hidden="true">↗</span></a>` : ''}
@@ -535,7 +565,8 @@
       }).join('');
       list._evs = evs;
       reserve(list, src); showTools(list);
-      if (hasGsap) { gsap.from($$('.ev__row', list), { rotateX: -80, opacity: 0, transformPerspective: 900, transformOrigin: '50% 0%', duration: 1.1, ease: 'expo.out', stagger: .08 }); ScrollTrigger.refresh(); }
+      if (hasGsap && !REDUCED) gsap.from($$('.ev__row', list), { rotateX: -80, opacity: 0, transformPerspective: 900, transformOrigin: '50% 0%', duration: 1.1, ease: 'expo.out', stagger: .08 });
+      if (hasGsap) ScrollTrigger.refresh();
     });
   }
 
@@ -785,6 +816,7 @@
       const by = {};
       if (Array.isArray(S.days)) S.days.forEach(([k, ms]) => { by[k] = ms.map(m => new Date(Date.parse(k + 'T00:00:00Z') + m * 6e4)); });
       else (S.slots || []).forEach(x => { const d = new Date(x); (by[dayKey(d)] = by[dayKey(d)] || []).push(d); });
+      if ((DATA.booking || {}).holidays !== false && window.TTC) Object.keys(by).forEach(k => { if (TTC.holiday(k)) delete by[k]; });
       const keys = Object.keys(by).sort();
       if (!S.on || !keys.length) {
         box.innerHTML = `<div class="bk__empty"><p>${T('Engir lausir tímar næstu vikurnar.', 'No open times in the coming weeks.')}</p><a class="hero__go" href="#contact" data-link><span>${T('Sendu mér frekar línu', 'Send me a line instead')}</span><i>→</i></a></div>`;
@@ -943,6 +975,9 @@
     const f = $('#cform'); if (!f) return;
     const born = Date.now(), msg = $('.cform__msg', f), btn = $('button', f);
     const c = DATA.contact || {};
+    // from a work's excerpt (?handrit=slug): the subject is already written
+    const ask = new URLSearchParams(location.search).get('handrit'), play = ask && ((DATA.work || {}).items || []).find(i => i && i.title && progSlug(i) === ask);
+    if (play && !f.elements.subject.value) f.elements.subject.value = `${T('Handrit', 'Script')}: ${String(play.title).replace(/\*/g, '')}`;
     f.addEventListener('submit', async e => {
       e.preventDefault();
       const v = Object.fromEntries(new FormData(f));
@@ -1184,7 +1219,7 @@
       });
     }
     const m = location.hash && /^#verk-/.test(location.hash) && document.getElementById(decodeURIComponent(location.hash.slice(1)));
-    if (m && m.classList.contains('work__row')) { setOpen(m, true); setTimeout(() => m.scrollIntoView({ block: 'start', behavior: 'smooth' }), 400); }
+    if (m && m.classList.contains('work__row')) { setOpen(m, true); if (!ARRIVED) setTimeout(() => m.scrollIntoView({ block: 'start', behavior: 'smooth' }), 400); }
   }
 
   // phones have no hover: a still line across the middle of the screen lights the work it passes through
@@ -1397,8 +1432,32 @@
     if (held) held.arrive();
     if (hasGsap && still) gsap.fromTo(jr, { opacity: 0 }, { opacity: 1, duration: .18, ease: 'none', onComplete: over }); else over();
   }
+  /* a link to a place on the page (/#events, /#contact, /#verk-…, from a programme or a shared show) goes there
+     at once, without the corridor: the page above is still filling up, so it aims again until it settles,
+     or until the visitor moves */
+  let ARRIVED = false;
+  const wanted = d => { const id = decodeURIComponent(location.hash.slice(1)); return !PREVIEW && id && ((d.sections || []).some(s => s.id === id && s.show !== false) || /^verk-/.test(id)) ? id : ''; };
+  function arrive(id) {
+    const el = document.getElementById(id); if (!el) return;
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    let on = true;
+    const aim = () => {
+      if (!on || !el.isConnected) return;
+      const box = el.parentElement.classList.contains('pin-spacer') ? el.parentElement : el, row = el.classList.contains('work__row');
+      let y = row ? -72 : -16; for (let o = box; o; o = o.offsetParent) y += o.offsetTop;   // where it lies, not where it is while it slides in
+      y = Math.max(0, Math.min(Math.round(y), document.documentElement.scrollHeight - innerHeight));
+      if (Math.abs(y - scrollY) < 2) return;
+      if (lenis) { lenis.resize(); lenis.scrollTo(y, { immediate: true, force: true }); } else scrollTo(0, y);
+    };
+    const ro = window.ResizeObserver && new ResizeObserver(aim); if (ro) ro.observe(document.body);
+    const stop = () => { on = false; if (ro) ro.disconnect(); evs.forEach(e => removeEventListener(e, stop, true)); };
+    const evs = ['wheel', 'touchstart', 'keydown', 'pointerdown']; evs.forEach(e => addEventListener(e, stop, { capture: true, passive: true }));
+    aim(); [120, 500, 1200].forEach(t => setTimeout(aim, t)); setTimeout(stop, 5000);
+  }
   // the first drawing: waits a blink for the corridor (her name is on the screen already), never longer
   function first(d) {
+    const id = wanted(d);
+    if (id) { ARRIVED = JOURNEY_ASKED = JFAIL = true; WAIT = false; boot(d); arrive(id); return; }
     if (!CORRIDOR || PREVIEW) return boot(d);
     return Promise.race([Promise.all([CORRIDOR, letters]).then(() => true, () => false), new Promise(r => setTimeout(r, 350, false))])
       // the name is painted before the heavy work begins
@@ -1470,7 +1529,7 @@
     });
     parent.postMessage({ type: 'tt:ready' }, location.origin);
   } else {
-    (window.TT_DATA || fetch('data/site.json', { cache: 'no-store' }).then(r => r.json())).then(d => { loaded('data', 15); return d; }).then(drivePhotos).then(first).catch(err => {
+    (window.TT_DATA || fetch('data/site.json', { cache: 'no-store' }).then(r => r.json())).then(d => { loaded('data', 15); return d; }).then(drivePhotos).then(readShows).then(first).catch(err => {
       document.body.classList.remove('is-loading');
       console.error(err);
     });
