@@ -3,10 +3,10 @@
    squeezed (deflate) into the part after the #. That part never goes to any server — not to the site,
    not to Google — so nothing is stored anywhere but in the link and with the actor.
    Whoever has the link can read those scenes; a new version of the play means a new link. */
-import * as F from './fountain.js?v=20261222c';
-import { scenesOf, sidesKeep, presence, namesOf } from './production.js?v=20261222c';
-import { daySchedule } from './spaces.js?v=20261222c';
-import { readingOf } from './tableread.js?v=20261222c';
+import * as F from './fountain.js?v=20261224f';
+import { scenesOf, sidesKeep, presence, namesOf } from './production.js?v=20261224f';
+import { daySchedule } from './spaces.js?v=20261224f';
+import { readingOf } from './tableread.js?v=20261224f';
 
 const b64u = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 async function squeeze(obj) {
@@ -30,7 +30,7 @@ export function callsFor(sc, types, who, scenes) {
     .map(day => {
       const sch = daySchedule(d, day), mine = sch.rows.filter(r => r.need.includes(person));
       if (!mine.length) return null;
-      const r = { d: day.date, f: day.from || '10:00', t: day.to || '14:00', c: hhmm(sch.calls[person]), s: mine.map(x => x.i + 1) };
+      const r = { d: day.date, f: day.from || '10:00', t: day.to || '14:00', c: hhmm(sch.calls[person]), s: mine.map(x => x.s.no) };
       if (day.place) r.p = day.place;
       return r;
     }).filter(Boolean).slice(0, 12);
@@ -41,8 +41,8 @@ export function actorSides(sc, types, who, { actor = '', lang = 'is' } = {}) {
   const lines = sc.text.split('\n'), scenes = scenesOf(lines, types);
   const keep = sidesKeep(sc, types, who);
   const turns = readingOf(sc.text, types, { directions: true }).filter(t => !t.head);
-  const s = scenes.map((p, i) => ({ p, i })).filter(({ p }) => keep.some(([a]) => a === p.line)).map(({ p, i }) => ({
-    n: i + 1, h: p.title || '',
+  const s = scenes.filter(p => keep.some(([a]) => a === p.line)).map(p => ({
+    n: p.no, h: p.title || '',
     x: turns.filter(t => t.line >= p.line && t.line < p.end).map(t => {
       const text = t.who ? t.text : (t.text.length > 260 ? t.text.slice(0, 257).replace(/\s+\S*$/, '') + ' …' : t.text);
       return t.style ? [t.who || '', text, t.style] : [t.who || '', text];

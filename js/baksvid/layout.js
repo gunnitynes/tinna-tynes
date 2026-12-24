@@ -6,7 +6,7 @@
      scene numbers in both margins, revision stars in the right one, a revision line in the header
      locked pages: after locking, the page numbers stay; what grows becomes 12A, 12B, what goes away makes "12–13"
    One layout, two ways out: HTML for the browser's print, and a PDF file written here, byte by byte. Pure: no page, no storage. */
-import { classify, nameOf, tagOf, TAG_RE, sceneNumbers, SCENE_NO_RE } from './fountain.js?v=20261222c';
+import { classify, nameOf, tagOf, TAG_RE, sceneNumbers, SCENE_NO_RE } from './fountain.js?v=20261224f';
 
 export const PAPER = {
   a4: { w: 210, h: 297, ml: 31, mr: 24, mt: 25, mb: 22, cols: 61 },
@@ -210,7 +210,10 @@ export function layout(text, opt = {}) {
   for (let i = 0; i < blocks.length; i++) {
     let b = blocks[i];
     if (b.kind === 'break') { if (!empty()) open(null); continue; }
-    if (b.locked && !(empty() && pages.length === 1 && page.label === String(b.locked[0]))) open(b.locked);
+    if (b.locked && !(empty() && pages.length === 1 && page.label === String(b.locked[0]))) {
+      if (empty() && pages.length > 1) { pages.pop(); if (sub) sub--; }   // a page break just before a locked page: that page is the new one, no blank 27A between
+      open(b.locked);
+    }
     else if (b.newPage && !empty()) open(null);
     if (b.kind === 'speech' || b.kind === 'dual') { const tag = r => ({ ...r, name: b.kind === 'speech' ? b.name : null }); if (b.rows) b = { ...b, rows: b.rows.map(tag) }; }
     for (;;) {
@@ -298,7 +301,7 @@ export function frontPages(meta, castList, P, T) {
     const head = runsOf(T.cast, { upper: true }).map(r => ({ ...r, u: true }));
     lines.push({ ...ROW(Math.floor((W - lenOf(head)) / 2), head), y }); y += 3;
     castList.forEach(c => {
-      const desc = c.desc ? wrap(runsOf(c.desc, { italic: true }), W - 22) : [[]];
+      const desc = c.desc ? c.desc.trim().split(/\n+/).flatMap(p => wrap(runsOf(p, { italic: true }), W - 22)) : [[]];   // each paragraph of a long description on its own line
       if (y + desc.length > cap) { out.push({ label: null, front: true, lines: lines.splice(0) }); y = 0; }
       lines.push({ ...ROW(0, runsOf(c.name, { upper: true })), y });
       desc.forEach((r, k) => lines.push({ ...ROW(22, r), y: y + k }));

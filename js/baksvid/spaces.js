@@ -8,10 +8,10 @@
    Æfingar   rehearsals: who plays whom, the days and who is free, and which scenes can be rehearsed on each day
              (everyone in them is free). A call sheet per day, with the time each person is needed.
              Kept on the script: sc.reh = { cast:{NAME:'actor'}, factor, days:[{id,date,from,to,place,note,free:{person:'n'|'m'},scenes:[key]}] } */
-import * as F from './fountain.js?v=20261222c';
-import { h, fill, L, EN, dateLong, help } from './ui.js?v=20261222c';
-import { uid } from './store.js?v=20261222c';
-import { renderNotes } from './notes.js?v=20261222c';
+import * as F from './fountain.js?v=20261224f';
+import { h, fill, L, EN, dateLong, help } from './ui.js?v=20261224f';
+import { uid } from './store.js?v=20261224f';
+import { renderNotes } from './notes.js?v=20261224f';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const COLORS = ['#ff5a36', '#5aa9ff', '#f2c46b', '#9be3a8', '#c98bff', '#ff8fc4', '#61d6d0', '#e8e2d6'];
@@ -305,7 +305,7 @@ export function renderRehearsals(box, ctx, d, state) {
         ...people.map(p => { const v = (day.free || {})[p]; return h('button', { class: 'bs-chip bs-reh__p' + (v === 'n' ? ' is-out' : v === 'm' ? ' is-maybe' : ' is-on'), type: 'button', title: L('Smelltu: laus → ekki laus → óvíst', 'Click: free → not free → unsure'), onclick: () => cycle(p) }, (v === 'n' ? '✕ ' : v === 'm' ? '? ' : '✓ ') + p); })),
       h('ol', { class: 'bs-reh__scenes' }, ...plan.map(p => h('li', { class: p.out.length ? 'is-out' : '' },
         h('label', {}, h('input', { type: 'checkbox', checked: (day.scenes || []).includes(p.s.key) || null, onchange: e => { day.scenes = (day.scenes || []).filter(k => k !== p.s.key); if (e.target.checked) day.scenes.push(p.s.key); day.scenes.sort((a, b) => d.scenes.findIndex(s => s.key === a) - d.scenes.findIndex(s => s.key === b)); save(); redraw(); } }),
-          h('span', {}, (p.i + 1) + ' · ' + (p.s.title || ''))),
+          h('span', {}, p.s.no + ' · ' + (p.s.title || ''))),
         h('small', { class: 'bs-dimtxt' }, p.need.join(', ') || '—'), status(p), h('span', { class: 'mono bs-dimtxt' }, p.mins + L(' mín', ' min'))))),
       h('footer', { class: 'bs-row' },
         h('button', { class: 'bs-link', type: 'button', onclick: () => { day.scenes = plan.filter(p => !p.out.length && !p.maybe.length).map(p => p.s.key); save(); redraw(); } }, L('Velja allt sem hægt er', 'Choose everything possible')),
@@ -350,7 +350,7 @@ function stopwatch(ctx, d, done) {
     const k = scenes[cur].key, t = secs[k] || 0;
     big.textContent = mmss(t);
     sub.textContent = L(`alls ${mmss(total())} · áætlað ${mmss(est[cur])}`, `total ${mmss(total())} · estimated ${mmss(est[cur])}`);
-    name.textContent = (cur + 1) + '. ' + (scenes[cur].title || '');
+    name.textContent = scenes[cur].no + '. ' + (scenes[cur].title || '');
     go.textContent = running ? L('❚❚ Hlé', '❚❚ Pause') : total() ? L('▶ Áfram', '▶ Resume') : L('▶ Byrja', '▶ Start');
     next.disabled = cur >= scenes.length - 1;
     [...list.children].forEach((li, i) => { li.classList.toggle('is-cur', i === cur); li.lastChild.textContent = secs[scenes[i].key] ? mmss(secs[scenes[i].key]) : '·'; });
@@ -358,7 +358,7 @@ function stopwatch(ctx, d, done) {
   const toggle = () => { if (running) { bank(); running = false; clearInterval(timer); } else { running = true; since = now(); timer = setInterval(paint, 250); } paint(); };
   const step = () => { if (cur >= scenes.length - 1) return; bank(); cur++; paint(); };
   const pick = i => { bank(); cur = i; delete secs[scenes[i].key]; since = now(); paint(); };
-  scenes.forEach((s, i) => list.append(h('li', { onclick: () => pick(i), title: L('Byrja þetta atriði upp á nýtt', 'Start this scene over') }, h('span', {}, (i + 1) + '. ' + (s.title || '')), h('small', { class: 'mono bs-dimtxt' }, '~' + mmss(est[i])), h('b', { class: 'mono' }, '·'))));
+  scenes.forEach((s, i) => list.append(h('li', { onclick: () => pick(i), title: L('Byrja þetta atriði upp á nýtt', 'Start this scene over') }, h('span', {}, s.no + '. ' + (s.title || '')), h('small', { class: 'mono bs-dimtxt' }, '~' + mmss(est[i])), h('b', { class: 'mono' }, '·'))));
   const close = keep => {
     bank(); running = false; clearInterval(timer); removeEventListener('keydown', key, true);
     if (keep && Object.keys(secs).length) {
@@ -393,6 +393,6 @@ export function callHTML(d, day) {
   return `${docHead(d.sc, L('Æfing — ', 'Rehearsal — ') + when)}
 <h2 class="pp-sub">${L('Mæting', 'Calls')}</h2><table class="pp-sheet"><tbody>${calls.map(([p, t]) => `<tr><td class="mono">${clock(t)}</td><td><b>${esc(p)}</b>${role(p) && role(p) !== p ? ` <small>(${esc(role(p))})</small>` : ''}</td></tr>`).join('')}</tbody></table>
 ${notNeeded.length ? `<p><small>${L('Ekki boðuð:', 'Not called:')} ${esc(notNeeded.join(', '))}</small></p>` : ''}
-<h2 class="pp-sub">${L('Atriðin', 'The scenes')}</h2><table class="pp-sheet"><thead><tr><th>${L('Tími', 'Time')}</th><th>${L('Atriði', 'Scene')}</th><th>${L('Hver', 'Who')}</th></tr></thead><tbody>${sch.rows.map(r => `<tr><td class="mono">${range(r.from, r.to)}</td><td><b>${r.i + 1} · ${esc(r.s.title || '')}</b></td><td>${esc(r.need.join(', '))}${r.out.length ? ` <b class="pp-nc">(${L('vantar', 'missing')} ${esc(r.out.join(', '))})</b>` : ''}</td></tr>`).join('')}</tbody></table>
+<h2 class="pp-sub">${L('Atriðin', 'The scenes')}</h2><table class="pp-sheet"><thead><tr><th>${L('Tími', 'Time')}</th><th>${L('Atriði', 'Scene')}</th><th>${L('Hver', 'Who')}</th></tr></thead><tbody>${sch.rows.map(r => `<tr><td class="mono">${range(r.from, r.to)}</td><td><b>${r.s.no} · ${esc(r.s.title || '')}</b></td><td>${esc(r.need.join(', '))}${r.out.length ? ` <b class="pp-nc">(${L('vantar', 'missing')} ${esc(r.out.join(', '))})</b>` : ''}</td></tr>`).join('')}</tbody></table>
 ${day.note ? `<p>${esc(day.note)}</p>` : ''}`;
 }

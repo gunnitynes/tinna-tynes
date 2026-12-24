@@ -1076,7 +1076,7 @@ body.is-darkpaper .sl-snd.is-end { color: #fecaca; border-color: #f87171; backgr
   .pp-prog__credits li { font-size: 8.5pt; color: #333; }
   .pp-prog__scenes ol { columns: 2; font-size: 9.5pt; }
   .pp-pack__log { font: italic 14pt/1.4 "Instrument Serif", Georgia, serif; }
-  .pp-pack__chars dt { text-transform: uppercase; font-size: 9.5pt; }
+  .pp-pack__chars dt { text-transform: uppercase; font-size: 9.5pt; } .pp-pack__chars dd, .pp-report small { white-space: pre-line; }
   .pp-pack__sample { break-before: page; }
 }
 

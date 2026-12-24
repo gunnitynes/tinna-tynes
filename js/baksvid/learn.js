@@ -2,10 +2,10 @@
    table read's voices) up to each of theirs. A hint gives the first letters, then a word at a time;
    "Sýna" shows the line, and they mark whether they had it. What they had is kept (sc.learn), so the
    next time can be only the lines not yet known. Nothing leaves the computer. */
-import * as F from './fountain.js?v=20261222c';
-import { h, fill, L, LOC, help } from './ui.js?v=20261222c';
-import { scenesOf, sidesKeep } from './production.js?v=20261222c';
-import { readingOf } from './tableread.js?v=20261222c';
+import * as F from './fountain.js?v=20261224f';
+import { h, fill, L, LOC, help } from './ui.js?v=20261224f';
+import { scenesOf, sidesKeep } from './production.js?v=20261224f';
+import { readingOf } from './tableread.js?v=20261224f';
 
 const firstLetters = s => s.replace(/([\p{L}\p{N}])[\p{L}\p{N}'’-]*/gu, '$1');
 
@@ -35,7 +35,7 @@ export function openLearn(ctx) {
     const keep = sidesKeep(sc, types, S.who), inKeep = l => keep.some(([a, z]) => l >= a && l < z);
     const theirs = scenes.filter(s => inKeep(s.line));
     fill(sceneSel, h('option', { value: '' }, L(`Öll atriðin þeirra (${theirs.length})`, `All their scenes (${theirs.length})`)),
-      ...theirs.map(s => h('option', { value: s.key, selected: s.key === S.scene || null }, (scenes.indexOf(s) + 1) + '. ' + (s.title || ''))));
+      ...theirs.map(s => h('option', { value: s.key, selected: s.key === S.scene || null }, s.no + '. ' + (s.title || ''))));
     if (S.scene && !theirs.some(s => s.key === S.scene)) S.scene = '';
     const sel = S.scene ? theirs.filter(s => s.key === S.scene) : theirs;
     S.turns = all.filter(t => sel.some(s => t.line >= s.line && t.line < s.end));

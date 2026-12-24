@@ -8,24 +8,24 @@
    And the pages for others: an actor's sides, the cue sheet, the props list.
    Everything is read from the script itself; only what she adds (a costume, a note, a drawing) is kept,
    on the script (sc.plot, sc.props, sc.plans). */
-import * as F from './fountain.js?v=20261222c';
-import * as LX from './layout.js?v=20261222c';
-import { h, fill, L, EN, LANG, LOC, dateLong, help } from './ui.js?v=20261222c';
-import { pickSound, bank, srcOf } from './sounds.js?v=20261222c';
-import { renderSpaces, renderRehearsals } from './spaces.js?v=20261222c';
-import { SYMS, symName, symbolSVG, autoPlan, fromGemini, sceneLines } from './stageplan.js?v=20261222c';
-import { stagePlan, hasKey } from './ask.js?v=20261222c';
+import * as F from './fountain.js?v=20261224f';
+import * as LX from './layout.js?v=20261224f';
+import { h, fill, L, EN, LANG, LOC, dateLong, help } from './ui.js?v=20261224f';
+import { pickSound, bank, srcOf } from './sounds.js?v=20261224f';
+import { renderSpaces, renderRehearsals } from './spaces.js?v=20261224f';
+import { SYMS, symName, symbolSVG, autoPlan, fromGemini, sceneLines } from './stageplan.js?v=20261224f';
+import { stagePlan, hasKey } from './ask.js?v=20261224f';
 
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const nameRe = nm => new RegExp('(^|[^\\p{L}])' + reEsc(nm) + '([^\\p{L}]|$)', 'iu');
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-/** the scenes, each with a key that stays its own when scenes move (its heading, and which time that heading comes) */
+/** the scenes, each with its number as the script shows it (5A when the numbers are locked) and a key that stays its own when scenes move (its heading, and which time that heading comes) */
 export function scenesOf(lines, types) {
-  const seen = {};
+  const seen = {}, nums = F.sceneNumbers(lines, types);
   return F.outline(lines, types).filter(p => p.type === 'scene').map(p => {
     const t = (p.title || 'atriði').toLocaleLowerCase('is'); seen[t] = (seen[t] || 0) + 1;
-    return { ...p, key: t + '#' + seen[t] };
+    return { ...p, no: nums.get(p.line) || '', key: t + '#' + seen[t] };
   });
 }
 /** who is in the play: those who speak, and those she has added by hand */
@@ -128,7 +128,7 @@ export function createStage(ctx) {
     const mark = () => tds.forEach((row, ni) => row.forEach((td, si) => { const q = quick(ni, si); td.classList.toggle('is-quick', !!q); td.title = q ? L('Hröð skipting: í atriðinu á undan, í öðru', 'Quick change: in the scene before, in something else') : ''; }));
     const cell = (nm, ni, si) => {
       const v = (sc.plot[nm] || {})[keys[si]] || '';
-      const ta = h('textarea', { rows: 2, spellcheck: 'true', lang: LANG, placeholder: on[ni][si] ? '…' : '', 'aria-label': nm + L(', atriði ', ', scene ') + (si + 1),
+      const ta = h('textarea', { rows: 2, spellcheck: 'true', lang: LANG, placeholder: on[ni][si] ? '…' : '', 'aria-label': nm + L(', atriði ', ', scene ') + scenes[si].no,
         oninput: e => { sc.plot[nm] = { ...(sc.plot[nm] || {}), [keys[si]]: e.target.value }; if (!e.target.value) delete sc.plot[nm][keys[si]]; ctx.touch(); }, onchange: mark }, v);
       return (tds[ni] = tds[ni] || [])[si] = h('td', { class: on[ni][si] ? 'is-on' : 'is-off' }, ta);
     };
@@ -138,7 +138,7 @@ export function createStage(ctx) {
         h('button', { class: 'bs-btn', type: 'button', onclick: () => printDoc('plot') }, L('Prenta', 'Print'))),
       h('div', { class: 'bs-plot' }, h('table', {},
         h('thead', {}, h('tr', {}, h('th', { class: 'bs-plot__corner mono' }, L('Persóna / atriði', 'Character / scene')),
-          ...scenes.map((p, i) => h('th', {}, h('button', { type: 'button', onclick: () => ctx.goto(p.line + 1), title: p.title }, h('span', { class: 'mono' }, String(i + 1)), h('small', {}, p.title || L('Atriði', 'Scene'))))))),
+          ...scenes.map((p, i) => h('th', {}, h('button', { type: 'button', onclick: () => ctx.goto(p.line + 1), title: p.title }, h('span', { class: 'mono' }, p.no), h('small', {}, p.title || L('Atriði', 'Scene'))))))),
         h('tbody', {}, ...names.map((nm, ni) => h('tr', {}, h('th', {}, nm, h('small', { class: 'mono' }, on[ni].filter(Boolean).length + L(' atr.', ' sc.'))), ...scenes.map((p, si) => cell(nm, ni, si))))))));
     mark();
   }
@@ -149,7 +149,7 @@ export function createStage(ctx) {
     const list = propList(lines, types, names, scenes);
     const note = (p, k, ph) => h('input', { type: 'text', class: 'bs-cellin', value: (sc.props[p.key] || {})[k] || '', placeholder: ph, spellcheck: 'true', lang: LANG,
       oninput: e => { sc.props[p.key] = { ...(sc.props[p.key] || {}), [k]: e.target.value }; ctx.touch(); } });
-    const sceneChip = si => h('button', { class: 'bs-chipn mono', type: 'button', title: scenes[si].title, onclick: () => ctx.goto(scenes[si].line + 1) }, String(si + 1));
+    const sceneChip = si => h('button', { class: 'bs-chipn mono', type: 'button', title: scenes[si].title, onclick: () => ctx.goto(scenes[si].line + 1) }, scenes[si].no);
     fill(box,
       h('div', { class: 'bs-cards__head' },
         help(L('Settu hlut innan slaufusviga í handritinu, {bolli}, og hann fer á listann. Ef orðið beygist: {bollann|bolli} — það fyrra stendur í textanum, það seinna á listanum. ⌘⇧O setur sviga utan um valið orð.', 'Put a thing in curly brackets in the script, {cup}, and it goes on the list. If the word changes form: {cups|cup} — the first stands in the text, the second on the list. ⌘⇧O puts brackets round the selected word.')),
@@ -188,7 +188,7 @@ export function createStage(ctx) {
         h('tbody', {}, ...list.map(c => { const si = sceneOfLine(scenes, c.line); return h('tr', { class: c.warn.length ? 'is-warn' : '', title: c.warn.join(' · ') },
           h('th', {}, h('button', { class: 'sl-cue sl-cue--' + c.dept, type: 'button', onclick: () => ctx.goto(c.line + 1) }, deptWord(c.dept) + ' ' + (c.num || '?') + (c.end ? ' ' + L('ÚT', 'OUT') : ''))),
           h('td', { class: 'mono' }, String(pageOf(c.line))),
-          h('td', {}, si >= 0 ? (si + 1) + ' · ' + (scenes[si].title || '') : '—'),
+          h('td', {}, si >= 0 ? scenes[si].no + ' · ' + (scenes[si].title || '') : '—'),
           h('td', { class: 'bs-on' }, c.on ? [h('b', {}, c.on.who || ''), ' ', (c.on.after ? L('eftir: ', 'after: ') : '') + '„…' + c.on.words + '“'] : L('í byrjun atriðis', 'top of the scene')),
           h('td', {}, c.end ? h('span', { class: 'bs-dimtxt' }, L('hljóðið dofnar út', 'the sound fades out')) : c.note || h('span', { class: 'bs-dimtxt' }, c.text.slice(0, 70)), c.warn.length ? h('small', { class: 'bs-warntxt' }, ' ' + c.warn.join(' · ')) : null),
           h('td', { class: 'bs-fx' }, fxCell(sc, c, () => render(box.parentNode)))); })))) : h('p', { class: 'bs-empty' }, L('Engin merki enn.', 'No cues yet.')));
@@ -420,7 +420,7 @@ export function createStage(ctx) {
     fill(box,
       h('div', { class: 'bs-plan__nav' },
         h('button', { class: 'bs-btn', type: 'button', 'aria-label': L('Fyrra atriði', 'Previous scene'), disabled: scene === 0, onclick: () => { scene--; sel = null; render(box.parentNode); } }, '←'),
-        h('select', { class: 'bs-sel', title: L('Atriðið sem grunnmyndin er af. ✓ = atriðið hefur grunnmynd.', 'The scene the ground plan is for. ✓ = the scene has a ground plan.'), 'aria-label': L('Atriði', 'Scene'), onchange: e => { scene = +e.target.value; sel = null; render(box.parentNode); } }, ...scenes.map((s, i) => h('option', { value: i, selected: i === scene }, (i + 1) + ' · ' + (s.title || L('Atriði', 'Scene')) + (sc.plans[s.key] ? ' ✓' : '')))),
+        h('select', { class: 'bs-sel', title: L('Atriðið sem grunnmyndin er af. ✓ = atriðið hefur grunnmynd.', 'The scene the ground plan is for. ✓ = the scene has a ground plan.'), 'aria-label': L('Atriði', 'Scene'), onchange: e => { scene = +e.target.value; sel = null; render(box.parentNode); } }, ...scenes.map((s, i) => h('option', { value: i, selected: i === scene }, s.no + ' · ' + (s.title || L('Atriði', 'Scene')) + (sc.plans[s.key] ? ' ✓' : '')))),
         h('button', { class: 'bs-btn', type: 'button', 'aria-label': L('Næsta atriði', 'Next scene'), disabled: scene === scenes.length - 1, onclick: () => { scene++; sel = null; render(box.parentNode); } }, '→'),
         h('button', { class: 'bs-link', type: 'button', onclick: () => ctx.goto(p.line + 1) }, L('Í handritið', 'To the script'))),
       h('div', { class: 'bs-plan__tools' },
@@ -488,7 +488,7 @@ export function renderMap(box, ctx) {
       L('Litur: blái hlutinn er tal, appelsínuguli hlutinn er það sem gerist án orða (sviðslýsingar). Hátt blátt = mikið talað.', 'Colour: the blue part is talk, the orange part is what happens without words (stage directions). Tall blue = a lot of talk.'),
       L('Smelltu á kubb til að fara í atriðið í handritinu.', 'Click a block to go to the scene in the script.'),
       L('Línurnar fyrir neðan fylgja sömu atriðum: vendipunktar (◆), tíminn í samlestri og rennsli (appelsínugult = hægara en áætlað, blátt = hraðara), ljósamerki, hljóð (rák = hve lengi það heyrist), og loks ein lína á persónu: fyllt = talar, strikað = nefnd en segir ekkert.', 'The rows below follow the same scenes: beats (◆), the time in the table read and the run (orange = slower than estimated, blue = faster), light cues, sound (a bar = how long it is heard), and then one row per character: filled = speaks, striped = named but says nothing.'))),
-    h('div', { class: 'bs-map__cells' }, ...scenes.map((p, i) => h('button', { type: 'button', class: 'bs-map__scene', style: `${flex(i)};--talk:${talk(m[i]).toFixed(2)}`, title: `${i + 1}. ${p.title} — ~${mins(m[i].minutes)} ${L('mín', 'min')}, ${Math.round(talk(m[i]) * 100)}% ${L('tal', 'talk')}`, onclick: () => ctx.goto(p.line + 1) }, h('span', { class: 'mono' }, String(i + 1))))));
+    h('div', { class: 'bs-map__cells' }, ...scenes.map((p, i) => h('button', { type: 'button', class: 'bs-map__scene', style: `${flex(i)};--talk:${talk(m[i]).toFixed(2)}`, title: `${p.no}. ${p.title} — ~${mins(m[i].minutes)} ${L('mín', 'min')}, ${Math.round(talk(m[i]) * 100)}% ${L('tal', 'talk')}`, onclick: () => ctx.goto(p.line + 1) }, h('span', { class: 'mono' }, p.no)))));
   // where in its scene a line falls, 0..100
   const sceneOf = line => scenes.findIndex(p => line >= p.line && line < p.end);
   const at = (i, line) => Math.max(0, Math.min(100, (line - scenes[i].line) / Math.max(1, scenes[i].end - scenes[i].line) * 100));
@@ -553,11 +553,11 @@ export function renderMap(box, ctx) {
       h('section', {}, h('h3', { class: 'mono' }, L('Saman á sviðinu', 'On stage together')),
         together.length ? h('ul', { class: 'bs-pairs' }, ...together.slice(0, 30).map(([a, b, n]) => h('li', { title: L(`${n} ${n === 1 ? 'atriði' : 'atriði'} saman`, `${n} scene${n === 1 ? '' : 's'} together`) }, h('span', { class: 'bs-pairs__n' }, a + ' · ' + b), h('small', { class: 'mono' }, ' ' + n)))) : h('p', { class: 'bs-hint' }, L('Enginn er á sviðinu með öðrum enn.', 'No one is on stage with anyone yet.'))),
       h('section', {}, h('h3', { class: 'mono' }, L('Atriðin', 'The scenes')),
-        h('p', {}, L('Lengst: ', 'Longest: '), h('button', { class: 'bs-link', type: 'button', onclick: () => ctx.goto(scenes[longest].line + 1) }, `${longest + 1}. ${scenes[longest].title}`), ` (~${mins(m[longest].minutes)} ${L('mín', 'min')})`),
-        talkiest.length ? h('p', {}, L('Mest tal: ', 'Most talk: '), h('button', { class: 'bs-link', type: 'button', onclick: () => ctx.goto(scenes[talkiest[0]].line + 1) }, `${talkiest[0] + 1}. ${scenes[talkiest[0]].title}`)) : null,
+        h('p', {}, L('Lengst: ', 'Longest: '), h('button', { class: 'bs-link', type: 'button', onclick: () => ctx.goto(scenes[longest].line + 1) }, `${scenes[longest].no}. ${scenes[longest].title}`), ` (~${mins(m[longest].minutes)} ${L('mín', 'min')})`),
+        talkiest.length ? h('p', {}, L('Mest tal: ', 'Most talk: '), h('button', { class: 'bs-link', type: 'button', onclick: () => ctx.goto(scenes[talkiest[0]].line + 1) }, `${scenes[talkiest[0]].no}. ${scenes[talkiest[0]].title}`)) : null,
         read && timed.some((t, i) => t != null && t / Math.max(.05, est[i].minutes) > 1.3) ? (() => { const i = timed.map((t, k) => t == null ? 0 : t / Math.max(.05, est[k].minutes)).reduce((b, r, k, a) => r > a[b] ? k : b, 0);
-          return h('p', {}, L('Hægara en áætlað: ', 'Slower than estimated: '), h('button', { class: 'bs-link', type: 'button', onclick: () => ctx.goto(scenes[i].line + 1) }, `${i + 1}. ${scenes[i].title}`), ` (${mmss(timed[i])} / ~${mmss(est[i].minutes)})`); })() : null,
-        talkiest.length > 1 ? h('p', {}, L('Mest án orða: ', 'Most without words: '), h('button', { class: 'bs-link', type: 'button', onclick: () => ctx.goto(scenes[talkiest.at(-1)].line + 1) }, `${talkiest.at(-1) + 1}. ${scenes[talkiest.at(-1)].title}`)) : null))));
+          return h('p', {}, L('Hægara en áætlað: ', 'Slower than estimated: '), h('button', { class: 'bs-link', type: 'button', onclick: () => ctx.goto(scenes[i].line + 1) }, `${scenes[i].no}. ${scenes[i].title}`), ` (${mmss(timed[i])} / ~${mmss(est[i].minutes)})`); })() : null,
+        talkiest.length > 1 ? h('p', {}, L('Mest án orða: ', 'Most without words: '), h('button', { class: 'bs-link', type: 'button', onclick: () => ctx.goto(scenes[talkiest.at(-1)].line + 1) }, `${scenes[talkiest.at(-1)].no}. ${scenes[talkiest.at(-1)].title}`)) : null))));
 }
 
 /* ═════════ pages to print ═════════ */
@@ -593,16 +593,16 @@ export function cueSheetHTML(sc, types, dept) {
   const lines = sc.text.split('\n'), scenes = scenesOf(lines, types);
   const list = cueList(lines, types).filter(c => !dept || c.dept === dept);
   const sub = (dept ? DEPTS[dept]() : L('Ljós, hljóð og mynd', 'Light, sound and video')) + ' · ' + dateLong();
-  return head((sc.title || '') + ' — ' + L('merkjalisti', 'cue sheet'), sub) + `<table class="pp-sheet"><thead><tr><th>${L('Merki', 'Cue')}</th><th>${L('Bls', 'Pg')}</th><th>${L('Atriði', 'Scene')}</th><th>${L('Kemur á', 'Comes on')}</th><th>${L('Hvað gerist', 'What happens')}</th></tr></thead><tbody>${list.map(c => { const si = sceneOfLine(scenes, c.line); return `<tr><td class="pp-sheet__q">${esc(deptWord(c.dept) + ' ' + (c.num || '?') + (c.end ? ' ' + L('ÚT', 'OUT') : ''))}</td><td>${F.pageAt(lines, c.line, types)}</td><td>${si >= 0 ? si + 1 : ''}</td><td>${c.on ? `<b>${esc(c.on.who || '')}</b> ${c.on.after ? L('eftir: ', 'after: ') : ''}„…${esc(c.on.words)}“` : L('í byrjun atriðis', 'top of the scene')}</td><td>${esc(c.end ? L('hljóðið dofnar út', 'the sound fades out') : (c.note || c.text))}</td></tr>`; }).join('')}</tbody></table>`;
+  return head((sc.title || '') + ' — ' + L('merkjalisti', 'cue sheet'), sub) + `<table class="pp-sheet"><thead><tr><th>${L('Merki', 'Cue')}</th><th>${L('Bls', 'Pg')}</th><th>${L('Atriði', 'Scene')}</th><th>${L('Kemur á', 'Comes on')}</th><th>${L('Hvað gerist', 'What happens')}</th></tr></thead><tbody>${list.map(c => { const si = sceneOfLine(scenes, c.line); return `<tr><td class="pp-sheet__q">${esc(deptWord(c.dept) + ' ' + (c.num || '?') + (c.end ? ' ' + L('ÚT', 'OUT') : ''))}</td><td>${F.pageAt(lines, c.line, types)}</td><td>${si >= 0 ? scenes[si].no : ''}</td><td>${c.on ? `<b>${esc(c.on.who || '')}</b> ${c.on.after ? L('eftir: ', 'after: ') : ''}„…${esc(c.on.words)}“` : L('í byrjun atriðis', 'top of the scene')}</td><td>${esc(c.end ? L('hljóðið dofnar út', 'the sound fades out') : (c.note || c.text))}</td></tr>`; }).join('')}</tbody></table>`;
 }
 export function propsHTML(sc, types) {
   const lines = sc.text.split('\n'), scenes = scenesOf(lines, types), names = namesOf(lines, types, sc);
   const list = propList(lines, types, names, scenes), P = sc.props || {};
-  return head((sc.title || '') + ' — ' + L('leikmunalisti', 'props list'), dateLong()) + `<table class="pp-sheet"><thead><tr><th>${L('Hlutur', 'Prop')}</th><th>${L('Atriði', 'Scenes')}</th><th>${L('Hver', 'Who')}</th><th>${L('Hvaðan', 'Source')}</th><th>${L('Athugasemd', 'Note')}</th></tr></thead><tbody>${list.map(p => `<tr><td><b>${esc(p.name)}</b></td><td>${p.scenes.map(i => i + 1).join(', ')}</td><td>${esc(p.who.join(', '))}</td><td>${esc((P[p.key] || {}).source || '')}</td><td>${esc((P[p.key] || {}).note || '')}</td></tr>`).join('')}</tbody></table>`;
+  return head((sc.title || '') + ' — ' + L('leikmunalisti', 'props list'), dateLong()) + `<table class="pp-sheet"><thead><tr><th>${L('Hlutur', 'Prop')}</th><th>${L('Atriði', 'Scenes')}</th><th>${L('Hver', 'Who')}</th><th>${L('Hvaðan', 'Source')}</th><th>${L('Athugasemd', 'Note')}</th></tr></thead><tbody>${list.map(p => `<tr><td><b>${esc(p.name)}</b></td><td>${p.scenes.map(i => scenes[i].no).join(', ')}</td><td>${esc(p.who.join(', '))}</td><td>${esc((P[p.key] || {}).source || '')}</td><td>${esc((P[p.key] || {}).note || '')}</td></tr>`).join('')}</tbody></table>`;
 }
 export function plotHTML(sc, types) {
   const lines = sc.text.split('\n'), scenes = scenesOf(lines, types), names = namesOf(lines, types, sc), on = presence(lines, types, names, scenes), P = sc.plot || {};
-  return head((sc.title || '') + ' — ' + L('búningaplan', 'costume plot'), dateLong()) + `<table class="pp-sheet pp-sheet--plot"><thead><tr><th></th>${scenes.map((p, i) => `<th>${i + 1}<small>${esc(p.title)}</small></th>`).join('')}</tr></thead><tbody>${names.map((nm, ni) => `<tr><th>${esc(nm)}</th>${scenes.map((p, i) => `<td class="${on[ni][i] ? 'is-on' : ''}">${esc((P[nm] || {})[p.key] || (on[ni][i] ? '·' : ''))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  return head((sc.title || '') + ' — ' + L('búningaplan', 'costume plot'), dateLong()) + `<table class="pp-sheet pp-sheet--plot"><thead><tr><th></th>${scenes.map((p, i) => `<th>${p.no}<small>${esc(p.title)}</small></th>`).join('')}</tr></thead><tbody>${names.map((nm, ni) => `<tr><th>${esc(nm)}</th>${scenes.map((p, i) => `<td class="${on[ni][i] ? 'is-on' : ''}">${esc((P[nm] || {})[p.key] || (on[ni][i] ? '·' : ''))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }
 
 /* ═════════ revisions ═════════ */

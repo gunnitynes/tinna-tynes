@@ -7,11 +7,11 @@
      Her words about the work are kept on the script (sc.pitch = { logline, synopsis, needs }) so the next application
      starts from them; her bio is kept on this computer (bs.bio), and what went into each package on the submission (x.pack).
    Nothing here is written for her: every text is hers, the rest is counted from the script. */
-import * as F from './fountain.js?v=20261222c';
-import * as LX from './layout.js?v=20261222c';
-import { h, dialog, grow, L, LANG, dateLong, num } from './ui.js?v=20261222c';
-import { bank } from './sounds.js?v=20261222c';
-import { scenesOf, namesOf } from './production.js?v=20261222c';
+import * as F from './fountain.js?v=20261224f';
+import * as LX from './layout.js?v=20261224f';
+import { h, dialog, grow, L, LANG, dateLong, num } from './ui.js?v=20261224f';
+import { bank } from './sounds.js?v=20261224f';
+import { scenesOf, namesOf } from './production.js?v=20261224f';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const para = s => String(s || '').trim().split(/\n\s*\n/).filter(Boolean).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
@@ -96,7 +96,7 @@ export function packageDlg(sub, sc, { save, saveSub, print }) {
     field(pt, 'needs', L('Hvað uppsetningin þarf (valfrjálst)', 'What a production needs (optional)'), { area: true, rows: 2, ph: L('t.d. lítið svið, engin leikmynd, tveir hljóðfæraleikarar', 'e.g. a small stage, no set, two musicians') }),
     h('label', { class: 'bs-f' }, h('span', {}, L('Um mig — geymt á þessari tölvu', 'About me — kept on this computer')), grow(h('textarea', { rows: 4, spellcheck: 'true', lang: LANG, oninput: e => { bio.text = e.target.value; } }, bio.text))),
     h('p', { class: 'bs-f' }, h('span', {}, L('Sýnishorn: atriði ', 'Sample: scenes '), count),
-      h('span', { class: 'bs-chips' }, ...fx.scenes.map((s, i) => h('button', { class: 'bs-chip' + (pk.scenes.includes(s.key) ? ' is-on' : ''), type: 'button', title: L(`um ${pages(s)} bls.`, `about ${pages(s)} pp.`), onclick: e => { pk.scenes = pk.scenes.includes(s.key) ? pk.scenes.filter(k => k !== s.key) : [...pk.scenes, s.key]; e.currentTarget.classList.toggle('is-on'); sampleSum(); } }, `${i + 1}. ${s.title || ''}`)))),
+      h('span', { class: 'bs-chips' }, ...fx.scenes.map((s, i) => h('button', { class: 'bs-chip' + (pk.scenes.includes(s.key) ? ' is-on' : ''), type: 'button', title: L(`um ${pages(s)} bls.`, `about ${pages(s)} pp.`), onclick: e => { pk.scenes = pk.scenes.includes(s.key) ? pk.scenes.filter(k => k !== s.key) : [...pk.scenes, s.key]; e.currentTarget.classList.toggle('is-on'); sampleSum(); } }, `${s.no}. ${s.title || ''}`)))),
   ], [h('button', { class: 'bs-btn is-main', type: 'button', onclick: e => { localStorage.setItem('bs.bio', bio.text); save(sc); saveSub(); e.target.closest('dialog').close(); print(packageHTML(sub, sc, bio.text), (sc.title || '') + ' — ' + (sub.to || L('umsókn', 'application'))); } }, L('Prenta / vista sem PDF', 'Print / save as PDF'))], 'bs-dlg--wide');
 }
 export function packageHTML(sub, sc, bio) {
